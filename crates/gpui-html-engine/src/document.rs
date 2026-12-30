@@ -188,13 +188,14 @@ impl Document {
     ) -> Result<SceneSnapshot, HtmlError> {
         self.resolve(view, theme)?;
         let layout = self.layout.as_ref().expect("resolved layout");
-        let (mut scene, origins) = layout.extract(&self.html, header, self.epoch, *view, theme)?;
+        let (mut scene, paint_state) =
+            layout.extract(&self.html, header, self.epoch, *view, theme)?;
         if self.policy.denied.load(Ordering::Relaxed) {
             scene
                 .diagnostics
                 .push("ResourceDenied: external resources".into());
         }
-        blitz_adapter::paint(&mut self.html, &mut scene, origins)?;
+        blitz_adapter::paint(&self.html, &mut scene, layout, paint_state, theme)?;
         scene.estimated_bytes = RecordingBackend::validate(&scene)?;
         self.generation = Some(header.stamp.generation);
         Ok(scene)

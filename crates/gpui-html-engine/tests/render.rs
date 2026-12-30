@@ -2,8 +2,8 @@ use gpui_html_engine::{
     Document, RecordingBackend, byte_to_utf16, grapheme_boundary, utf16_to_byte, validate_html,
 };
 use gpui_html_protocol::{
-    DrawOp, HtmlError, HtmlTheme, MAX_HTML, Rect, SceneHeader, SceneSnapshot, SemanticKind,
-    Viewport,
+    BorderLineStyle, DrawOp, HtmlError, HtmlTheme, ImageFit, MAX_HTML, Rect, SceneHeader,
+    SceneSnapshot, SemanticKind, TextDecorationStyle, Viewport,
 };
 use std::sync::Arc;
 
@@ -60,7 +60,7 @@ fn recorder_rejects_invalid_and_unbalanced_frames() {
                 ..Default::default()
             },
             color: 0,
-            radius: 1.,
+            radii: [1.; 4],
         },
     ] {
         scene.ops = vec![op];
@@ -119,7 +119,7 @@ fn images_remain_resource_references_and_nested_clips_are_balanced() {
     assert!(
         s.ops
             .iter()
-            .any(|op| matches!(op, DrawOp::Image{rect,src,alt}
+            .any(|op| matches!(op, DrawOp::Image{rect,src,alt,..}
         if rect.width>0. && rect.height>0. && src=="assets/card.png" && alt=="card"))
     );
     assert!(!s.hits.iter().any(|h| h.id == "below"));
@@ -248,4 +248,292 @@ fn simultaneous_documents_keep_independent_clip_stacks() {
             });
         }
     });
+}
+
+#[test]
+fn native_box_shadows_gradients_and_border_styles_emit_without_degradation() {
+    let html = r#"
+        <div id="card" style="
+            width: 240px; height: 100px;
+            border-radius: 12px 8px 6px 4px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12), inset 0 1px 2px rgba(0, 0, 0, 0.08);
+            background: linear-gradient(135deg, #2563eb 0%, #9333ea 50%, #ec4899 100%);
+            border: 2px dashed #dc2626;
+        ">Card</div>
+        <div style="width: 120px; height: 40px; border: 3px double #147a52; border-radius: 6px"></div>
+        <div style="width: 120px; height: 40px; border: 2px dotted #0969da"></div>
+        <div style="width: 140px; height: 40px; border: 1px solid #d0d7de; border-left: 4px solid #0969da; border-radius: 8px"></div>
+    "#;
+    let s = frame(html);
+    assert!(
+        !s.diagnostics.iter().any(|d| d.contains("UnsupportedPaint")),
+        "unexpected degradation: {:?}",
+        s.diagnostics
+    );
+
+    let outset_shadows: Vec<_> = s
+        .ops
+        .iter()
+        .filter(|op| matches!(op, DrawOp::BoxShadow { inset: false, blur, .. } if (*blur - 14.).abs() < 0.1))
+        .collect();
+    let inset_shadows: Vec<_> = s
+        .ops
+        .iter()
+        .filter(|op| matches!(op, DrawOp::BoxShadow { inset: true, blur, .. } if (*blur - 2.).abs() < 0.1))
+        .collect();
+    assert_eq!(outset_shadows.len(), 1);
+    assert_eq!(inset_shadows.len(), 1);
+
+    assert!(s.ops.iter().any(|op| matches!(
+        op,
+        DrawOp::LinearGradient { angle, stops, radii, .. }
+            if (*angle - 135.).abs() < 0.5
+                && stops.len() == 3
+                && (radii[0] - 12.).abs() < 0.1
+                && (radii[3] - 4.).abs() < 0.1
+    )));
+    assert!(s.ops.iter().any(|op| matches!(
+        op,
+        DrawOp::Border {
+            style: BorderLineStyle::Dashed,
+            color: 0xdc2626ff,
+            ..
+        }
+    )));
+    assert!(s.ops.iter().any(|op| matches!(
+        op,
+        DrawOp::Border {
+            style: BorderLineStyle::Double,
+            color: 0x147a52ff,
+            ..
+        }
+    )));
+    assert!(s.ops.iter().any(|op| matches!(
+        op,
+        DrawOp::Border {
+            style: BorderLineStyle::Dotted,
+            color: 0x0969daff,
+            ..
+        }
+    )));
+    // Rounded callout card emits both the 1px muted border and 4px left accent border with radius 8.
+    assert!(s.ops.iter().any(|op| matches!(
+        op,
+        DrawOp::Border { color: 0x0969daff, widths, radii, .. }
+            if (widths[3] - 4.).abs() < 0.1 && (radii[0] - 8.).abs() < 0.1
+    )));
+}
+
+#[test]
+fn inline_code_boxes_table_zebra_rows_and_collapsed_borders_render_natively() {
+    let html = r#"
+        <style>
+            code { background: #eef2f6; border: 1px solid #d0d7de; border-radius: 4px; padding: 1px 5px; }
+            table { border-collapse: collapse; width: 320px; }
+            tbody tr:nth-child(even) { background: #f6f8fa; }
+            td { border: 1px solid #d0d7de; padding: 6px; }
+        </style>
+        <p>Use <code>SceneSnapshot</code> here.</p>
+        <table>
+            <tbody>
+                <tr><td>A1</td><td>B1</td></tr>
+                <tr><td>A2</td><td>B2</td></tr>
+            </tbody>
+        </table>
+    "#;
+    let s = frame(html);
+
+    // Inline <code> pill background is emitted BEFORE its TextRun.
+    let code_bg_idx = s
+        .ops
+        .iter()
+        .position(
+            |op| matches!(op, DrawOp::FillRect { color: 0xeef2f6ff, radii, .. } if radii[0] > 0.),
+        )
+        .expect("inline <code> rounded pill background");
+    let code_run_idx = s
+        .runs
+        .iter()
+        .position(|r| r.text.contains("SceneSnapshot"))
+        .expect("code text run");
+    let code_text_op_idx = s
+        .ops
+        .iter()
+        .position(|op| matches!(op, DrawOp::TextRun(i) if *i == code_run_idx))
+        .unwrap();
+    assert!(code_bg_idx < code_text_op_idx);
+
+    // Even <tr> zebra stripe background spans the full row width.
+    assert!(s.ops.iter().any(|op| matches!(
+        op,
+        DrawOp::FillRect { rect, color: 0xf6f8faff, .. } if rect.width > 200.
+    )));
+
+    // Interior collapsed cell (row 2, col 2) suppresses its duplicate top & left borders.
+    assert!(s.ops.iter().any(|op| matches!(
+        op,
+        DrawOp::Border { widths, .. } if widths[0] == 0. && widths[3] == 0. && widths[1] > 0. && widths[2] > 0.
+    )));
+}
+
+#[test]
+fn text_decorations_fallbacks_ellipsis_and_form_controls_match_browser_semantics() {
+    let html = r#"
+        <style>
+            .trunc { width: 80px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+            .deco {
+                text-decoration: underline line-through overline wavy #cf222e;
+                text-shadow: 1px 2px 3px rgba(0, 0, 0, 0.25);
+                letter-spacing: 1.5px;
+                font-variant-caps: small-caps;
+            }
+        </style>
+        <p><a href="https://example.invalid">link</a> <span class="deco">Styled</span></p>
+        <p class="trunc">This very long text definitely overflows eighty pixels</p>
+        <p class="trunc">SUPER_LONG_UNBREAKABLE_TOKEN_OVERFLOWING_EIGHTY_PIXELS</p>
+        <input type="text" value="" placeholder="请输入关键词">
+        <input type="checkbox" checked>
+        <input type="radio" checked>
+        <select><option selected>中文选项</option></select>
+    "#;
+    let s = frame(html);
+
+    // Link underline is represented once on TextRun, NOT duplicated as a FillRect stroke.
+    let link_run = s.runs.iter().find(|r| r.text == "link").unwrap();
+    assert!(link_run.underline);
+    assert!(!link_run.fallbacks.is_empty());
+
+    let deco_run = s.runs.iter().find(|r| r.text == "Styled").unwrap();
+    assert!(deco_run.underline && deco_run.strikethrough && deco_run.overline);
+    assert_eq!(deco_run.decoration_style, TextDecorationStyle::Wavy);
+    assert_eq!(deco_run.decoration_color, Some(0xcf222eff));
+    assert_eq!(deco_run.shadows.len(), 1);
+    assert!(deco_run.small_caps);
+    assert!((deco_run.letter_spacing - 1.5).abs() < 0.05);
+
+    // Ellipsis run keeps full logical copy text while providing visual truncation width.
+    let trunc_run = s
+        .runs
+        .iter()
+        .find(|r| r.text.starts_with("This very"))
+        .unwrap();
+    assert!(trunc_run.ellipsis_width.is_some());
+    let token_run = s
+        .runs
+        .iter()
+        .find(|r| r.text.starts_with("SUPER_LONG_UNBREAKABLE"))
+        .unwrap();
+    assert!(token_run.ellipsis_width.is_some());
+    assert!(s.text.contains("definitely overflows eighty pixels"));
+
+    // Placeholder & select label emit PlaceholderText without polluting selectable document text.
+    assert!(s.ops.iter().any(|op| matches!(
+        op,
+        DrawOp::PlaceholderText { text, .. } if text == "请输入关键词"
+    )));
+    assert!(s.ops.iter().any(|op| matches!(
+        op,
+        DrawOp::PlaceholderText { text, .. } if text == "中文选项"
+    )));
+    assert!(!s.text.contains("请输入关键词"));
+
+    // Checked checkbox emits a stroked checkmark path (NOT a filled square!).
+    assert!(s.ops.iter().any(|op| matches!(
+        op,
+        DrawOp::Path { stroke_width: Some(w), commands, .. } if *w > 0. && commands.len() == 3
+    )));
+}
+
+#[test]
+fn sticky_positioning_image_object_fit_and_unclipped_opacity_work_cleanly() {
+    let html = r#"
+        <style>
+            .wrap { height: 2000px; }
+            .bar { position: sticky; top: 8px; height: 40px; background: #123456; }
+            .frame { width: 200px; height: 100px; border-radius: 10px; overflow: hidden; }
+            .frame img { width: 200px; height: 100px; object-fit: contain; object-position: 25% 75%; }
+            .faded { opacity: 0.5; overflow: visible; }
+        </style>
+        <div class="wrap">
+            <div id="bar" class="bar">Sticky Banner</div>
+            <div class="frame"><img src="assets/demo.png" width="400" height="200" alt="demo"></div>
+            <div class="faded"><p>Half opaque</p></div>
+        </div>
+    "#;
+    let theme = HtmlTheme::default();
+    let mut view = Viewport {
+        width: 800.,
+        height: 400.,
+        ..Default::default()
+    };
+    let mut doc = Document::new(html, &view, &theme).unwrap();
+    let top_scene = doc.render(SceneHeader::default(), &view, &theme).unwrap();
+
+    // Image preserves object-fit, object-position, and inherits rounded clip from `.frame`.
+    assert!(top_scene.ops.iter().any(|op| matches!(
+        op,
+        DrawOp::Image {
+            object_fit: ImageFit::Contain,
+            object_position,
+            radii,
+            ..
+        } if (object_position[0] - 0.25).abs() < 0.02
+            && (object_position[1] - 0.75).abs() < 0.02
+            && (radii[0] - 10.).abs() < 0.1
+    )));
+
+    // Faded text receives 50% alpha without forcing an extra clip on `.faded`.
+    let faded = top_scene
+        .runs
+        .iter()
+        .find(|r| r.text == "Half opaque")
+        .unwrap();
+    assert!((faded.color & 255) > 100 && (faded.color & 255) < 145);
+
+    // Scroll down 500px: sticky banner must move down to y = 508px (scroll_y + top).
+    view.scroll_y = 500.;
+    let scrolled = doc.render(SceneHeader::default(), &view, &theme).unwrap();
+    let bar_hit = scrolled.hits.iter().find(|h| h.id == "bar").unwrap();
+    assert!(
+        (bar_hit.rect.y - 508.).abs() < 1.0,
+        "sticky bar should stick at 508px, got {}",
+        bar_hit.rect.y
+    );
+    let bar_run = scrolled
+        .runs
+        .iter()
+        .find(|r| r.text == "Sticky Banner")
+        .unwrap();
+    assert!(
+        (bar_run.rect.y - 508.).abs() < 3.0 && bar_run.baseline >= 508. && bar_run.baseline <= 548.,
+        "sticky text should stay inside 508..548px bar, got rect={:?} baseline={}",
+        bar_run.rect,
+        bar_run.baseline
+    );
+}
+
+#[test]
+fn bilingual_ellipsis_marks_only_one_run_and_marks_line_end() {
+    let html = r#"
+        <style>
+            .hdr { width: 150px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        </style>
+        <div class="hdr">温恢复 P95 切换耗时 (Warm Restore P95 Latency, ms)</div>
+    "#;
+    let s = frame(html);
+    let ellipsis_runs: Vec<_> = s
+        .runs
+        .iter()
+        .filter(|r| r.ellipsis_width.is_some())
+        .collect();
+    assert_eq!(
+        ellipsis_runs.len(),
+        1,
+        "only the final/crossing run should carry ellipsis_width, got {:?}",
+        s.runs
+            .iter()
+            .map(|r| (&r.text, r.ellipsis_width))
+            .collect::<Vec<_>>()
+    );
+    assert!(s.runs.last().unwrap().line_end);
 }

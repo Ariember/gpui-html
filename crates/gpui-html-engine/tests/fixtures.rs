@@ -147,7 +147,7 @@ fn images_are_scoped_original_paths_at_150_percent_dpi() {
             .ops
             .iter()
             .find_map(|op| match op {
-                DrawOp::Image { rect, src, alt } if src == &path => Some((*rect, alt)),
+                DrawOp::Image { rect, src, alt, .. } if src == &path => Some((*rect, alt)),
                 _ => None,
             })
             .unwrap_or_else(|| panic!("missing {path} in {anchor}"));
@@ -194,6 +194,70 @@ fn long_code_search_and_static_interaction() {
                 .any(|h| h.kind == SemanticKind::Button && h.id == "inc")
         );
     }
+}
+
+#[test]
+fn all_six_fixtures_render_with_zero_unsupported_paint_and_dark_theme_surfaces() {
+    for (folder, file) in [
+        ("01-report", "index.html"),
+        ("02-table", "index.html"),
+        ("03-layout", "index.html"),
+        ("04-images", "index.html"),
+        ("05-code", "index.html"),
+        ("06-interactive", "benchmark.html"),
+    ] {
+        let (_, scene) = read(folder, file);
+        assert!(
+            !scene
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("UnsupportedPaint")),
+            "{folder} emitted UnsupportedPaint: {:?}",
+            scene.diagnostics
+        );
+    }
+
+    // Dark theme semantic `--gpui-surface` prevents white cards on dark background in 03-layout.
+    let dark = HtmlTheme {
+        dark: true,
+        background: 0x0a0a0aff,
+        foreground: 0xfafafaff,
+        surface: 0x18181bff,
+        surface_alt: 0x262626ff,
+        border: 0x27272aff,
+        link: 0x60a5faff,
+        ..HtmlTheme::default()
+    };
+    let view = viewport();
+    let mut doc = Document::new(&fixture("03-layout", "index.html"), &view, &dark).unwrap();
+    let scene = doc.render(SceneHeader::default(), &view, &dark).unwrap();
+    assert!(
+        scene.ops.iter().any(|op| matches!(
+            op,
+            DrawOp::FillRect {
+                color: 0x18181bff,
+                ..
+            }
+        )),
+        "dark mode cards should resolve --gpui-surface instead of light fallback"
+    );
+    assert!(
+        !scene.ops.iter().any(|op| matches!(
+            op,
+            DrawOp::FillRect {
+                color: 0xf6f8faff,
+                ..
+            }
+        )),
+        "dark mode must not fall back to light #f6f8fa cards"
+    );
+    assert!(
+        scene
+            .ops
+            .iter()
+            .any(|op| matches!(op, DrawOp::BoxShadow { inset: false, .. })),
+        "03-layout cards should emit native BoxShadow ops"
+    );
 }
 
 #[test]

@@ -78,13 +78,54 @@ impl Default for Viewport {
     }
 }
 
+const fn default_surface() -> Color {
+    0xf6f8faff
+}
+const fn default_surface_alt() -> Color {
+    0xeef2f6ff
+}
+const fn default_accent() -> Color {
+    0x147a52ff
+}
+const fn default_accent_bg() -> Color {
+    0xdafbe1ff
+}
+const fn default_warn() -> Color {
+    0x9a6700ff
+}
+const fn default_warn_bg() -> Color {
+    0xfff8c5ff
+}
+const fn default_danger() -> Color {
+    0xcf222eff
+}
+const fn default_danger_bg() -> Color {
+    0xffebe9ff
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HtmlTheme {
     pub background: Color,
     pub foreground: Color,
+    #[serde(default = "default_surface")]
+    pub surface: Color,
+    #[serde(default = "default_surface_alt")]
+    pub surface_alt: Color,
     pub muted: Color,
     pub border: Color,
     pub link: Color,
+    #[serde(default = "default_accent")]
+    pub accent: Color,
+    #[serde(default = "default_accent_bg")]
+    pub accent_bg: Color,
+    #[serde(default = "default_warn")]
+    pub warn: Color,
+    #[serde(default = "default_warn_bg")]
+    pub warn_bg: Color,
+    #[serde(default = "default_danger")]
+    pub danger: Color,
+    #[serde(default = "default_danger_bg")]
+    pub danger_bg: Color,
     pub selection: Color,
     pub focus: Color,
     pub font: String,
@@ -96,16 +137,82 @@ impl Default for HtmlTheme {
     fn default() -> Self {
         Self {
             background: 0xffffffff,
-            foreground: 0x202735ff,
-            muted: 0x637288ff,
-            border: 0xd4dbe5ff,
-            link: 0x125bccff,
+            foreground: 0x1f2328ff,
+            surface: default_surface(),
+            surface_alt: default_surface_alt(),
+            muted: 0x57606aff,
+            border: 0xd0d7deff,
+            link: 0x0969daff,
+            accent: default_accent(),
+            accent_bg: default_accent_bg(),
+            warn: default_warn(),
+            warn_bg: default_warn_bg(),
+            danger: default_danger(),
+            danger_bg: default_danger_bg(),
             selection: 0x359afa66,
-            focus: 0x125bccff,
+            focus: 0x0969daff,
             font: "Segoe UI".into(),
             mono: "Consolas".into(),
             dark: false,
             reader: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BorderLineStyle {
+    #[default]
+    Solid,
+    Dashed,
+    Dotted,
+    Double,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ImageFit {
+    #[default]
+    Fill,
+    Contain,
+    Cover,
+    None,
+    ScaleDown,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TextDecorationStyle {
+    #[default]
+    Solid,
+    Double,
+    Dotted,
+    Dashed,
+    Wavy,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TextShadow {
+    pub offset_x: f32,
+    pub offset_y: f32,
+    pub blur: f32,
+    pub color: Color,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum PathCmd {
+    MoveTo(f32, f32),
+    LineTo(f32, f32),
+    QuadTo(f32, f32, f32, f32),
+    CubicTo(f32, f32, f32, f32, f32, f32),
+    Close,
+}
+impl PathCmd {
+    pub fn valid(self) -> bool {
+        match self {
+            Self::MoveTo(x, y) | Self::LineTo(x, y) => x.is_finite() && y.is_finite(),
+            Self::QuadTo(cx, cy, x, y) => [cx, cy, x, y].iter().all(|v| v.is_finite()),
+            Self::CubicTo(c1x, c1y, c2x, c2y, x, y) => {
+                [c1x, c1y, c2x, c2y, x, y].iter().all(|v| v.is_finite())
+            }
+            Self::Close => true,
         }
     }
 }
@@ -117,14 +224,41 @@ pub struct TextRun {
     pub text: String,
     pub range: Range<usize>,
     pub family: String,
+    #[serde(default)]
+    pub fallbacks: Vec<String>,
     pub size: f32,
     pub weight: u16,
     pub italic: bool,
     pub underline: bool,
+    #[serde(default)]
+    pub strikethrough: bool,
+    #[serde(default)]
+    pub overline: bool,
+    #[serde(default)]
+    pub decoration_color: Option<Color>,
+    #[serde(default)]
+    pub decoration_style: TextDecorationStyle,
+    #[serde(default)]
+    pub decoration_thickness: f32,
+    #[serde(default)]
+    pub underline_offset: f32,
+    #[serde(default)]
+    pub strikethrough_offset: f32,
+    #[serde(default)]
+    pub small_caps: bool,
+    #[serde(default)]
+    pub letter_spacing: f32,
+    #[serde(default)]
+    pub ellipsis_width: Option<f32>,
+    #[serde(default)]
+    pub line_end: bool,
+    #[serde(default)]
+    pub shadows: Vec<TextShadow>,
     pub rtl: bool,
     pub color: Color,
     pub clusters: Vec<(usize, f32)>,
 }
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum DrawOp {
     PushClip(Rect),
@@ -134,25 +268,75 @@ pub enum DrawOp {
     FillRect {
         rect: Rect,
         color: Color,
-        radius: f32,
+        /// Corner radii in CSS clockwise order: `[top_left, top_right, bottom_right, bottom_left]`.
+        radii: [f32; 4],
+    },
+    LinearGradient {
+        rect: Rect,
+        /// CSS linear-gradient angle in degrees (`0` = to top, `90` = to right, `180` = to bottom).
+        angle: f32,
+        /// Color stops `(offset, rgba)` with `offset` in `[0.0, 1.0]`.
+        stops: Vec<(f32, Color)>,
+        /// Corner radii `[top_left, top_right, bottom_right, bottom_left]`.
+        radii: [f32; 4],
     },
     Border {
         rect: Rect,
         color: Color,
-        width: f32,
-        radius: f32,
+        /// Border widths in CSS order: `[top, right, bottom, left]`.
+        widths: [f32; 4],
+        /// Corner radii `[top_left, top_right, bottom_right, bottom_left]`.
+        radii: [f32; 4],
+        style: BorderLineStyle,
+    },
+    BoxShadow {
+        rect: Rect,
+        radii: [f32; 4],
+        offset_x: f32,
+        offset_y: f32,
+        /// CSS blur-radius in CSS pixels.
+        blur: f32,
+        /// CSS spread-radius in CSS pixels.
+        spread: f32,
+        color: Color,
+        inset: bool,
     },
     Path {
-        points: Vec<(f32, f32)>,
+        commands: Vec<PathCmd>,
         color: Color,
+        /// `None` fills with NonZero rule; `Some(width)` strokes with round cap/join.
+        stroke_width: Option<f32>,
+        /// Optional stroke dash pattern in CSS pixels.
+        #[serde(default)]
+        dash: Vec<f32>,
     },
     TextRun(usize),
+    /// Non-selectable visual text such as `<input placeholder>`, `<select>` label,
+    /// or password masks, kept out of document `scene.text`.
+    PlaceholderText {
+        rect: Rect,
+        baseline: f32,
+        text: String,
+        family: String,
+        #[serde(default)]
+        fallbacks: Vec<String>,
+        size: f32,
+        weight: u16,
+        italic: bool,
+        color: Color,
+    },
     Image {
         rect: Rect,
+        radii: [f32; 4],
+        object_fit: ImageFit,
+        /// Normalized object-position `(x, y)` in `[0.0, 1.0]` (`[0.5, 0.5]` = center).
+        object_position: [f32; 2],
+        opacity: f32,
         src: String,
         alt: String,
     },
 }
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SemanticKind {
     #[default]

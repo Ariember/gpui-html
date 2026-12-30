@@ -1,4 +1,5 @@
 //! All native layout uses scale 1. Window DPI and zoom belong to the host.
+mod font_match;
 mod paint_sink;
 mod text_extract;
 
@@ -68,10 +69,15 @@ pub(crate) fn css(t: &HtmlTheme) -> String {
         r#"
         :root {{
             --gpui-background: #{:08x}; --gpui-foreground: #{:08x};
+            --gpui-surface: #{:08x}; --gpui-surface-alt: #{:08x};
             --gpui-muted: #{:08x}; --gpui-border: #{:08x};
-            --gpui-link: #{:08x}; --gpui-selection: #{:08x}; --gpui-focus: #{:08x};
-            --gpui-font: "{}", "Microsoft YaHei UI", sans-serif;
-            --gpui-mono: "{}", "Microsoft YaHei UI", monospace;
+            --gpui-link: #{:08x};
+            --gpui-accent: #{:08x}; --gpui-accent-bg: #{:08x};
+            --gpui-warn: #{:08x}; --gpui-warn-bg: #{:08x};
+            --gpui-danger: #{:08x}; --gpui-danger-bg: #{:08x};
+            --gpui-selection: #{:08x}; --gpui-focus: #{:08x};
+            --gpui-font: "{}", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+            --gpui-mono: "{}", "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
             --gpui-bg: var(--gpui-background); --gpui-fg: var(--gpui-foreground);
             --gpui-font-sans: var(--gpui-font); --gpui-font-mono: var(--gpui-mono);
             background-color: var(--gpui-background); color: var(--gpui-foreground);
@@ -80,19 +86,60 @@ pub(crate) fn css(t: &HtmlTheme) -> String {
         /* Blitz 0.2 maps cells to grid items. Hidden gives these items a zero
            automatic minimum and can collapse the entire table. Clip keeps
            cell content bounded and preserves intrinsic row heights. */
-        td,th {{ overflow: clip !important }}
+        td, th {{ overflow: clip !important }}
         a[href] {{ color: var(--gpui-link); text-decoration: underline }}
         pre, code, kbd, samp {{ font-family: var(--gpui-mono) }}
-        input, button, textarea {{ font-family: var(--gpui-font) }}
+        input, button, textarea, select {{
+            font-family: var(--gpui-font);
+            color: var(--gpui-foreground);
+        }}
+        input, textarea {{
+            background-color: var(--gpui-background);
+            border: 1px solid var(--gpui-border);
+            border-radius: 4px;
+            padding: 4px 8px;
+        }}
+        select {{
+            display: inline-block;
+            min-width: 72px;
+            min-height: 28px;
+            background-color: var(--gpui-background);
+            border: 1px solid var(--gpui-border);
+            border-radius: 4px;
+            padding: 4px 24px 4px 8px;
+        }}
+        select option, select optgroup {{ display: none }}
+        button, input[type="submit"], input[type="reset"], input[type="button"] {{
+            background-color: var(--gpui-surface);
+            color: var(--gpui-foreground);
+            border: 1px solid var(--gpui-border);
+            border-radius: 4px;
+            padding: 4px 12px;
+        }}
+        input[type="checkbox"], input[type="radio"] {{
+            padding: 0;
+            border: none;
+            background-color: transparent;
+        }}
+        hr {{ border-color: var(--gpui-border) }}
+        mark {{ background-color: var(--gpui-warn-bg); color: var(--gpui-foreground) }}
         img:not([width]), img:not([height]) {{ aspect-ratio: 2 / 1; min-width: 1px; min-height: 1px }}
         img:not([width]):not([height]) {{ width: 300px }}
         * {{ animation: none !important; transition: none !important }}
     "#,
         t.background,
         t.foreground,
+        t.surface,
+        t.surface_alt,
         t.muted,
         t.border,
         t.link,
+        t.accent,
+        t.accent_bg,
+        t.warn,
+        t.warn_bg,
+        t.danger,
+        t.danger_bg,
         t.selection,
         t.focus,
         font(&t.font),
@@ -101,18 +148,41 @@ pub(crate) fn css(t: &HtmlTheme) -> String {
     if t.reader {
         sheet.push_str(r#"
             :root, body { background: var(--gpui-background) !important }
-            body { margin: 1.5em auto !important; max-width: 72ch !important; padding: 0 1em !important; font-size: 18px !important }
-            body, body * { color:var(--gpui-foreground) !important; font-family:var(--gpui-font) !important; line-height:1.6 !important }
-            body * { background-color:transparent !important }
-            body a[href] { color:var(--gpui-link) !important }
-            body pre, body code { font-family:var(--gpui-mono) !important }
+            body {
+                margin: 1.5em auto !important;
+                max-width: 72ch !important;
+                padding: 0 1.25em !important;
+                font-size: 18px !important;
+                line-height: 1.7 !important;
+            }
+            body, body * {
+                color: var(--gpui-foreground) !important;
+                font-family: var(--gpui-font) !important;
+                line-height: 1.7 !important;
+            }
+            body * { background-color: transparent !important; box-shadow: none !important }
+            body a[href] { color: var(--gpui-link) !important }
+            body pre, body code {
+                font-family: var(--gpui-mono) !important;
+                background-color: var(--gpui-surface) !important;
+                border-radius: 4px !important;
+            }
+            body pre { padding: 12px 16px !important; border: 1px solid var(--gpui-border) !important }
+            body code { padding: 1px 5px !important }
+            body blockquote {
+                border-left: 3px solid var(--gpui-border) !important;
+                padding-left: 14px !important;
+                color: var(--gpui-muted) !important;
+            }
+            body th, body td { border-color: var(--gpui-border) !important }
+            body thead th { background-color: var(--gpui-surface) !important }
         "#);
     }
     sheet
 }
 
-// Use Blitz's custom-paint hook so that an image's location in the stacking
-// order is preserved without feeding Blitz decoded pixels or granting it I/O.
+// Keep Blitz's replaced-box sizing consistent without feeding Blitz decoded pixels
+// or granting it I/O. Image decoding stays owned by the host worker.
 pub(crate) fn route_images(doc: &mut blitz_dom::BaseDocument) {
     let ids: Vec<_> = doc
         .tree()

@@ -245,7 +245,14 @@ impl Element for HtmlView {
                     window.paint_quad(fill(bounds, rgba(frame.theme.background)));
                     let Some(scene) = &frame.scene else {
                         if let Some(status) = &frame.status {
-                            paint::placeholder(bounds, status, &frame.theme, window, cx);
+                            paint::placeholder(
+                                bounds,
+                                Corners::default(),
+                                status,
+                                &frame.theme,
+                                window,
+                                cx,
+                            );
                         }
                         return;
                     };

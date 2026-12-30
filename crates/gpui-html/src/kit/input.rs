@@ -121,17 +121,25 @@ impl Target {
         window.set_cursor_style(cursor, &self.hit);
         if focus.is_focused(window) {
             let accent = rgba(colors.focus);
-            window.paint_quad(outline(self.hit.bounds, accent, BorderStyle::default()));
+            let mut subtle = accent;
+            subtle.a *= 0.35;
+            window.paint_quad(outline(self.hit.bounds, subtle, BorderStyle::default()));
             if let Some(hit) = self.focused() {
                 let bounds = self
                     .transform
                     .bounds(hit.rect)
                     .intersect(&self.transform.bounds(hit.clip));
                 if !bounds.is_empty() {
-                    window.paint_quad(
-                        outline(bounds.dilate(px(1.)), accent, BorderStyle::default())
-                            .corner_radii(px(3.)),
-                    );
+                    let mut bg: Hsla = accent.into();
+                    bg.a = 0.;
+                    window.paint_quad(quad(
+                        bounds.dilate(px(1.5)),
+                        Corners::all(px(5.)),
+                        bg,
+                        Edges::all(px(2.)),
+                        accent,
+                        BorderStyle::Solid,
+                    ));
                     if hit.kind == SemanticKind::Input && session.read(cx).is_interactive(tab) {
                         NativeInput::install(
                             self.clone(),
@@ -148,8 +156,8 @@ impl Target {
         }
         for thumb in Thumb::visible(self.hit.bounds, &self.scene) {
             let mut tint = rgba(colors.muted);
-            tint.a *= 0.6;
-            window.paint_quad(fill(thumb.bounds, tint).corner_radii(px(3.)));
+            tint.a *= 0.55;
+            window.paint_quad(fill(thumb.bounds, tint).corner_radii(px(4.)));
         }
         let target = self.clone();
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
