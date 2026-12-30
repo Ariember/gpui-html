@@ -30,11 +30,11 @@ cargo run --locked --release -p html-gallery --features script-client -- --fixtu
 
 ## 接入已有窗口
 
-在宿主的 `Cargo.toml` 中引入组件，路径按实际目录调整。静态版本无需额外特性。需要交互时，为 `gpui-html` 依赖添加 `features = ["script-client"]`。
+在宿主的 `Cargo.toml` 中从 crates.io 引入组件。静态版本无需额外特性。需要交互时，为 `gpui-html` 依赖添加 `features = ["script-client"]`，并安装同版本的 `gpui-html-script-host`（`cargo install gpui-html-script-host --version 0.1.0`）放到宿主可执行文件同目录。
 
 ```toml
 [dependencies]
-gpui-html = { path = "../gpui_html/crates/gpui-html" }
+gpui-html = "0.1.0"
 gpui-kit = "=1.2.0"
 ```
 
