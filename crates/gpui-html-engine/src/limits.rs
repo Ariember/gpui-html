@@ -128,7 +128,7 @@ pub fn validate_html(html: &str) -> Result<(), HtmlError> {
 
 /// HTML tree repair can insert implied elements. Check the resulting graph as
 /// well, before recursive layout, including mutations made by the script host.
-pub(crate) fn validate_dom(doc: &blitz_dom::BaseDocument) -> Result<(), HtmlError> {
+pub(crate) fn validate_dom(doc: &blitz_dom::BaseDocument) -> Result<usize, HtmlError> {
     check("DOM nodes", doc.tree().len(), MAX_NODES)?;
     let mut pending = vec![(doc.root_node().id, 0)];
     let mut bytes = 0;
@@ -158,5 +158,5 @@ pub(crate) fn validate_dom(doc: &blitz_dom::BaseDocument) -> Result<(), HtmlErro
         check("CSS bytes", css, MAX_CSS)?;
         pending.extend(n.children.iter().map(|&id| (id, depth + 1)));
     }
-    Ok(())
+    Ok(MAX_CSS - css)
 }

@@ -7,9 +7,13 @@ use crate::{
         selection, theme,
     },
 };
-use gpui_html_protocol::{HtmlTheme, SceneSnapshot, SemanticKind, TabId};
+use gpui_html_protocol::{HtmlTheme, SceneSnapshot, SemanticKind, TabId, Viewport};
 use gpui_kit::{base::TextSelectionHandle, *};
-use std::{cell::RefCell, rc::Rc, sync::Arc};
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    sync::{Arc, Weak},
+};
 
 /// A lightweight description of one session tab in the existing Kit window.
 pub struct HtmlView {
@@ -43,9 +47,52 @@ impl Styled for HtmlView {
 
 struct Local {
     last_layout: Option<(Size<Pixels>, f32, f32, HtmlTheme)>,
+    prepared: Option<Prepared>,
     selection: TextSelectionHandle,
     interaction: Rc<RefCell<Interaction>>,
     images: Images,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct Projection {
+    bounds: Bounds<Pixels>,
+    clip: Bounds<Pixels>,
+    transform: Transform,
+    scale: f32,
+    budget: usize,
+}
+
+struct Prepared {
+    // Worker and script-host snapshots may share a header. Key by the immutable
+    // allocation without keeping a retired scene or its decoded images alive.
+    scene: Weak<SceneSnapshot>,
+    projection: Projection,
+    backend: Rc<GpuiBackend>,
+}
+
+impl Prepared {
+    fn get_or_prepare(
+        cache: &mut Option<Self>,
+        scene: &Arc<SceneSnapshot>,
+        projection: Projection,
+        prepare: impl FnOnce() -> GpuiBackend,
+    ) -> Rc<GpuiBackend> {
+        if let Some(entry) = cache
+            && entry.scene.as_ptr() == Arc::as_ptr(scene)
+            && entry.projection == projection
+        {
+            return entry.backend.clone();
+        }
+        // Drop previous texture handles before reclaiming the atlas budget.
+        *cache = None;
+        let backend = Rc::new(prepare());
+        *cache = Some(Self {
+            scene: Arc::downgrade(scene),
+            projection,
+            backend: backend.clone(),
+        });
+        backend
+    }
 }
 
 /// A single immutable scene and its projected UI state, held for one GPUI frame.
@@ -55,7 +102,8 @@ pub struct Frame {
     scene: Option<Arc<SceneSnapshot>>,
     hit: Hitbox,
     theme: HtmlTheme,
-    backend: GpuiBackend,
+    backend: Rc<GpuiBackend>,
+    viewport: Viewport,
     transform: Transform,
     interaction: Rc<RefCell<Interaction>>,
 }
@@ -124,7 +172,10 @@ impl Element for HtmlView {
         let budget = session.gpu_budget();
         let has_selection = session.selection(tab).is_some();
         let scale = window.scale_factor();
-        let transform = Transform::for_view(bounds, scene.as_ref().map_or(view, |s| s.viewport));
+        let viewport = scene
+            .as_ref()
+            .map_or(view, |s| session.display_viewport(tab, s));
+        let transform = Transform::for_view(bounds, viewport);
         let clip = bounds.intersect(&window.content_mask().bounds);
         let hit = host.interactivity().prepaint(
             id,
@@ -152,6 +203,7 @@ impl Element for HtmlView {
             cx.observe(&self.session, |_, _, cx| cx.notify()).detach();
             Local {
                 last_layout: None,
+                prepared: None,
                 selection: selection::participant(tab, generation, self.session.downgrade(), cx),
                 interaction: Default::default(),
                 images: Images::default(),
@@ -163,6 +215,7 @@ impl Element for HtmlView {
                 state.last_layout = None;
             } else if !bounds.is_empty() && state.last_layout.as_ref() != Some(&key) {
                 state.last_layout = Some(key);
+                state.prepared = None;
                 let session = self.session.downgrade();
                 let colors = theme.clone();
                 window.defer(cx, move |_, cx| {
@@ -183,20 +236,30 @@ impl Element for HtmlView {
                 });
             }
             let backend = if let Some(scene) = &scene {
-                let backend = GpuiBackend::prepare(
-                    scene,
-                    transform,
+                let projection = Projection {
+                    bounds,
                     clip,
-                    &mut state.images,
+                    transform,
+                    scale,
                     budget,
-                    window,
-                    cx,
-                );
+                };
+                let backend =
+                    Prepared::get_or_prepare(&mut state.prepared, scene, projection, || {
+                        GpuiBackend::prepare(
+                            scene,
+                            transform,
+                            clip,
+                            &mut state.images,
+                            budget,
+                            window,
+                            cx,
+                        )
+                    });
                 if self.selectable {
                     if state.selection.has_local_selection(cx) != has_selection {
                         state.selection.set_local_selection(has_selection, cx);
                     }
-                    let v = scene.viewport;
+                    let v = viewport;
                     let scroll = point(px(-v.scroll_x * v.zoom), px(-v.scroll_y * v.zoom));
                     backend
                         .lines
@@ -204,8 +267,9 @@ impl Element for HtmlView {
                 }
                 backend
             } else {
+                state.prepared = None;
                 state.images.retain(&Default::default(), window);
-                GpuiBackend::default()
+                Rc::default()
             };
             Frame {
                 scale,
@@ -214,6 +278,7 @@ impl Element for HtmlView {
                 hit,
                 theme,
                 backend,
+                viewport,
                 transform,
                 interaction: state.interaction.clone(),
             }
@@ -249,6 +314,7 @@ impl Element for HtmlView {
                                 bounds,
                                 Corners::default(),
                                 status,
+                                &paint::Placeholder::new(255),
                                 &frame.theme,
                                 window,
                                 cx,
@@ -258,14 +324,16 @@ impl Element for HtmlView {
                     };
                     let header = scene.header;
                     let selected = self.session.read(cx).selection(self.tab);
-                    let backend = std::mem::take(&mut frame.backend);
-                    let lines = backend.lines.clone();
-                    backend.paint(selected, &frame.theme, window, cx);
+                    let matches = self.session.read(cx).find_matches(self.tab);
+                    frame
+                        .backend
+                        .paint(selected, matches.as_deref(), &frame.theme, window, cx);
                     let target = input::Target {
                         session: self.session.downgrade(),
                         state: frame.interaction.clone(),
                         scene: scene.clone(),
-                        lines,
+                        viewport: frame.viewport,
+                        lines: frame.backend.lines.clone(),
                         selectable: self.selectable,
                         hit: frame.hit.clone(),
                         transform: frame.transform,
@@ -329,6 +397,74 @@ impl Element for HtmlView {
             });
             let id = builder.synthetic_node_id((hit.node, i));
             builder.push_child(id, node);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        Arc, Bounds, GpuiBackend, Prepared, Projection, Rc, SceneSnapshot, Transform, Viewport,
+        point, px, size,
+    };
+
+    #[test]
+    fn unchanged_projection_reuses_prepared_lines_without_shaping_again() {
+        let scene = Arc::new(SceneSnapshot::default());
+        let bounds = Bounds::new(point(px(4.), px(6.)), size(px(800.), px(600.)));
+        let projection = Projection {
+            bounds,
+            clip: bounds,
+            transform: Transform::for_view(bounds, scene.viewport),
+            scale: 1.,
+            budget: 1024,
+        };
+        let mut cache = None;
+        let first = Prepared::get_or_prepare(&mut cache, &scene, projection, GpuiBackend::default);
+        let again = Prepared::get_or_prepare(&mut cache, &scene.clone(), projection, || {
+            panic!("a selection repaint must not invoke prepare")
+        });
+        assert!(Rc::ptr_eq(&first, &again));
+        assert!(Rc::ptr_eq(&first.lines, &again.lines));
+        assert_eq!(Arc::strong_count(&scene), 1);
+
+        let replacement = Arc::new(SceneSnapshot::default());
+        assert_eq!(replacement.header, scene.header);
+        let new =
+            Prepared::get_or_prepare(&mut cache, &replacement, projection, GpuiBackend::default);
+        assert!(!Rc::ptr_eq(&first, &new));
+
+        let moved = Viewport {
+            scroll_y: 12.,
+            ..scene.viewport
+        };
+        for changed in [
+            Projection {
+                clip: bounds.dilate(px(-2.)),
+                ..projection
+            },
+            Projection {
+                bounds: bounds.dilate(px(2.)),
+                ..projection
+            },
+            Projection {
+                scale: 1.5,
+                ..projection
+            },
+            Projection {
+                transform: Transform::for_view(bounds, moved),
+                ..projection
+            },
+            Projection {
+                budget: 512,
+                ..projection
+            },
+        ] {
+            let original =
+                Prepared::get_or_prepare(&mut cache, &scene, projection, GpuiBackend::default);
+            let rebuilt =
+                Prepared::get_or_prepare(&mut cache, &scene, changed, GpuiBackend::default);
+            assert!(!Rc::ptr_eq(&original, &rebuilt));
         }
     }
 }

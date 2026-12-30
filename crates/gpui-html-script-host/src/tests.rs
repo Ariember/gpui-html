@@ -26,11 +26,23 @@ fn request(sequence: u64, event: Option<ScriptEvent>) -> Render {
         viewport: Default::default(),
         theme: Default::default(),
         event,
+        find: None,
         ack: None,
     }
 }
 fn start(html: &str) -> Result<Page, HtmlError> {
     Page::new(html, &hello(html))
+}
+
+#[test]
+fn interactive_find_reveals_the_requested_literal_in_the_existing_document() {
+    let mut page = start("<p>Example</p><div style='height:1800px'></div><p>Example</p>").unwrap();
+    let first = page.render(request(1, None)).unwrap().0;
+    let mut next = request(2, None);
+    next.find = Some(("Example".into(), first.text.rfind("Example").unwrap()));
+    let last = page.render(next).unwrap().0;
+    assert!(last.viewport.scroll_y > 1000.);
+    assert_eq!(last.text, first.text);
 }
 
 #[test]
@@ -223,5 +235,87 @@ fn protocol_requires_complete_source_and_scene_credit() {
             .accept(Frame::empty(env(2), Kind::Start))
             .unwrap_err(),
         ProtocolMismatch
+    );
+}
+
+#[test]
+fn traversal_and_matching_follow_mutations_and_detached_subtrees() {
+    let html = r#"<main>before<span class="label">a</span> gap <!--no--><b>b</b></main>
+        <p></p><script>
+        const root = document.querySelector("main")
+        const children = root.children
+        const [a, b] = children
+        if (children.length !== 2 || children.item(0) !== root.firstElementChild ||
+            a.nextElementSibling !== b || b.nextElementSibling !== null ||
+            a.firstElementChild !== null || !a.matches("main > .label") ||
+            b.matches(".label") || b.closest("b") !== b || a.closest("main") !== root ||
+            a.closest("article") !== null) throw Error()
+        a.remove()
+        if (children.length !== 1 || children[0] !== b || children.item(1) !== null ||
+            a.nextElementSibling !== null || a.closest("main") !== null) throw Error()
+        const box = document.createElement("section")
+        box.appendChild(a)
+        if (a.closest("section") !== box || !a.matches("section > span.label")) throw Error()
+        root.appendChild(box)
+        if (root.children !== children || children[1] !== box) throw Error()
+        root.textContent = "changed"
+        if (children.length !== 0 || root.firstElementChild !== null) throw Error()
+        document.querySelector("p").textContent = "traversed"
+        </script>"#;
+    let scene = start(html).unwrap().render(request(1, None)).unwrap().0;
+    assert!(scene.text.contains("traversed"));
+    assert!(start("<script>document.body.matches('[')</script>").is_err());
+}
+
+#[test]
+fn dataset_reflects_attributes_and_preserves_write_limits() {
+    let html = r#"<p data-item-id="42"></p><script>
+        const p = document.querySelector("p"), data = p.dataset
+        if (data !== p.dataset || data.itemId !== "42" || data.unknown !== undefined) throw Error()
+        data.clickCount = 3
+        if (!("clickCount" in data) || p.getAttribute("data-click-count") !== "3" ||
+            Object.keys(data).sort().join(",") !== "clickCount,itemId") throw Error()
+        p.setAttribute("data-item-id", "updated")
+        p.textContent = data.itemId + data.clickCount
+        delete data.itemId
+        if (p.hasAttribute("data-item-id") || "itemId" in data) throw Error()
+        </script>"#;
+    let scene = start(html).unwrap().render(request(1, None)).unwrap().0;
+    assert!(scene.text.contains("updated3"));
+    for script in [
+        "document.body.dataset['bad-key']='x'",
+        "document.body.dataset.big='a'.repeat(65537)",
+        "document.querySelector('script').dataset.value='x'",
+    ] {
+        assert!(start(&format!("<script>{script}</script>")).is_err());
+    }
+}
+
+#[test]
+fn intervals_keep_their_quota_slot_and_cancel_themselves() {
+    let html = r#"<p></p><script>
+        const ids = Array.from({length:63}, () => setTimeout(() => {}, 60000))
+        let count = 0
+        const id = setInterval(prefix => {
+            let denied = false
+            try { setTimeout(() => {}, 10) } catch (e) { denied = e instanceof RangeError }
+            if (!denied) throw Error()
+            document.querySelector("p").textContent = prefix + (++count)
+            if (count === 2) {
+                clearInterval(id)
+                ids.forEach(clearTimeout)
+            }
+        }, 1, "tick")
+        </script>"#;
+    let mut page = start(html).unwrap();
+    for n in 1..=2 {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        let (scene, wake) = page.render(request(n, None)).unwrap();
+        assert!(scene.text.contains(&format!("tick{n}")));
+        assert_eq!(wake.is_some(), n == 1);
+    }
+    assert_eq!(
+        start("<script>for(let i=0;i<64;i++) setInterval(()=>{},10); requestAnimationFrame(()=>{})</script>").err(),
+        Some(HtmlError::ScriptError("timer limit".into()))
     );
 }

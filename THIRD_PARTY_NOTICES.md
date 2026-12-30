@@ -21,7 +21,6 @@
 | annotate-snippets | [0.12.18](https://crates.io/crates/annotate-snippets/0.12.18) | MIT OR Apache-2.0 |
 | anstyle | [1.0.15](https://crates.io/crates/anstyle/1.0.15) | MIT OR Apache-2.0 |
 | anyhow | [1.0.105](https://crates.io/crates/anyhow/1.0.105) | MIT OR Apache-2.0 |
-| anyrender | [0.6.2](https://crates.io/crates/anyrender/0.6.2) | MIT OR Apache-2.0 |
 | app_units | [0.7.8](https://crates.io/crates/app_units/0.7.8) | MPL-2.0 |
 | arc-swap | [1.9.5](https://crates.io/crates/arc-swap/1.9.5) | MIT OR Apache-2.0 |
 | arg_enum_proc_macro | [0.3.4](https://crates.io/crates/arg_enum_proc_macro/0.3.4) | MIT |
@@ -43,6 +42,7 @@
 | avif-serialize | [0.8.9](https://crates.io/crates/avif-serialize/0.8.9) | BSD-3-Clause |
 | backtrace | [0.3.77](https://crates.io/crates/backtrace/0.3.77) | MIT OR Apache-2.0 |
 | base62 | [2.3.0](https://crates.io/crates/base62/2.3.0) | MIT |
+| base64 | [0.22.1](https://crates.io/crates/base64/0.22.1) | MIT OR Apache-2.0 |
 | base64 | [0.23.1](https://crates.io/crates/base64/0.23.1) | MIT OR Apache-2.0 |
 | bit_field | [0.10.4](https://crates.io/crates/bit_field/0.10.4) | MIT OR Apache-2.0 |
 | bitflags | [1.3.2](https://crates.io/crates/bitflags/1.3.2) | MIT/Apache-2.0 |
@@ -50,7 +50,6 @@
 | bitstream-io | [2.6.0](https://crates.io/crates/bitstream-io/2.6.0) | MIT/Apache-2.0 |
 | blitz-dom | [0.2.4](https://crates.io/crates/blitz-dom/0.2.4) | MIT OR Apache-2.0 |
 | blitz-html | [0.2.0](https://crates.io/crates/blitz-html/0.2.0) | MIT OR Apache-2.0 |
-| blitz-paint | [0.2.1](https://crates.io/crates/blitz-paint/0.2.1) | MIT OR Apache-2.0 |
 | blitz-traits | [0.2.0](https://crates.io/crates/blitz-traits/0.2.0) | MIT OR Apache-2.0 |
 | block-buffer | [0.10.4](https://crates.io/crates/block-buffer/0.10.4) | MIT OR Apache-2.0 |
 | block-buffer | [0.12.3](https://crates.io/crates/block-buffer/0.12.3) | MIT OR Apache-2.0 |

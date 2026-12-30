@@ -70,6 +70,7 @@ fn ready_render_and_stop_on_real_pipes() {
         viewport: Default::default(),
         theme: Default::default(),
         event: None,
+        find: None,
         ack: None,
     };
     Frame::json(envelope(4), Kind::Render, &request)

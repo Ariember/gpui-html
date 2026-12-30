@@ -97,8 +97,8 @@ pub fn inline_stylesheet(html: &str, css: &str) -> String {
     html.replace(STYLESHEET_LINK, &replacement)
 }
 
-/// Reads one fixture page strictly through [`ResourceResolver::read`] and inlines
-/// its sibling `./styles.css` stylesheet when referenced.
+/// Static fixtures exercise the component's own stylesheet resolver. Bundle
+/// only the trusted interactive fixture, whose helper has no file access.
 pub fn load_page(
     root: &ProjectRoot,
     tab: TabId,
@@ -127,7 +127,7 @@ pub fn load_page(
     let raw_html = String::from_utf8(bytes)
         .map_err(|_| HtmlError::EngineError(format!("fixture `{source_path}` is not UTF-8")))?;
 
-    let final_html = if raw_html.contains(STYLESHEET_LINK) {
+    let final_html = if tab == 6 && interactive_6 && raw_html.contains(STYLESHEET_LINK) {
         let css_path = format!("{base}/styles.css");
         let css_bytes = ResourceResolver::read(root, &css_path, MAX_HTML)?;
         let css = String::from_utf8(css_bytes)

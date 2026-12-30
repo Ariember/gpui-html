@@ -68,10 +68,10 @@ QuickJS 仅提供 JavaScript 语言引擎，所有 DOM、事件与定时器能�
 
 | 领域 | 首版交付范围 |
 |---|---|
-| 文档与查询 | `document`、`body`、`getElementById`、`querySelector`、`querySelectorAll`、`textContent`、基础属性读写与 `classList` |
+| 文档与查询 | `document`、`body`、`getElementById`、`querySelector`、`querySelectorAll`、`matches`、`closest`、`children`、`firstElementChild`、`nextElementSibling`、`textContent`、基础属性读写、`dataset` 与 `classList` |
 | 节点操作 | `createElement`、`appendChild`、`remove`、受控内联样式修改、表单控件 `value` / `checked`；**禁用**未经策略处理的 HTML 注入（如任意 `innerHTML`） |
 | 事件机制 | `click`、`input`、`change`、键盘事件、焦点事件、事件冒泡、`preventDefault` 与解绑；未实现事件行为显式声明 |
-| 任务调度 | Promise 微任务、`setTimeout`、`clearTimeout`、受限 `requestAnimationFrame`（面板隐藏即暂停，恢复后不补跑历史帧） |
+| 任务调度 | Promise 微任务、`setTimeout`、`clearTimeout`、`setInterval`、`clearInterval`、受限 `requestAnimationFrame`（面板隐藏即暂停，恢复后不补跑历史帧） |
 | 脚本来源 | 仅执行已授权快照内的内联经典脚本；外部脚本、ES Module、内联事件属性（除非显式策略放行）、远程请求（`fetch`/`XHR`）、持久化存储与任意 Rust 宿主调用**默认全部关闭** |
 
 ### DOM 桥接一致性约束

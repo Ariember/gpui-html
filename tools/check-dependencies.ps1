@@ -4,9 +4,9 @@ foreach ($mode in 'static','script-client') {
     if ($mode -eq 'script-client') { $options += @('--features', 'script-client') }
     $packages = cargo tree --locked -p gpui-html -e normal,build --prefix none --format '{p}' @options
     if ($LASTEXITCODE -ne 0) { throw "cargo tree failed ($mode)" }
-    $forbidden = $packages | Select-String '^(rquickjs(-sys|-core)?|servo|libservo|webview2(-com|-com-sys|-sys)?|winit) v'
+    $forbidden = $packages | Select-String '^(rquickjs(-sys|-core)?|servo|libservo|webview2(-com|-com-sys|-sys)?|winit|anyrender|blitz-paint) v'
     if ($forbidden) { throw "Unexpected runtime in $mode $forbidden" }
-    foreach ($package in 'gpui','gpui-kit','blitz-dom','anyrender') {
+    foreach ($package in 'gpui','gpui-kit','blitz-dom') {
         $versions = @($packages | Where-Object { $_ -match "^$package v" } | ForEach-Object { ($_ -split ' ')[1] } | Sort-Object -Unique)
         if ($versions.Count -ne 1) { throw "Expected one $package in $mode, found $versions" }
     }

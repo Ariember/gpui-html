@@ -1,11 +1,15 @@
 //! The worker owns the documents from creation to destruction. The UI only
 //! replaces a description of what should still be alive, never a document.
-use crate::{ResourceResolver, images};
+use crate::{
+    ResourceResolver,
+    find::{Find, Matches},
+    images,
+    resources::{Deny, LayoutResources, stylesheets},
+};
 use gpui_html_engine::Document;
 use gpui_html_protocol::{ipc::ScriptEvent, *};
 use std::{
     collections::{HashMap, VecDeque},
-    ops::Range,
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{Arc, Condvar, Mutex},
     time::Instant,
@@ -25,7 +29,7 @@ pub(crate) struct Request {
 #[derive(Clone)]
 pub(crate) enum Jump {
     Scroll(NodeKey, f32, f32),
-    Find(String, usize),
+    Find(Find),
     Anchor(String),
     Restore(String, f32, f32),
 }
@@ -40,6 +44,7 @@ pub(crate) struct Desired {
 struct Inbox {
     state: Desired,
     dirty: bool,
+    invalidate_static: bool,
     stop: bool,
     release: Vec<Stamp>,
     events: VecDeque<(Stamp, ScriptEvent)>,
@@ -57,7 +62,7 @@ pub(crate) struct Reply {
     pub stamp: Stamp,
     pub epoch: u64,
     pub scene: Result<SceneSnapshot, HtmlError>,
-    pub found: Option<Range<usize>>,
+    pub found: Option<Result<Arc<Matches>, HtmlError>>,
 }
 #[derive(Default)]
 pub(crate) struct Outbox {
@@ -112,6 +117,10 @@ impl Worker {
                 o.counters.dropped += 1;
             }
         }
+        // A revoke and regrant can coalesce into a single wakeup. Never
+        // allow a retained document to bypass the intervening revocation.
+        q.invalidate_static |= q.state.config.resources.allows_project_files()
+            != state.config.resources.allows_project_files();
         q.state = state;
         q.dirty = true;
         if let Some(s) = release {
@@ -189,7 +198,7 @@ mod quota {
     }
 }
 enum Backend {
-    Static(Box<Document>),
+    Static(Box<Document>, LayoutResources),
     #[cfg(feature = "script-client")]
     Script(Box<crate::transport::ScriptHost>, quota::Permit),
 }
@@ -199,7 +208,12 @@ struct Owned {
     backend: Backend,
 }
 
-fn create(req: &Request, header: SceneHeader, cfg: &HtmlConfig) -> Result<Backend, HtmlError> {
+fn create(
+    req: &Request,
+    header: SceneHeader,
+    cfg: &HtmlConfig,
+    resolver: &dyn ResourceResolver,
+) -> Result<Backend, HtmlError> {
     if req.script {
         #[cfg(feature = "script-client")]
         {
@@ -214,9 +228,15 @@ fn create(req: &Request, header: SceneHeader, cfg: &HtmlConfig) -> Result<Backen
             return Err(HtmlError::ScriptUnavailable);
         }
     }
-    Document::new(&req.html, &req.view, &req.theme)
-        .map(Box::new)
-        .map(Backend::Static)
+    let mut resources = LayoutResources::default();
+    let doc = Document::new_with_resources(
+        &req.html,
+        &req.view,
+        &req.theme,
+        stylesheets(&req.base, resolver),
+        |src| resources.size(src, &req.base, resolver),
+    )?;
+    Ok(Backend::Static(Box::new(doc), resources))
 }
 
 fn render(
@@ -224,11 +244,22 @@ fn render(
     r: &Request,
     header: SceneHeader,
     event: Option<ScriptEvent>,
-    found: &mut Option<Range<usize>>,
+    found: &mut Option<Result<Arc<Matches>, HtmlError>>,
+    resolver: &dyn ResourceResolver,
 ) -> Result<SceneSnapshot, HtmlError> {
     let mut v = r.view;
+    let target = if let Some(Jump::Find(search)) = &r.jump {
+        *found = Some(search.scan().map(Arc::new));
+        found
+            .as_ref()
+            .and_then(|m| m.as_ref().ok())
+            .and_then(|m| m.current())
+            .map(|range| (search.text[range.clone()].to_owned(), range.start))
+    } else {
+        None
+    };
     match &mut owned.backend {
-        Backend::Static(doc) => {
+        Backend::Static(doc, resources) => {
             if event.is_some() {
                 return Err(HtmlError::ScriptDenied);
             }
@@ -239,9 +270,11 @@ fn render(
                     v.scroll_x = (v.scroll_x + x).max(0.);
                     v.scroll_y = (v.scroll_y + y).max(0.);
                 }
-                Some(Jump::Find(q, after)) => {
-                    if let Some((range, y)) = doc.find(q, *after).or_else(|| doc.find(q, 0)) {
-                        *found = Some(range);
+                Some(Jump::Find(_)) => {
+                    if let Some((q, start)) = &target
+                        && let Some((range, y)) = doc.find(q, *start)
+                        && range.start == *start
+                    {
                         v.scroll_y = (y - 24.).max(0.);
                     }
                 }
@@ -260,13 +293,19 @@ fn render(
                 }
                 None => {}
             }
-            doc.render(header, &v, &r.theme)
+            let mut scene = doc.render_with_image_sizes(header, &v, &r.theme, &mut |src| {
+                resources.size(src, &r.base, resolver)
+            })?;
+            if let Some(error) = &resources.image_error {
+                scene.diagnostics.push(error.to_string());
+            }
+            Ok(scene)
         }
         #[cfg(feature = "script-client")]
         Backend::Script(host, _) => {
             host.pause(false)?;
             host.check_alive()?;
-            host.render(header, &v, &r.theme, event)
+            host.render(header, &v, &r.theme, event, target)
         }
     }
 }
@@ -283,7 +322,7 @@ fn run(
     let mut failed: HashMap<(TabId, u64), HtmlError> = HashMap::new();
     let mut deadline: Option<Instant> = None;
     loop {
-        let (desired, releases, event) = {
+        let (desired, releases, event, invalidate_static) = {
             let mut q = state.inbox.lock().unwrap();
             while !q.stop && !q.dirty && q.events.is_empty() {
                 if let Some(d) = deadline {
@@ -303,12 +342,21 @@ fn run(
                 q.state.clone(),
                 std::mem::take(&mut q.release),
                 q.events.pop_front().map(|(_, e)| e),
+                std::mem::take(&mut q.invalidate_static),
             )
         };
         let timer_due = deadline.is_some_and(|d| d <= Instant::now());
         failed.retain(|(tab, generation), _| desired.retain.get(tab) == Some(generation));
         let active = desired.current.as_ref().map(|r| r.stamp.tab);
         live.retain(|tab, o| desired.retain.get(tab) == Some(&o.generation));
+        // An existing static document retains linked styles and image metadata.
+        // Rebuild it when host authority changes, including inactive warm tabs.
+        let allowed = desired.config.resources.allows_project_files();
+        if invalidate_static {
+            live.retain(|_, o| !matches!(o.backend, Backend::Static(..)));
+            last = None;
+        }
+        let resolver: &dyn ResourceResolver = if allowed { &*resolver } else { &Deny };
         #[cfg(feature = "script-client")]
         live.retain(|tab, owned| {
             if Some(*tab) != active
@@ -353,7 +401,7 @@ fn run(
                 let entry = match live.entry(stamp.tab) {
                     std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
                     std::collections::hash_map::Entry::Vacant(e) => {
-                        let backend = create(req, header, &desired.config)?;
+                        let backend = create(req, header, &desired.config, resolver)?;
                         #[cfg(all(windows, feature = "script-client"))]
                         if let Backend::Script(h, _) = &backend {
                             let weak = Arc::downgrade(&state);
@@ -380,7 +428,7 @@ fn run(
                     entry.layout = stamp.layout;
                     counts.layouts += 1;
                 }
-                let mut scene = render(entry, req, header, event, &mut found)?;
+                let mut scene = render(entry, req, header, event, &mut found, resolver)?;
                 #[cfg(feature = "script-client")]
                 if let Backend::Script(h, _) = &entry.backend {
                     deadline = h
@@ -390,15 +438,7 @@ fn run(
                 if !current(&state, req) {
                     return Err(HtmlError::StaleReply);
                 }
-                if desired.config.resources.allows_project_files() {
-                    images::populate(&mut scene, domain, &req.base, &*resolver, &desired.config);
-                } else if scene
-                    .ops
-                    .iter()
-                    .any(|op| matches!(op, DrawOp::Image { .. }))
-                {
-                    scene.diagnostics.push("ResourceDenied".into());
-                }
+                images::populate(&mut scene, domain, &req.base, resolver, &desired.config);
                 Ok(scene)
             }))
             .unwrap_or_else(|_| Err(HtmlError::EngineError("document worker panicked".into())));
@@ -475,12 +515,6 @@ fn current(state: &Shared, req: &Request) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    struct Deny;
-    impl ResourceResolver for Deny {
-        fn read(&self, _: &str, _: usize) -> Result<Vec<u8>, HtmlError> {
-            Err(HtmlError::ResourceDenied)
-        }
-    }
     fn request(generation: u64, html: &str) -> Request {
         Request {
             stamp: Stamp {
@@ -504,6 +538,252 @@ mod tests {
             current: Some(r),
             ..Default::default()
         }
+    }
+
+    #[derive(Default)]
+    struct Files {
+        contents: HashMap<&'static str, Vec<u8>>,
+        reads: Mutex<Vec<(String, usize)>>,
+    }
+    impl ResourceResolver for Files {
+        fn read(&self, path: &str, limit: usize) -> Result<Vec<u8>, HtmlError> {
+            self.reads.lock().unwrap().push((path.into(), limit));
+            let data = self.contents.get(path).ok_or(HtmlError::ResourceDenied)?;
+            if data.len() > limit {
+                return Err(HtmlError::ResourceLimit(
+                    "stylesheet exceeds remaining budget".into(),
+                ));
+            }
+            Ok(data.clone())
+        }
+    }
+    fn png() -> Vec<u8> {
+        let mut file = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::new(37, 19)
+            .write_to(&mut file, image::ImageFormat::Png)
+            .unwrap();
+        file.into_inner()
+    }
+
+    #[test]
+    fn coalesced_permission_changes_invalidate_static_resources() {
+        let worker = Worker(Arc::new(Shared::default()));
+        let mut state = desired(request(1, ""));
+        state.config.resources.project_files = "deny".into();
+        worker.update(state, None);
+        worker.update(desired(request(1, "")), None);
+        assert!(worker.0.inbox.lock().unwrap().invalidate_static);
+    }
+
+    #[test]
+    fn case_insensitive_find_reveals_matching_text_beyond_coverage() {
+        let (worker, rx) = Worker::start(Arc::new(Files::default()), 7).unwrap();
+        let mut req = request(
+            3,
+            "<p>Report</p><div style='height:2400px'></div><p>REPORT</p>",
+        );
+        worker.update(desired(req.clone()), None);
+        rx.recv_blocking().unwrap();
+        let original = worker.drain().0.unwrap().scene.unwrap();
+        let expected = original.text.rfind("REPORT").unwrap();
+        req.jump = Some(Jump::Find(Find {
+            text: original.text,
+            query: "report".into(),
+            previous: false,
+            cursor: Some(6),
+        }));
+        req.epoch += 1;
+        worker.update(desired(req), None);
+        rx.recv_blocking().unwrap();
+        let reply = worker.drain().0.unwrap();
+        let hits = reply.found.unwrap().unwrap();
+        assert_eq!(hits.ranges.len(), 2);
+        assert_eq!(hits.current(), Some(expected..expected + 6));
+        let scene = reply.scene.unwrap();
+        assert!(scene.viewport.scroll_y > 1000.);
+        assert!(scene.runs.iter().any(|r| r.text == "REPORT"));
+    }
+
+    #[test]
+    fn linked_stylesheet_obeys_cascade_base_and_permission_changes() {
+        let files = Arc::new(Files {
+            contents: HashMap::from([
+                (
+                    "reports/css/cards.css",
+                    br#"
+                    /* </style><p>injected</p> */
+                    p { color: #123456 }
+                    b { color: #ff00ff }
+                    div { width: 50px; height: 30px; background: url(tile.png) no-repeat }
+                "#
+                    .to_vec(),
+                ),
+                ("reports/css/tile.png", png()),
+            ]),
+            ..Default::default()
+        });
+        let (worker, rx) = Worker::start(files.clone(), 7).unwrap();
+        let mut req = request(
+            3,
+            r#"
+           <style>p { color: #ff00ff }</style>
+           <!-- <link rel=stylesheet href="comment.css"> -->
+           <link media="screen" rel='StyleSheet' href='css/car&#100;s.css?v=2#theme'>
+           <style>b { color: #abcdef }</style>
+           <p>first <b>second</b></p><div></div>"#,
+        );
+        req.base = "reports".into();
+        let mut state = desired(req);
+        let frame = |state| {
+            worker.update(state, None);
+            rx.recv_blocking().unwrap();
+            worker.drain().0.unwrap().scene.unwrap()
+        };
+        let scene = frame(state.clone());
+        assert!(!scene.text.contains("injected"));
+        assert!(
+            scene
+                .runs
+                .iter()
+                .any(|r| r.text.contains("first") && r.color == 0x123456ff)
+        );
+        assert!(
+            scene
+                .runs
+                .iter()
+                .any(|r| r.text.contains("second") && r.color == 0xabcdefff)
+        );
+        assert!(
+            scene.images.contains_key("css/tile.png"),
+            "{:?}",
+            scene.diagnostics
+        );
+        assert!(
+            !scene
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("ResourceDenied"))
+        );
+        let reads = files.reads.lock().unwrap().len();
+        state.config.resources.project_files = "deny".into();
+        let denied = frame(state);
+        assert!(!denied.runs.iter().any(|r| r.color == 0x123456ff));
+        assert!(
+            denied
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("ResourceDenied"))
+        );
+        assert!(denied.images.is_empty());
+        assert_eq!(files.reads.lock().unwrap().len(), reads);
+    }
+
+    #[test]
+    fn image_metadata_sets_intrinsic_size_and_respects_overrides() {
+        let files = Arc::new(Files {
+            contents: HashMap::from([("assets/photo.png", png())]),
+            ..Default::default()
+        });
+        let (worker, rx) = Worker::start(files.clone(), 7).unwrap();
+        let mut req = request(
+            3,
+            r#"
+            <img src='photo.png'>
+            <img src='photo.png' width='74'>
+            <img src='photo.png' style='height:38px'>
+            <img src='photo.png' width='44' height='28'>"#,
+        );
+        req.base = "assets".into();
+        worker.update(desired(req), None);
+        rx.recv_blocking().unwrap();
+        let scene = worker.drain().0.unwrap().scene.unwrap();
+        let sizes: Vec<_> = scene
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                DrawOp::Image { rect, .. } => Some((rect.width, rect.height)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(sizes, [(37., 19.), (74., 38.), (74., 38.), (44., 28.)]);
+        assert!(scene.images.contains_key("photo.png"));
+        // One metadata lookup, then one bounded read for the visible variant.
+        assert_eq!(files.reads.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn file_denial_still_allows_inline_pixels_without_host_reads() {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        let files = Arc::new(Files::default());
+        let (worker, rx) = Worker::start(files.clone(), 17).unwrap();
+        let src = format!("data:image/png;base64,{}", STANDARD.encode(png()));
+        let mut request = desired(request(
+            3,
+            &format!("<img src='{src}'><img src='private.png'>"),
+        ));
+        request.config.resources.project_files = "deny".into();
+        worker.update(request, None);
+        rx.recv_blocking().unwrap();
+        let scene = worker.drain().0.unwrap().scene.unwrap();
+        assert!(files.reads.lock().unwrap().is_empty());
+        assert_eq!(scene.images.len(), 1);
+        assert!(scene.images.contains_key(&src));
+        assert!(scene.ops.iter().any(|op| matches!(op,
+            DrawOp::Image { src: reference, rect, .. } if reference == &src && rect.width == 37. && rect.height == 19.
+        )));
+        assert!(
+            scene
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("ResourceDenied"))
+        );
+    }
+
+    #[test]
+    fn stylesheet_budget_counts_embedded_styles_attributes_and_prior_links() {
+        let files = Files {
+            contents: HashMap::from([("a.css", b"p{}".to_vec()), ("b.css", vec![b' '; 1 << 20])]),
+            ..Default::default()
+        };
+        let req = request(
+            1,
+            r#"<style>i{}</style><link rel="stylesheet" href="a.css">
+            <link rel="stylesheet" href="b.css"><b style="color:red">red</b>"#,
+        );
+        let result = create(&req, SceneHeader::default(), &HtmlConfig::default(), &files);
+        assert!(matches!(result, Err(HtmlError::ResourceLimit(_))));
+        assert_eq!(
+            files.reads.lock().unwrap().as_slice(),
+            [
+                ("a.css".into(), (1 << 20) - 12),
+                ("b.css".into(), (1 << 20) - 15),
+            ]
+        );
+    }
+
+    #[test]
+    fn stylesheet_blocks_external_targets_and_escaped_imports() {
+        let files = Files {
+            contents: HashMap::from([(
+                "bad.css",
+                br#"@\69mport "https://invalid.example"; p{color:#123456}"#.to_vec(),
+            )]),
+            ..Default::default()
+        };
+        let mut load = stylesheets("", &files);
+        for href in [
+            "//server/a.css",
+            "file:///a.css",
+            "https://invalid.example",
+            "/x.css",
+            "bad.css",
+        ] {
+            assert_eq!(load(href, "", 4096), Err(HtmlError::ResourceDenied));
+        }
+        assert_eq!(
+            files.reads.lock().unwrap().as_slice(),
+            [("bad.css".into(), 4096)]
+        );
     }
     #[test]
     fn reusing_tab_id_invalidates_queued_input() {

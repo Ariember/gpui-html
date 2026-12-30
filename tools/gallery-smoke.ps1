@@ -34,6 +34,15 @@ try {
         $reply = Invoke-GalleryStep "open $index"
         $m = $reply.metrics
         if ($m.active_docs -ne 1 -or $m.helper_starts -ne 0 -or $m.warm_docs -gt 1 -or $m.full_viewport_readbacks -ne 0) { throw "Unexpected static ownership on $index" }
+        if ($index -eq 1) {
+            # A small scroll in the plain report must repaint from coverage.
+            # No new worker scene or layout should be produced.
+            $scrolled = (Invoke-GalleryStep 'scroll 32').metrics
+            if ($scrolled.frames -ne $m.frames -or $scrolled.layouts -ne $m.layouts -or $scrolled.paints -le $m.paints) {
+                throw 'Expected local repaint without worker extraction'
+            }
+            $null = Invoke-GalleryStep 'scroll -32'
+        }
     }
     if ($CheckIdle) {
         $null = Invoke-GalleryStep 'switch 1'

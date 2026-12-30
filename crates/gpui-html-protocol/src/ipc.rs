@@ -35,6 +35,8 @@ pub struct Render {
     pub viewport: Viewport,
     pub theme: HtmlTheme,
     pub event: Option<ScriptEvent>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub find: Option<(String, usize)>,
     pub ack: Option<u64>,
 }
 #[derive(Serialize, Deserialize)]

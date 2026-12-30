@@ -227,9 +227,18 @@ impl Page {
         self.pump_jobs()?;
         let mut dom = self.dom.borrow_mut();
         dom.flush();
+        let mut viewport = request.viewport;
+        if let Some((literal, start)) = request.find {
+            dom.document.resolve(&viewport, &request.theme)?;
+            if let Some((range, y)) = dom.document.find(&literal, start)
+                && range.start == start
+            {
+                viewport.scroll_y = (y - 24.).max(0.);
+            }
+        }
         let mut scene = dom
             .document
-            .render(request.header, &request.viewport, &request.theme)?;
+            .render(request.header, &viewport, &request.theme)?;
         // A text edit or timer tick does not change the identity of a live
         // control. Only detachment invalidates its queued events and focus.
         for hit in &mut scene.hits {

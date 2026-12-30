@@ -1,8 +1,10 @@
 //! Single-window GPUI adapter. Each session owns one sleeping document thread.
 pub use gpui_html_protocol::*;
 mod budget;
+mod find;
 mod images;
 mod kit;
+mod resources;
 pub mod services;
 mod session;
 #[cfg(feature = "script-client")]

@@ -4,7 +4,7 @@
 > 宿主 Monorepo 嵌入路径为 `docs/gpui-html/dependencies.md`。
 
 **2026-12-30** · Windows x64 MSVC · 独立工作区。构建与依赖隔离核验通过。分发前仍须核实第 5 节的内嵌字体许可。  
-[Cargo.lock](../../Cargo.lock) 的 SHA-256 为 `86587CCB6FC426580DBA16CEC3105F4F95D4F71A2C8EEFC9A1C35E598716A783`。
+[Cargo.lock](../../Cargo.lock) 的 SHA-256 为 `3350F1325E03C4019560FD76AF76408F5A74C3AD0E59A4073A386BA32A6B98DB`。
 
 ## 1. 核心依赖锁定清单
 
@@ -14,18 +14,21 @@
 |---|---|---|---|---|---|
 | `gpui-kit`、`gpui-base`、`gpui-component`、`gpui-kit-assets` | 均为 1.2.0 | crates.io | gpui-html、html-gallery | 示例调用 `gpui_kit::init`，组件与窗口经 Kit 共享 `Entity<HtmlSession>` 和主题 | Apache-2.0 |
 | `gpui`、`gpui_platform` | 均为 0.3.0 | crates.io | Kit 传递引入 | `gpui-pre` 特性解析到唯一的 GPUI，主包特性树未启用 `gpui-fast` | Apache-2.0 |
-| `blitz-html`、`blitz-dom`、`blitz-paint`、`blitz-traits` | 0.2.0、0.2.4、0.2.1、0.2.0 | crates.io | gpui-html-engine，helper 共用 HTML 与 DOM | `HtmlDocument::from_html`、`BaseDocument::resolve`、`paint_scene` 使用同一套 DOM 类型 | MIT OR Apache-2.0 |
-| `anyrender`、`peniko` | 0.6.2、0.5.0 | crates.io | gpui-html-engine | [绘制适配器](../../crates/gpui-html-engine/src/blitz_adapter/paint_sink.rs) 实现唯一版本的 `PaintScene`，输出协议场景 | MIT OR Apache-2.0 |
-| `stylo`、`taffy` | 0.8.0、0.9.2 | crates.io | gpui-html-engine | 样式计算（包别名 `style`）与 Blitz 布局 | 分别为 MPL-2.0、MIT |
+| `blitz-html`、`blitz-dom`、`blitz-traits` | 0.2.0、0.2.4、0.2.0 | crates.io | gpui-html-engine，helper 共用 HTML 与 DOM | `HtmlDocument::from_html`、`BaseDocument::resolve` 和原生绘制适配器使用同一套 DOM 类型 | MIT OR Apache-2.0 |
+| `peniko` | 0.5.0 | crates.io | gpui-html-engine | [绘制适配器](../../crates/gpui-html-engine/src/blitz_adapter/paint_sink.rs) 直读 Blitz 布局和样式，输出协议场景 | MIT OR Apache-2.0 |
+| `stylo`、`taffy` | 0.8.0、0.9.2 | crates.io | gpui-html-engine，helper 也使用 Stylo | 样式计算、元素匹配与 Blitz 布局 | 分别为 MPL-2.0、MIT |
 | `parley`、`fontique` | 均为 0.6.0 | crates.io | gpui-html-engine 及传递依赖 | 排版与字体选择，`blitz-dom` 启用 `system_fonts` | Apache-2.0 OR MIT |
 | `html5ever`、`unicode-segmentation` | 0.35.0、1.14.0 | crates.io | 引擎、组件 | 输入预检与 Unicode 字素边界 | MIT OR Apache-2.0 |
 | `rquickjs`、`rquickjs-core`、`rquickjs-sys` | 均为 0.15.0 | crates.io | 仅 gpui-html-script-host | 内附 QuickJS-NG 0.18.0，使用原生分配器，限额实测见第 3 节 | MIT，含 `quickjs/LICENSE` |
 | `async-channel`、`accesskit` | 2.5.0、0.24.1 | crates.io | 组件、示例 | 异步通道与无障碍接口 | MIT OR Apache-2.0 |
 | `serde`、`serde_json`、`toml` | 1.0.230、1.0.157、0.9.12+spec-1.1.0 | crates.io | 协议及调用方 | 共享协议序列化和配置解析 | MIT OR Apache-2.0 |
-| `image`、`url`、`percent-encoding` | 0.25.6、2.5.9、2.3.2 | crates.io | gpui-html | 资源解析，直接依赖显式开启 PNG、JPEG 解码 | MIT OR Apache-2.0 |
+| `image`、`url`、`percent-encoding` | 0.25.6、2.5.9、2.3.2 | crates.io | gpui-html | 资源解析，显式启用 PNG、JPEG、WebP、GIF 解码 | MIT OR Apache-2.0 |
+| `resvg`、`usvg` | 0.49.0 | crates.io | gpui-html-engine | 静态 SVG 解析、路径提取与有界局部栅格化，禁用外部图片解析 | MIT OR Apache-2.0 |
+| `cssparser` | 0.35.0 | crates.io | gpui-html | 对外置样式表检查转义的 `@import` | MPL-2.0 |
+| `base64`、`regex` | 0.22.1、1.13.2 | crates.io | 引擎及组件 | 图片数据编码与解码、忽略大小写的字面查找 | MIT OR Apache-2.0 |
 | `sha2`、`windows-sys`、`anyhow` | 0.10.9、0.61.2、1.0.105 | crates.io | 组件、示例、基准工具按需使用 | 内容摘要、Windows 进程管理与采样、工具错误处理 | MIT OR Apache-2.0 |
 
-各包共用工作区版本，未单独引入日志框架。完整的 [第三方包清单](../../THIRD_PARTY_NOTICES.md) 含 547 个包版本，覆盖 Windows 目标全部特性、构建期及可选依赖。更新锁文件时用 `python tools/notices.py` 重建清单，重查特性、重复版本及随包资产。分发时还须按实际使用范围附上适用的上游版权声明与许可全文。
+各包共用工作区版本，未单独引入日志框架。完整的 [第三方包清单](../../THIRD_PARTY_NOTICES.md) 含 546 个包版本，覆盖 Windows 目标全部特性、构建期及可选依赖。更新锁文件时用 `python tools/notices.py` 重建清单，重查特性、重复版本及随包资产。分发时还须按实际使用范围附上适用的上游版权声明与许可全文。
 
 ## 2. Windows x64 构建方式与工具链要求
 
@@ -37,7 +40,7 @@
 cargo build --locked --release -p gpui-html-script-host -p html-gallery -p html-bench --features html-gallery/script-client
 ```
 
-本机 Release 文件大小约为 html-gallery 35.1 MiB、gpui-html-script-host 13.2 MiB、html-bench 1.1 MiB。以上为完整 EXE 大小，未拆分单个库贡献。静态部署可省去 helper，基准工具仅供测量。
+本机 Release 文件大小约为 html-gallery 35.5 MiB、gpui-html-script-host 16.9 MiB、html-bench 1.1 MiB。以上为完整 EXE 大小，未拆分单个库贡献。静态部署可省去 helper，基准工具仅供测量。
 
 ## 3. 依赖图隔离核验记录
 
@@ -49,7 +52,7 @@ cargo build --locked --release -p gpui-html-script-host -p html-gallery -p html-
 | `cargo tree --locked -e features -p gpui-html --features script-client` | 无 | 无 | 与静态路径共享 GPUI、Blitz，新增客户端不链接 JS 引擎 |
 | `cargo tree --locked -e features -p gpui-html-script-host` | 仅 rquickjs 系列 0.15.0 | 无 | 无 GPUI，未启用 `allocator` 或 `rust-alloc` |
 
-- 两种主包配置各自都只有一版 `gpui`、`gpui-kit`、`blitz-dom`、`anyrender`。`cargo tree --locked -d -p gpui-html` 显示的多版本包括 html5ever 0.27.0 / 0.35.0、taffy 0.9.2 / 0.16.1、sha2 0.10.9 / 0.11.3。组件通过协议传递场景，不跨版本交换这些库的内部类型。Stylo 的 `servo` 特性和 `servo_arc` 属于样式栈，未引入 Servo 浏览器运行时。
+- 两种主包配置各自都只有一版 `gpui`、`gpui-kit`、`blitz-dom`。检查脚本也拒绝旧绘制中转依赖 `anyrender` 和 `blitz-paint`。`cargo tree --locked -d -p gpui-html` 显示的多版本包括 html5ever 0.27.0 / 0.35.0、taffy 0.9.2 / 0.16.1、sha2 0.10.9 / 0.11.3。组件通过协议传递场景，不跨版本交换这些库的内部类型。Stylo 的 `servo` 特性和 `servo_arc` 属于样式栈，未引入 Servo 浏览器运行时。
 - [脚本运行时](../../crates/gpui-html-script-host/src/runtime.rs) 在创建上下文前设置 `set_memory_limit`、`set_max_stack_size` 和 `set_interrupt_handler`。默认 24 MiB 运行时限额下，申请 128 MiB 的 `ArrayBuffer` 经真实管道返回 `ScriptOom`，递归与超时测试亦通过。运行时限额不代表整个进程的内存上限。
 - 本地记录位于 `target/checks/{features,duplicates,audit,check3,helper2,lint3}.log`。[Windows CI](../../.github/workflows/windows.yml) 列出可复现的检查步骤。依赖检查覆盖隔离和类型来源，未评估第三方漏洞。
 

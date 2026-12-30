@@ -230,6 +230,7 @@ impl ScriptHost {
         view: &Viewport,
         theme: &HtmlTheme,
         event: Option<ScriptEvent>,
+        find: Option<(String, usize)>,
     ) -> Result<SceneSnapshot> {
         self.check_alive()?;
         let mut stamp = self.envelope.stamp;
@@ -249,6 +250,7 @@ impl ScriptHost {
             viewport: *view,
             theme: theme.clone(),
             event,
+            find,
             ack: self.ack,
         };
         let frame = Frame::json(self.envelope, Kind::Render, &request)?;

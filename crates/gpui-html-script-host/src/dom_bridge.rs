@@ -5,6 +5,10 @@ use blitz_dom::{BaseDocument, LocalName, QualName, ns};
 use gpui_html_engine::Document;
 use gpui_html_protocol::{HtmlError, MAX_HTML, ipc::Hello};
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use style::{
+    context::QuirksMode,
+    dom_apis::{element_closest, element_matches},
+};
 
 pub type Shared = Rc<RefCell<Dom>>;
 type DomResult<T> = Result<T, &'static str>;
@@ -155,6 +159,56 @@ impl Dom {
         match op {
             "read" => return Ok(node.attr(LocalName::from(name)).map(str::to_owned)),
             "text" => return Ok(Some(node.text_content())),
+            "children" => {
+                return Ok(Some(
+                    node.children
+                        .iter()
+                        .filter(|&&child| doc.tree()[child].is_element())
+                        .map(usize::to_string)
+                        .collect::<Vec<_>>()
+                        .join(","),
+                ));
+            }
+            "first" => {
+                return Ok(node
+                    .children
+                    .iter()
+                    .find(|&&child| doc.tree()[child].is_element())
+                    .map(usize::to_string));
+            }
+            "next" => {
+                let Some((parent, index)) = node.parent.zip(node.child_index()) else {
+                    return Ok(None);
+                };
+                return Ok(doc.tree()[parent].children[index + 1..]
+                    .iter()
+                    .find(|&&child| doc.tree()[child].is_element())
+                    .map(usize::to_string));
+            }
+            "matches" | "closest" => {
+                // Match directly against the node, including detached subtrees.
+                // Blitz constructs its stylist in NoQuirks mode.
+                let list = doc
+                    .try_parse_selector_list(name)
+                    .map_err(|_| "Invalid selector")?;
+                let found = if op == "closest" {
+                    element_closest(node, &list, QuirksMode::NoQuirks)
+                } else {
+                    element_matches(&node, &list, QuirksMode::NoQuirks).then_some(node)
+                };
+                return Ok(found.map(|n| n.id.to_string()));
+            }
+            "dataKeys" => {
+                let names = element
+                    .attrs()
+                    .iter()
+                    .filter_map(|attr| attr.name.local.as_ref().strip_prefix("data-"))
+                    .filter(|name| !name.bytes().any(|b| b.is_ascii_uppercase()))
+                    .collect::<Vec<_>>();
+                return serde_json::to_string(&names)
+                    .map(Some)
+                    .map_err(|_| "Invalid dataset");
+            }
             "parent" => {
                 return Ok(node
                     .parent

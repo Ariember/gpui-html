@@ -10,6 +10,35 @@ use gpui_html_protocol::{
 };
 use gpui_kit::*;
 use std::{cell::RefCell, rc::Rc, sync::Arc};
+use unicode_segmentation::UnicodeSegmentation;
+
+/// The text index inserts a newline between logical blocks, never for a soft wrap.
+fn expand_click(text: &str, at: usize, clicks: usize) -> Option<std::ops::Range<usize>> {
+    if clicks < 2 || !text.is_char_boundary(at) {
+        return None;
+    }
+    let start = text[..at].rfind('\n').map_or(0, |i| i + 1);
+    let end = text[at..].find('\n').map_or(text.len(), |i| at + i);
+    if start == end {
+        return None;
+    }
+    if clicks >= 3 {
+        return Some(start..end);
+    }
+    // A caret on the right edge of a word can land just before whitespace.
+    let mut previous = None;
+    for (i, word) in text[start..end].split_word_bound_indices() {
+        let range = start + i..start + i + word.len();
+        if at < range.end {
+            if at == range.start && word.trim().is_empty() && previous.is_some() {
+                return previous;
+            }
+            return Some(range);
+        }
+        previous = Some(range);
+    }
+    previous
+}
 
 #[derive(Default)]
 pub(crate) struct Interaction {
@@ -20,6 +49,7 @@ pub(crate) struct Interaction {
 
 struct Press {
     header: SceneHeader,
+    viewport: Viewport,
     start: Point<Pixels>,
     node: Option<NodeKey>,
     anchor: Option<usize>,
@@ -32,6 +62,7 @@ pub(crate) struct Target {
     pub session: WeakEntity<HtmlSession>,
     pub state: Rc<RefCell<Interaction>>,
     pub scene: Arc<SceneSnapshot>,
+    pub viewport: Viewport,
     pub lines: Rc<Lines>,
     pub selectable: bool,
     pub hit: Hitbox,
@@ -154,7 +185,7 @@ impl Target {
                 }
             }
         }
-        for thumb in Thumb::visible(self.hit.bounds, &self.scene) {
+        for thumb in Thumb::visible(self.hit.bounds, &self.scene, self.viewport) {
             let mut tint = rgba(colors.muted);
             tint.a *= 0.55;
             window.paint_quad(fill(thumb.bounds, tint).corner_radii(px(4.)));
@@ -221,20 +252,24 @@ impl Target {
         };
         let tab = self.scene.header.stamp.tab;
         session.read(cx).focus_handle().focus(window, cx);
-        let thumb = Thumb::visible(self.hit.bounds, &self.scene)
+        let thumb = Thumb::visible(self.hit.bounds, &self.scene, self.viewport)
             .find(|t| t.bounds.dilate(px(2.)).contains(&event.position));
         let hit = self.hit_at(event.position);
         let anchor = self
             .selectable
             .then(|| self.lines.offset(event.position))
             .flatten();
+        let expanded = anchor
+            .filter(|_| hit.is_some_and(|h| h.kind == SemanticKind::Text))
+            .and_then(|at| expand_click(&self.scene.text, at, event.click_count));
         self.state.borrow_mut().press = Some(Press {
             header: self.scene.header,
+            viewport: self.viewport,
             start: event.position,
             node: hit.map(|h| h.node),
             anchor,
-            thumb: thumb.map(|t| (t, self.scene.viewport)),
-            dragged: false,
+            thumb: thumb.map(|t| (t, self.viewport)),
+            dragged: expanded.is_some(),
         });
         if thumb.is_none() {
             session.update(cx, |s, cx| {
@@ -249,7 +284,7 @@ impl Target {
                     cx,
                 );
                 if self.selectable {
-                    s.select(tab, None, cx);
+                    s.select(tab, expanded, cx);
                 }
             });
         }
@@ -294,6 +329,7 @@ impl Target {
         };
         if press.header.stamp != self.scene.header.stamp
             || press.header.scroll_epoch != self.scene.header.scroll_epoch
+            || press.viewport != self.viewport
             || press.thumb.is_some()
             || press.dragged
             || !self.hit.is_hovered(window)
@@ -326,6 +362,7 @@ impl Target {
         }
         if !session.read(cx).is_interactive(tab)
             && let Some(hit) = self.hit_at(event.position)
+            && hit.nested_scroll
         {
             session.update(cx, |s, cx| s.scroll_nested(tab, hit.node, dx, dy, cx));
         } else {
@@ -418,5 +455,27 @@ impl Target {
             }
             true
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::expand_click;
+
+    #[test]
+    fn multiple_clicks_preserve_graphemes_and_logical_paragraphs() {
+        let text = "first\nété e\u{301}clat 👩‍💻\nlast";
+        let pos = text.find("clat").unwrap();
+        assert_eq!(expand_click(text, pos, 1), None);
+        assert_eq!(&text[expand_click(text, pos, 2).unwrap()], "e\u{301}clat");
+        assert_eq!(
+            &text[expand_click(text, pos + 4, 2).unwrap()],
+            "e\u{301}clat"
+        );
+        assert_eq!(
+            &text[expand_click(text, pos, 3).unwrap()],
+            "été e\u{301}clat 👩‍💻"
+        );
+        assert_eq!(&text[expand_click(text, text.len(), 2).unwrap()], "last");
     }
 }

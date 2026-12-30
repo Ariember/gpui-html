@@ -133,6 +133,62 @@ impl Tab {
     }
 }
 
+/// Reuse only the same static layout. Fixed/sticky elements and pinned
+/// scrollbar cues have viewport-dependent geometry in the owner snapshot.
+fn projected_view(req: &Request, scene: &SceneSnapshot) -> Option<Viewport> {
+    let v = req.view;
+    let c = scene.coverage;
+    (scene.scroll_reusable
+        && !req.script
+        && req.stamp == scene.header.stamp
+        && v.scroll_x >= c.x
+        && v.scroll_x + v.width <= c.x + c.width
+        && v.scroll_y >= c.y
+        && v.scroll_y + v.height <= c.y + c.height)
+        .then_some(v)
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum ScrollAction {
+    Unchanged,
+    Repaint,
+    Render,
+}
+
+fn update_scroll(req: &mut Request, scene: Option<&SceneSnapshot>, x: f32, y: f32) -> ScrollAction {
+    let v = req.view;
+    let (x, y) = scene.map_or((x.max(0.), y.max(0.)), |scene| {
+        (
+            x.clamp(0., (scene.doc_width - v.width).max(0.)),
+            y.clamp(0., (scene.doc_height - v.height).max(0.)),
+        )
+    });
+    if (v.scroll_x, v.scroll_y) == (x, y) {
+        return ScrollAction::Unchanged;
+    }
+    req.view.scroll_x = x;
+    req.view.scroll_y = y;
+    // Don't leave an older in-flight jump or refill free to overwrite the
+    // latest wheel position. The worker coalesces these requests by epoch.
+    if let Some(scene) = scene
+        && req.epoch == scene.header.scroll_epoch
+        && req.jump.is_none()
+        && projected_view(req, scene).is_some()
+    {
+        let c = scene.coverage;
+        let bottom = c.y + c.height;
+        let margin = v.height * 0.25;
+        let near_top = c.y > 0. && y - c.y < margin;
+        let near_bottom = bottom < scene.doc_height && bottom - (y + v.height) < margin;
+        if !near_top && !near_bottom {
+            return ScrollAction::Repaint;
+        }
+    }
+    req.jump = None;
+    req.epoch += 1;
+    ScrollAction::Render
+}
+
 pub struct HtmlSession {
     id: u64,
     config: HtmlConfig,
@@ -144,6 +200,7 @@ pub struct HtmlSession {
     closing: HashSet<Stamp>,
     worker: Option<Worker>,
     scene: Option<Arc<SceneSnapshot>>,
+    matches: Option<Arc<find::Matches>>,
     painted: Option<SceneHeader>,
     metrics: HtmlMetricsSnapshot,
 }
@@ -166,6 +223,7 @@ impl HtmlSession {
             active: None,
             worker: None,
             scene: None,
+            matches: None,
             painted: None,
             metrics: Default::default(),
         }
@@ -184,6 +242,12 @@ impl HtmlSession {
     }
     pub fn viewport(&self, id: TabId) -> Viewport {
         self.tabs.get(&id).map(|t| t.req.view).unwrap_or_default()
+    }
+    pub(crate) fn display_viewport(&self, id: TabId, scene: &SceneSnapshot) -> Viewport {
+        self.tabs
+            .get(&id)
+            .and_then(|t| projected_view(&t.req, scene))
+            .unwrap_or(scene.viewport)
     }
     pub fn selection(&self, id: TabId) -> Option<Range<usize>> {
         self.tabs.get(&id)?.selection.clone()
@@ -280,7 +344,7 @@ impl HtmlSession {
             });
         }
     }
-    fn diagnose(&mut self, id: TabId, e: HtmlError, cx: &mut Context<Self>) {
+    pub(crate) fn diagnose(&mut self, id: TabId, e: HtmlError, cx: &mut Context<Self>) {
         if let Some(t) = self.tabs.get_mut(&id) {
             t.error = Some(e.clone());
         }
@@ -289,6 +353,7 @@ impl HtmlSession {
     }
     fn clear(&mut self) {
         self.scene = None;
+        self.matches = None;
         self.painted = None;
         budget::replace_scene(self.id, None, self.config.cache.scene_mib * MIB_BYTES);
     }
@@ -377,13 +442,29 @@ impl HtmlSession {
         let ready = t.state != TabState::Active;
         t.state = TabState::Active;
         t.req.view = scene.viewport;
-        if matches!(t.req.jump, Some(Jump::Find(..))) {
-            t.selection = found;
+        let mut find_error = None;
+        if let Some(Jump::Find(search)) = &t.req.jump {
+            self.matches = match found {
+                Some(Ok(m)) if search.text == scene.text => Some(m),
+                Some(Err(e)) => {
+                    find_error = Some(e);
+                    None
+                }
+                _ => None,
+            };
+            t.selection = self.matches.as_ref().and_then(|m| m.current());
+        } else if self.matches.is_some() && self.scene.as_ref().is_none_or(|s| s.text != scene.text)
+        {
+            self.matches = None;
+            t.selection = None;
         }
         t.req.jump = None;
         let title_changed = t.title != scene.title;
         t.title.clone_from(&scene.title);
         let script = t.req.script;
+        if let Some(e) = find_error {
+            self.emit(id, EventKind::Diagnostic(e), cx);
+        }
         if title_changed {
             self.emit(id, EventKind::TitleChanged(scene.title.clone()), cx);
         }
@@ -513,7 +594,7 @@ impl HtmlSession {
         let Some(id) = self.active.take() else { return };
         let t = self.tabs.get_mut(&id).unwrap();
         if let Some(scene) = &self.scene {
-            let v = scene.viewport;
+            let v = projected_view(&t.req, scene).unwrap_or(scene.viewport);
             let ratio = v.scroll_y / (scene.doc_height - v.height).max(1.);
             let anchor = scene
                 .hits
@@ -782,6 +863,8 @@ impl HtmlSession {
     pub fn configure(&mut self, next: HtmlConfig, cx: &mut Context<Self>) -> Result<(), HtmlError> {
         next.validate()?;
         let impact = self.config.change_impact(&next);
+        let project_files_changed =
+            self.config.resources.allows_project_files() != next.resources.allows_project_files();
         self.config = next;
         if impact.revokes_scripts || impact.revokes_project_files || impact.revokes_remote_resources
         {
@@ -794,6 +877,8 @@ impl HtmlSession {
             for id in revoke {
                 self.static_mode(id, cx);
             }
+        }
+        if impact.revokes_scripts || project_files_changed || impact.revokes_remote_resources {
             if let Some(id) = self.active {
                 self.tabs.get_mut(&id).unwrap().req.epoch += 1;
             }
@@ -896,21 +981,14 @@ impl HtmlSession {
         if self.active != Some(id) || !x.is_finite() || !y.is_finite() {
             return;
         }
-        let v = &mut self.tabs.get_mut(&id).unwrap().req.view;
-        let (x, y) = if let Some(scene) = &self.scene {
-            (
-                x.clamp(0., (scene.doc_width - v.width).max(0.)),
-                y.clamp(0., (scene.doc_height - v.height).max(0.)),
-            )
-        } else {
-            (x.max(0.), y.max(0.))
-        };
-        if (v.scroll_x, v.scroll_y) == (x, y) {
-            return;
+        let req = &mut self.tabs.get_mut(&id).unwrap().req;
+        match update_scroll(req, self.scene.as_deref(), x, y) {
+            ScrollAction::Unchanged => return,
+            ScrollAction::Repaint => {}
+            ScrollAction::Render => self.sync(None),
         }
-        v.scroll_x = x;
-        v.scroll_y = y;
-        self.jump(id, None, cx);
+        self.painted = None;
+        cx.notify();
     }
     pub fn scroll_nested(
         &mut self,
@@ -936,19 +1014,54 @@ impl HtmlSession {
         query: &str,
         cx: &mut Context<Self>,
     ) -> Result<(), HtmlError> {
+        self.find_in_direction(id, query, false, cx)
+    }
+    pub fn find_in_direction(
+        &mut self,
+        id: TabId,
+        query: &str,
+        previous: bool,
+        cx: &mut Context<Self>,
+    ) -> Result<(), HtmlError> {
         if self.active != Some(id) {
             return Err(HtmlError::UnknownTab);
         }
-        if self.is_interactive(id) {
-            return Err(HtmlError::NeedsBrowser);
+        if query.len() > 4096 {
+            return Err(HtmlError::ResourceLimit("find query > 4096 bytes".into()));
         }
         if query.is_empty() {
+            self.matches = None;
+            if matches!(self.tabs[&id].req.jump, Some(Jump::Find(_))) {
+                self.jump(id, None, cx);
+            }
             self.select(id, None, cx);
+            cx.notify();
         } else {
-            let after = self.selection(id).map_or(0, |r| r.end);
-            self.jump(id, Some(Jump::Find(query.to_string(), after)), cx);
+            let text = self.scene.as_ref().ok_or(HtmlError::Busy)?.text.clone();
+            let cursor = self
+                .matches
+                .as_ref()
+                .filter(|m| m.query == query)
+                .and_then(|m| m.current())
+                .map(|r| if previous { r.start } else { r.end });
+            let search = find::Find {
+                text,
+                query: query.to_owned(),
+                previous,
+                cursor,
+            };
+            self.jump(id, Some(Jump::Find(search)), cx);
         }
         Ok(())
+    }
+    /// One-based active match and total count, or (0, 0) without a match.
+    pub fn find_count(&self, id: TabId) -> (usize, usize) {
+        self.find_matches(id)
+            .filter(|m| !m.ranges.is_empty())
+            .map_or((0, 0), |m| (m.index + 1, m.ranges.len()))
+    }
+    pub(crate) fn find_matches(&self, id: TabId) -> Option<Arc<find::Matches>> {
+        self.matches.clone().filter(|_| self.active == Some(id))
     }
     pub fn request_find(&self, id: TabId, cx: &mut Context<Self>) {
         self.emit(id, EventKind::FindRequested, cx);
@@ -1057,6 +1170,92 @@ impl HtmlSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn scroll_fixture(extra: &str) -> (Request, SceneSnapshot) {
+        let req = Request {
+            stamp: Stamp::default(),
+            view: Viewport::default(),
+            theme: HtmlTheme::default(),
+            html: format!("<main style='height:3000px'>{extra}<p>ordinary text</p></main>").into(),
+            base: String::new(),
+            script: false,
+            jump: None,
+            epoch: 0,
+        };
+        let scene = gpui_html_engine::Document::new(&req.html, &req.view, &req.theme)
+            .unwrap()
+            .render(SceneHeader::default(), &req.view, &req.theme)
+            .unwrap();
+        (req, scene)
+    }
+
+    #[test]
+    fn ordinary_wheel_steps_repaint_without_worker_until_refill_margin() {
+        let (mut req, scene) = scroll_fixture("");
+        let text = scene
+            .hits
+            .iter()
+            .find(|h| h.label.contains("ordinary"))
+            .unwrap();
+        assert!(!text.nested_scroll);
+        for y in [10., 30., 90., 150.] {
+            assert_eq!(
+                update_scroll(&mut req, Some(&scene), 0., y),
+                ScrollAction::Repaint
+            );
+            assert_eq!(projected_view(&req, &scene).unwrap().scroll_y, y);
+            assert_eq!(req.epoch, 0);
+        }
+        assert_eq!(
+            update_scroll(&mut req, Some(&scene), 0., 151.),
+            ScrollAction::Render
+        );
+        assert_eq!(req.epoch, 1);
+        assert_eq!(projected_view(&req, &scene).unwrap().scroll_y, 151.);
+        // Changing direction before the refill completes must cancel its older offset.
+        assert_eq!(
+            update_scroll(&mut req, Some(&scene), 0., 20.),
+            ScrollAction::Render
+        );
+        assert_eq!(req.epoch, 2);
+        assert_eq!(
+            update_scroll(&mut req, Some(&scene), 0., 400.),
+            ScrollAction::Render
+        );
+        assert!(projected_view(&req, &scene).is_none());
+    }
+
+    #[test]
+    fn viewport_dependent_layout_and_nested_wheels_stay_on_the_owner() {
+        for position in ["sticky", "fixed"] {
+            let (mut req, scene) = scroll_fixture(&format!(
+                "<div style='position:{position};top:0'>header</div>"
+            ));
+            assert_eq!(
+                update_scroll(&mut req, Some(&scene), 0., 10.),
+                ScrollAction::Render
+            );
+            assert!(projected_view(&req, &scene).is_none());
+        }
+        let (mut req, scene) = scroll_fixture(
+            "<div style='overflow:auto;height:40px'><div style='height:400px'>nested</div></div>",
+        );
+        assert!(
+            scene
+                .hits
+                .iter()
+                .any(|h| h.label == "nested" && h.nested_scroll)
+        );
+        req.script = true;
+        assert_eq!(
+            update_scroll(&mut req, Some(&scene), 0., 10.),
+            ScrollAction::Render
+        );
+        req.script = false;
+        req.stamp.layout += 1;
+        assert!(projected_view(&req, &scene).is_none());
+    }
+
     #[test]
     fn grants_never_survive_reopen_source_change_or_workspace_switch() {
         let stamp = Stamp {

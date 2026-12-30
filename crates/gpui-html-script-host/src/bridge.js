@@ -2,7 +2,12 @@
 // the clock reference is placed on globalThis. Element identity is per context.
 (function install(native, clock) {
     const elements = new Map(), ids = new WeakMap(), handlers = new WeakMap()
-    const raw = (op, id = 0, name = "", value = "") => native(op, id, String(name), String(value))
+    let treeVersion = 0
+    const raw = (op, id = 0, name = "", value = "") => {
+        const result = native(op, id, String(name), String(value))
+        if (op === "replace" || op === "append" || op === "remove") treeVersion++
+        return result
+    }
     const key = el => {
         if (!ids.has(el)) throw new TypeError("Stale element")
         return ids.get(el)
@@ -17,10 +22,8 @@
         }
         return elements.get(id)
     }
-    const query = s => {
-        const list = raw("query", 0, s)
-        return list ? list.split(",").map(wrap) : []
-    }
+    const wrapList = list => list ? list.split(",").map(wrap) : []
+    const query = s => wrapList(raw("query", 0, s))
     let count = 0
     const events = new Set(["click", "input", "change", "keydown", "keyup", "focus", "blur", "focusin", "focusout"])
     class Target {
@@ -104,9 +107,73 @@
             set(obj, n, v) { obj.setProperty(cssName(n), String(v)); return true }
         })
     }
+    // Keep indexed access and iteration live without crossing the bridge on
+    // every property access in a loop over the same set of children.
+    const collections = new WeakMap(), datasets = new WeakMap()
+    function childCollection(id) {
+        let version, children
+        const list = () => {
+            if (version !== treeVersion) {
+                children = wrapList(raw("children", id))
+                version = treeVersion
+            }
+            return children
+        }
+        return new Proxy({
+            get length() { return list().length },
+            item(i) { return list()[i >>> 0] ?? null },
+            *[Symbol.iterator]() {
+                for (let i = 0; i < list().length; i++) yield list()[i]
+            }
+        }, {
+            get(obj, prop) {
+                return typeof prop === "string" && /^(0|[1-9]\d*)$/.test(prop) ? list()[prop] : obj[prop]
+            },
+            set() { return false }
+        })
+    }
+    function dataset(id) {
+        const attr = prop => "data-" + cssName(prop)
+        const valid = prop => typeof prop === "string" && !/-[a-z]/.test(prop)
+        const read = prop => valid(prop) ? raw("read", id, attr(prop)) ?? undefined : undefined
+        return new Proxy(Object.create(null), {
+            get: (_, prop) => read(prop),
+            has: (_, prop) => read(prop) !== undefined,
+            set(_, prop, value) {
+                if (!valid(prop) || /[\s"'<>\/=\0]/.test(prop)) throw new TypeError("Invalid dataset key")
+                raw("write", id, attr(prop), String(value))
+                return true
+            },
+            deleteProperty(_, prop) {
+                if (valid(prop)) raw("clear", id, attr(prop))
+                return true
+            },
+            ownKeys() {
+                return JSON.parse(raw("dataKeys", id)).map(k => k.replace(/-([a-z])/g, (_, c) => c.toUpperCase()))
+            },
+            getOwnPropertyDescriptor(_, prop) {
+                const value = read(prop)
+                if (value !== undefined) return { value, writable: true, enumerable: true, configurable: true }
+            },
+            defineProperty() { return false },
+            preventExtensions() { return false }
+        })
+    }
     class Element extends Target {
         get tagName() { return raw("tag", key(this)).toUpperCase() }
         get parentElement() { return wrap(raw("parent", key(this))) }
+        get firstElementChild() { return wrap(raw("first", key(this))) }
+        get nextElementSibling() { return wrap(raw("next", key(this))) }
+        get children() {
+            if (!collections.has(this)) collections.set(this, childCollection(key(this)))
+            return collections.get(this)
+        }
+        get dataset() {
+            if (!datasets.has(this)) datasets.set(this, dataset(key(this)))
+            return datasets.get(this)
+        }
+        matches(selector) { return raw("matches", key(this), selector) != null }
+        closest(selector) { return wrap(raw("closest", key(this), selector)) }
         get textContent() { return raw("text", key(this)) }
         set textContent(s) { raw("replace", key(this), "", s ?? "") }
         set innerHTML(_) { throw new TypeError("HTML injection disabled") }
@@ -143,12 +210,13 @@
     const document = new Document()
     const timers = new Map()
     let serial = 0, pausedAt = null, lastFrame = -Infinity
-    function schedule(fn, delay, frame, args) {
+    function schedule(fn, delay, frame, args, repeat = false) {
         if (typeof fn !== "function") throw new TypeError("Expected function")
-        if (timers.size >= 64) throw new RangeError("Timer limit")
         const wait = frame ? 34 : Math.max(1, Math.min(2147483647, Number(delay) || 0))
+        // Delay conversion may itself schedule a timer.
+        if (timers.size >= 64) throw new RangeError("Timer limit")
         const due = clock() + wait
-        timers.set(++serial, { fn, due, frame, args })
+        timers.set(++serial, { fn, due, frame, args, period: repeat ? wait : 0 })
         return serial
     }
     function ready(t) {
@@ -158,9 +226,13 @@
         const at = clock()
         const due = [...timers].filter(([, t]) => ready(t) <= at)
         for (const [id, t] of due) {
-            if (!timers.delete(id)) continue
-            if (t.frame) { lastFrame = at; t.fn(at) }
-            else t.fn(...t.args)
+            if (!timers.has(id)) continue
+            // An interval keeps its slot during the callback. Reschedule from
+            // this wakeup so delayed frames never replay missed ticks.
+            if (t.period) t.due = at + t.period
+            else timers.delete(id)
+            if (t.frame) { lastFrame = at; t.fn.call(globalThis, at) }
+            else t.fn.call(globalThis, ...t.args)
         }
     }
     function next() {
@@ -180,6 +252,8 @@
         window: globalThis,
         setTimeout: (fn, delay, ...args) => schedule(fn, delay, false, args),
         clearTimeout: id => { timers.delete(id) },
+        setInterval: (fn, delay, ...args) => schedule(fn, delay, false, args, true),
+        clearInterval: id => { timers.delete(id) },
         requestAnimationFrame: fn => schedule(fn, 0, true, []),
         cancelAnimationFrame: id => { timers.delete(id) }
     })

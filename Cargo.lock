@@ -267,17 +267,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
-name = "anyrender"
-version = "0.6.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5e2c6900aa6fa601379c17b824d0882c5c4ffd2f974124b273ba083b64f76077"
-dependencies = [
- "kurbo 0.12.0",
- "peniko",
- "raw-window-handle",
-]
-
-[[package]]
 name = "app_units"
 version = "0.7.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -736,24 +725,6 @@ dependencies = [
  "blitz-traits",
  "html5ever 0.35.0",
  "xml5ever 0.35.0",
-]
-
-[[package]]
-name = "blitz-paint"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "027aa42b3795589c9d7ae0238ac3087f9f22b58f9643fc22c4dc1ef1ef3413b2"
-dependencies = [
- "anyrender",
- "blitz-dom",
- "blitz-traits",
- "color",
- "euclid",
- "kurbo 0.12.0",
- "parley",
- "peniko",
- "stylo",
- "taffy 0.9.2",
 ]
 
 [[package]]
@@ -2786,11 +2757,14 @@ version = "0.1.0"
 dependencies = [
  "accesskit 0.24.1",
  "async-channel",
+ "base64 0.22.1",
+ "cssparser",
  "gpui-html-engine",
  "gpui-html-protocol",
  "gpui-kit",
  "image",
  "percent-encoding",
+ "regex",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -2803,15 +2777,15 @@ dependencies = [
 name = "gpui-html-engine"
 version = "0.1.0"
 dependencies = [
- "anyrender",
+ "base64 0.22.1",
  "blitz-dom",
  "blitz-html",
- "blitz-paint",
  "blitz-traits",
  "gpui-html-protocol",
  "html5ever 0.35.0",
  "parley",
  "peniko",
+ "resvg",
  "stylo",
  "taffy 0.9.2",
  "unicode-segmentation",
@@ -2837,6 +2811,7 @@ dependencies = [
  "rquickjs",
  "serde",
  "serde_json",
+ "stylo",
 ]
 
 [[package]]

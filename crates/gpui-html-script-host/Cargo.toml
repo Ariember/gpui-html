@@ -16,3 +16,4 @@ gpui-html-engine.workspace = true
 gpui-html-protocol.workspace = true
 blitz-dom.workspace = true
 blitz-html.workspace = true
+style.workspace = true

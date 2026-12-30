@@ -40,12 +40,32 @@ fn validate_view(v: &Viewport) -> Result<(), HtmlError> {
 
 impl Document {
     pub fn new(html: &str, view: &Viewport, theme: &HtmlTheme) -> Result<Self, HtmlError> {
+        Self::new_with_resources(
+            html,
+            view,
+            theme,
+            |_, _, _| Err(HtmlError::ResourceDenied),
+            |_| None,
+        )
+    }
+
+    /// Resolve authorized author stylesheets and intrinsic image sizes on the
+    /// document thread before first layout. No host callback is retained.
+    pub fn new_with_resources(
+        html: &str,
+        view: &Viewport,
+        theme: &HtmlTheme,
+        stylesheet: impl FnMut(&str, &str, usize) -> Result<String, HtmlError>,
+        image_size: impl FnMut(&str) -> Option<(u32, u32)>,
+    ) -> Result<Self, HtmlError> {
         validate_view(view)?;
         validate_html(html)?;
         let started = Instant::now();
         let policy = Arc::new(Policy::default());
         let config = blitz_adapter::config(view, theme, policy.clone());
-        let html = HtmlDocument::from_html(html, config);
+        let mut html = HtmlDocument::from_html(html, config);
+        blitz_adapter::svg_dimensions(&mut html)?;
+        blitz_adapter::resolve_resources(&mut html, &policy, stylesheet, image_size)?;
         let mut doc = Self {
             html,
             device: (view.width, view.height),
@@ -75,15 +95,11 @@ impl Document {
     }
 
     pub fn find(&self, query: &str, after: usize) -> Option<(Range<usize>, f32)> {
-        self.layout.as_ref()?.find(query, after)
+        self.layout.as_ref()?.find(&self.html, query, after)
     }
 
     pub fn anchor(&self, id: &str) -> Option<f32> {
-        self.layout
-            .as_ref()?
-            .anchors
-            .get(id.strip_prefix('#').unwrap_or(id))
-            .copied()
+        self.layout.as_ref()?.anchor(&self.html, id)
     }
 
     /// Consume positive CSS scroll deltas inside overflow containers. Only
@@ -95,17 +111,17 @@ impl Document {
         mut dy: f32,
     ) -> Result<(f32, f32), HtmlError> {
         use style::values::computed::Overflow;
-        if self.generation != Some(key.generation)
-            || key.epoch != self.epoch
-            || self.layout.is_none()
-        {
+        if self.generation != Some(key.generation) || key.epoch != self.epoch {
             return Err(HtmlError::StaleReply);
         }
+        let Some(layout) = self.layout.as_ref() else {
+            return Err(HtmlError::StaleReply);
+        };
         if !(dx.is_finite() && dy.is_finite()) {
             return Err(HtmlError::InvalidConfig("scroll".into()));
         }
         let mut target = Some(key.id);
-        let mut moved = false;
+        let mut needs_rebuild = false;
         while let Some(id) = target {
             let n = self.html.get_node_mut(id).ok_or(HtmlError::StaleReply)?;
             target = n.parent;
@@ -126,25 +142,29 @@ impl Document {
                 *delta -= (*value - old) as f32;
                 *value != old
             };
+            let mut node_moved = false;
             if matches!(x, Overflow::Scroll | Overflow::Auto) {
-                moved |= consume(
+                node_moved |= consume(
                     &mut n.scroll_offset.x,
                     &mut dx,
                     n.final_layout.scroll_width(),
                 );
             }
             if matches!(y, Overflow::Scroll | Overflow::Auto) {
-                moved |= consume(
+                node_moved |= consume(
                     &mut n.scroll_offset.y,
                     &mut dy,
                     n.final_layout.scroll_height(),
                 );
             }
+            if node_moved && !layout.tracks_scroll_node(id) {
+                needs_rebuild = true;
+            }
             if dx == 0. && dy == 0. {
                 break;
             }
         }
-        if moved {
+        if needs_rebuild {
             let view = Viewport {
                 width: self.device.0,
                 height: self.device.1,
@@ -186,6 +206,18 @@ impl Document {
         view: &Viewport,
         theme: &HtmlTheme,
     ) -> Result<SceneSnapshot, HtmlError> {
+        self.render_with_image_sizes(header, view, theme, &mut |_| None)
+    }
+
+    /// The host may supply bounded, cached image header lookups to size CSS
+    /// background tiles. Rendering itself never opens a file or fetches a URL.
+    pub fn render_with_image_sizes(
+        &mut self,
+        header: SceneHeader,
+        view: &Viewport,
+        theme: &HtmlTheme,
+        sizes: &mut dyn FnMut(&str) -> Option<(u32, u32)>,
+    ) -> Result<SceneSnapshot, HtmlError> {
         self.resolve(view, theme)?;
         let layout = self.layout.as_ref().expect("resolved layout");
         let (mut scene, paint_state) =
@@ -195,9 +227,285 @@ impl Document {
                 .diagnostics
                 .push("ResourceDenied: external resources".into());
         }
-        blitz_adapter::paint(&self.html, &mut scene, layout, paint_state, theme)?;
+        blitz_adapter::paint(&self.html, &mut scene, layout, paint_state, theme, sizes)?;
         scene.estimated_bytes = RecordingBackend::validate(&scene)?;
         self.generation = Some(header.stamp.generation);
         Ok(scene)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Document;
+    use crate::RecordingBackend;
+    use gpui_html_protocol::{DrawOp, HtmlTheme, SceneHeader, Viewport};
+    use std::sync::Arc;
+
+    #[test]
+    fn nested_scroll_reuses_layout_index_and_updates_clip_hit_and_paint() {
+        let html = r##"
+            <style>
+                body { margin: 0; }
+                #scroller { overflow: auto; width: 200px; height: 100px; }
+                .spacer { height: 220px; }
+                .clipper { overflow: hidden; width: 160px; height: 48px; }
+                #deep-link { display: block; height: 40px; background: #147a52; color: #ffffff; }
+            </style>
+            <div id="scroller">
+                <div class="spacer">top filler</div>
+                <div class="clipper">
+                    <a id="deep-link" href="#reached">Reached Link</a>
+                </div>
+                <div class="spacer">bottom filler</div>
+            </div>
+        "##;
+        let view = Viewport {
+            width: 400.,
+            height: 300.,
+            ..Default::default()
+        };
+        let theme = HtmlTheme::default();
+        let mut doc = Document::new(html, &view, &theme).unwrap();
+        let before = doc.render(SceneHeader::default(), &view, &theme).unwrap();
+        assert!(!before.hits.iter().any(|h| h.id == "deep-link"));
+        assert!(!before.runs.iter().any(|r| r.text.contains("Reached Link")));
+
+        let scroller_key = before
+            .hits
+            .iter()
+            .find(|h| h.id == "scroller")
+            .expect("scroller hit")
+            .node;
+        assert_eq!(doc.scroll_nested(scroller_key, 0., 200.).unwrap(), (0., 0.));
+
+        let after = doc.render(SceneHeader::default(), &view, &theme).unwrap();
+        assert!(
+            Arc::ptr_eq(&before.text, &after.text),
+            "nested scroll should reuse LayoutIndex without rebuilding text"
+        );
+        assert_eq!(
+            RecordingBackend::validate(&after).unwrap(),
+            after.estimated_bytes
+        );
+
+        let link_hit = after
+            .hits
+            .iter()
+            .find(|h| h.id == "deep-link")
+            .expect("scrolled-in link hit");
+        assert!(link_hit.rect.y >= 0. && link_hit.rect.y < 100.);
+        assert!(link_hit.clip.y >= 0. && link_hit.clip.y + link_hit.clip.height <= 100.5);
+        let cx = link_hit.rect.x + link_hit.rect.width * 0.5;
+        let cy = link_hit.rect.y + link_hit.rect.height * 0.5;
+        assert_eq!(
+            after.hit(cx, cy).and_then(|h| h.href.as_deref()),
+            Some("#reached")
+        );
+
+        let link_run = after
+            .runs
+            .iter()
+            .find(|r| r.text.contains("Reached Link"))
+            .expect("scrolled-in link text");
+        assert!(link_run.rect.y >= 0. && link_run.rect.y < 100.);
+
+        assert!(
+            after.ops.iter().any(|op| matches!(
+                op,
+                DrawOp::FillRect { color: 0x147a52ff, rect, .. }
+                    if (rect.y - link_hit.rect.y).abs() < 1.0
+            )),
+            "scrolled-in subtree must not be culled by stale subtree_bounds"
+        );
+
+        let anchor_y = doc.anchor("#deep-link").expect("scrolled anchor");
+        let (_, found_y) = doc.find("Reached Link", 0).expect("scrolled find");
+        assert!((anchor_y - link_hit.rect.y).abs() < 1.0);
+        assert!((found_y - link_run.rect.y).abs() < 2.0);
+
+        let link_rect = link_hit.rect;
+        let link_clip = link_hit.clip;
+        let run_rect = link_run.rect;
+        doc.invalidate();
+        let rebuilt = doc.render(SceneHeader::default(), &view, &theme).unwrap();
+        let rebuilt_hit = rebuilt
+            .hits
+            .iter()
+            .find(|h| h.id == "deep-link")
+            .expect("rebuilt link hit");
+        let rebuilt_run = rebuilt
+            .runs
+            .iter()
+            .find(|r| r.text.contains("Reached Link"))
+            .expect("rebuilt link text");
+        assert!((rebuilt_hit.rect.x - link_rect.x).abs() < 0.5);
+        assert!((rebuilt_hit.rect.y - link_rect.y).abs() < 0.5);
+        assert!((rebuilt_hit.clip.x - link_clip.x).abs() < 0.5);
+        assert!((rebuilt_hit.clip.y - link_clip.y).abs() < 0.5);
+        assert!((rebuilt_hit.clip.height - link_clip.height).abs() < 0.5);
+        assert!((rebuilt_run.rect.y - run_rect.y).abs() < 0.5);
+    }
+
+    #[test]
+    fn multi_level_nested_scroll_and_sticky_follow_ancestor_offsets() {
+        let html = r#"
+            <style>
+                body { margin: 0; }
+                #outer { overflow: auto; width: 260px; height: 140px; }
+                .outer-spacer { height: 180px; }
+                #inner { overflow: auto; width: 220px; height: 100px; }
+                .inner-spacer { height: 180px; }
+                #nested-btn { display: block; height: 32px; background: #cf222e; color: #ffffff; }
+                #sticky-scroller { overflow: auto; width: 240px; height: 140px; }
+                .sticky-wrap { width: 700px; height: 600px; }
+                .sticky-lead { height: 120px; }
+                #sticky-bar {
+                    position: sticky;
+                    top: 8px;
+                    margin-left: 160px;
+                    width: 120px;
+                    height: 32px;
+                    background: #123456;
+                    color: #ffffff;
+                }
+            </style>
+            <div id="sticky-scroller">
+                <div class="sticky-wrap">
+                    <div class="sticky-lead">lead</div>
+                    <div id="sticky-bar">Sticky Bar</div>
+                </div>
+            </div>
+            <div id="outer">
+                <div class="outer-spacer">outer top</div>
+                <div id="inner">
+                    <div class="inner-spacer">inner top</div>
+                    <button id="nested-btn">Nested Button</button>
+                    <div class="inner-spacer">inner bottom</div>
+                </div>
+                <div class="outer-spacer">outer bottom</div>
+            </div>
+        "#;
+        let view = Viewport {
+            width: 500.,
+            height: 400.,
+            ..Default::default()
+        };
+        let theme = HtmlTheme::default();
+        let mut doc = Document::new(html, &view, &theme).unwrap();
+        let initial = doc.render(SceneHeader::default(), &view, &theme).unwrap();
+        assert!(!initial.hits.iter().any(|h| h.id == "nested-btn"));
+
+        let sticky_scroller = initial
+            .hits
+            .iter()
+            .find(|h| h.id == "sticky-scroller")
+            .expect("sticky scroller")
+            .node;
+        assert_eq!(
+            doc.scroll_nested(sticky_scroller, 100., 200.).unwrap(),
+            (0., 0.)
+        );
+
+        let outer = initial
+            .hits
+            .iter()
+            .find(|h| h.id == "outer")
+            .expect("outer scroller")
+            .node;
+        assert_eq!(doc.scroll_nested(outer, 0., 180.).unwrap(), (0., 0.));
+        let after_outer = doc.render(SceneHeader::default(), &view, &theme).unwrap();
+        assert!(Arc::ptr_eq(&initial.text, &after_outer.text));
+
+        let inner = after_outer
+            .hits
+            .iter()
+            .find(|h| h.id == "inner")
+            .expect("scrolled-in inner scroller")
+            .node;
+        assert_eq!(doc.scroll_nested(inner, 0., 170.).unwrap(), (0., 0.));
+
+        let scrolled = doc.render(SceneHeader::default(), &view, &theme).unwrap();
+        assert!(Arc::ptr_eq(&initial.text, &scrolled.text));
+        assert_eq!(
+            RecordingBackend::validate(&scrolled).unwrap(),
+            scrolled.estimated_bytes
+        );
+
+        // Sticky bar inside #sticky-scroller shifted horizontally by -100 and stuck at y = 8.
+        let sticky_hit = scrolled
+            .hits
+            .iter()
+            .find(|h| h.id == "sticky-bar")
+            .expect("sticky bar hit");
+        assert!(
+            (sticky_hit.rect.x - 60.).abs() < 1.5 && (sticky_hit.rect.y - 8.).abs() < 1.5,
+            "unexpected sticky bar rect: {:?}",
+            sticky_hit.rect
+        );
+        let sticky_run = scrolled
+            .runs
+            .iter()
+            .find(|r| r.text.contains("Sticky Bar"))
+            .expect("sticky bar text");
+        assert!(
+            (sticky_run.rect.x - sticky_hit.rect.x).abs() < 2.0
+                && sticky_run.rect.y >= 8. - 1.
+                && sticky_run.rect.y < 40.,
+            "sticky text should stay aligned with sticky box: {:?} vs {:?}",
+            sticky_run.rect,
+            sticky_hit.rect
+        );
+        assert!(
+            scrolled.ops.iter().any(|op| matches!(
+                op,
+                DrawOp::FillRect { color: 0x123456ff, rect, .. }
+                    if (rect.x - sticky_hit.rect.x).abs() < 1.0
+                        && (rect.y - sticky_hit.rect.y).abs() < 1.0
+            )),
+            "painted sticky box should match hit rect"
+        );
+
+        // Button inside #outer -> #inner became visible, clipped, painted, and clickable.
+        let btn_hit = scrolled
+            .hits
+            .iter()
+            .find(|h| h.id == "nested-btn")
+            .expect("double-scrolled button hit");
+        let bx = btn_hit.rect.x + btn_hit.rect.width * 0.5;
+        let by = btn_hit.rect.y + btn_hit.rect.height * 0.5;
+        assert_eq!(
+            scrolled.hit(bx, by).map(|h| h.id.as_str()),
+            Some("nested-btn")
+        );
+        assert!(
+            scrolled.ops.iter().any(|op| matches!(
+                op,
+                DrawOp::FillRect { color: 0xcf222eff, rect, .. }
+                    if (rect.y - btn_hit.rect.y).abs() < 1.0
+            )),
+            "double-scrolled button background must be painted"
+        );
+
+        let sticky_rect = sticky_hit.rect;
+        let btn_rect = btn_hit.rect;
+        let btn_clip = btn_hit.clip;
+        doc.invalidate();
+        let rebuilt = doc.render(SceneHeader::default(), &view, &theme).unwrap();
+        let rebuilt_sticky = rebuilt
+            .hits
+            .iter()
+            .find(|h| h.id == "sticky-bar")
+            .expect("rebuilt sticky hit");
+        let rebuilt_btn = rebuilt
+            .hits
+            .iter()
+            .find(|h| h.id == "nested-btn")
+            .expect("rebuilt button hit");
+        assert!((rebuilt_sticky.rect.x - sticky_rect.x).abs() < 0.5);
+        assert!((rebuilt_sticky.rect.y - sticky_rect.y).abs() < 0.5);
+        assert!((rebuilt_btn.rect.x - btn_rect.x).abs() < 0.5);
+        assert!((rebuilt_btn.rect.y - btn_rect.y).abs() < 0.5);
+        assert!((rebuilt_btn.clip.y - btn_clip.y).abs() < 0.5);
+        assert!((rebuilt_btn.clip.height - btn_clip.height).abs() < 0.5);
     }
 }

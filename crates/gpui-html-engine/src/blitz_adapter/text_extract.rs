@@ -99,7 +99,9 @@ pub(super) fn union_rect(a: Option<Rect>, b: Rect) -> Option<Rect> {
 struct PositionedNode {
     node_id: usize,
     flow_rect: Rect,
+    flow_scroll_scope: Option<usize>,
     cb_rect: Rect,
+    cb_scroll_scope: Option<usize>,
     is_fixed: bool,
     top: Option<f32>,
     right: Option<f32>,
@@ -108,11 +110,50 @@ struct PositionedNode {
 }
 
 #[derive(Clone, Copy)]
+struct ClipNode {
+    parent: Option<usize>,
+    rect: Rect,
+    scroll_scope: Option<usize>,
+    positioned_root: Option<usize>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct ScrollRange {
+    min_x: f32,
+    max_x: f32,
+    min_y: f32,
+    max_y: f32,
+}
+
+fn expand_for_scroll(rect: Rect, range: ScrollRange) -> Rect {
+    Rect {
+        x: rect.x - range.max_x,
+        y: rect.y - range.max_y,
+        width: rect.width + (range.max_x - range.min_x),
+        height: rect.height + (range.max_y - range.min_y),
+    }
+}
+
+struct ScrollScope {
+    node_id: usize,
+    parent: Option<usize>,
+    lines: Vec<LineRef>,
+    max_line_height: f32,
+}
+
+#[derive(Clone, Copy)]
+struct AnchorPos {
+    y: f32,
+    scroll_scope: Option<usize>,
+}
+
+#[derive(Clone, Copy)]
 struct Block {
     node: usize,
     origin: Point,
-    outer_clip: Rect,
-    inner_clip: Rect,
+    clip: Option<usize>,
+    scroll_scope: Option<usize>,
+    ellipsis_scroll_scope: Option<usize>,
     start: usize,
     kind: BlockKind,
     positioned_root: Option<usize>,
@@ -131,21 +172,24 @@ struct LineRef {
 struct BoxRef {
     node: usize,
     rect: Rect,
-    outer_clip: Rect,
-    inner_clip: Rect,
+    clip: Option<usize>,
+    scroll_scope: Option<usize>,
     positioned_root: Option<usize>,
 }
 
 #[derive(Default)]
 pub(crate) struct LayoutIndex {
-    pub anchors: HashMap<String, f32>,
+    anchors: HashMap<String, AnchorPos>,
     text: Arc<str>,
     lines: Vec<LineRef>,
     positioned_lines: Vec<LineRef>,
+    scroll_scopes: Vec<ScrollScope>,
+    clips: Vec<ClipNode>,
     blocks: Vec<Block>,
     boxes: Vec<BoxRef>,
     positioned: Vec<PositionedNode>,
-    offsets: Vec<(usize, f32)>,
+    offsets: Vec<(usize, f32, Option<usize>)>,
+    inline_line_ranges: HashMap<(usize, usize), (usize, usize)>,
     width: f32,
     height: f32,
     max_line_height: f32,
@@ -162,12 +206,6 @@ impl LayoutIndex {
             ..Default::default()
         };
         let mut text = String::new();
-        let infinite = Rect {
-            x: 0.,
-            y: 0.,
-            width: f32::MAX,
-            height: f32::MAX,
-        };
         let viewport_rect = Rect {
             x: 0.,
             y: 0.,
@@ -177,15 +215,24 @@ impl LayoutIndex {
         index.visit(
             doc.root_element(),
             (0., 0.),
-            infinite,
-            infinite,
+            None,
+            None,
+            ScrollRange::default(),
             viewport_rect,
+            None,
             None,
             &mut text,
         )?;
         index.text = text.into();
         index.lines.sort_by(|a, b| a.top.total_cmp(&b.top));
+        for scope in &mut index.scroll_scopes {
+            scope.lines.sort_by(|a, b| a.top.total_cmp(&b.top));
+        }
         Ok(index)
+    }
+
+    pub fn tracks_scroll_node(&self, node_id: usize) -> bool {
+        self.scroll_scopes.iter().any(|s| s.node_id == node_id)
     }
 
     fn diagnostic(&mut self, message: &str) {
@@ -194,14 +241,117 @@ impl LayoutIndex {
         }
     }
 
+    fn push_clip_node(
+        &mut self,
+        parent: Option<usize>,
+        rect: Rect,
+        scroll_scope: Option<usize>,
+        positioned_root: Option<usize>,
+    ) -> usize {
+        if let Some(id) = parent {
+            let prev = self.clips[id];
+            if prev.scroll_scope == scroll_scope && prev.positioned_root == positioned_root {
+                let merged = intersect(prev.rect, rect).unwrap_or_default();
+                let idx = self.clips.len();
+                self.clips.push(ClipNode {
+                    parent: prev.parent,
+                    rect: merged,
+                    scroll_scope,
+                    positioned_root,
+                });
+                return idx;
+            }
+        }
+        let idx = self.clips.len();
+        self.clips.push(ClipNode {
+            parent,
+            rect,
+            scroll_scope,
+            positioned_root,
+        });
+        idx
+    }
+
+    fn clip_bounds_at_zero(&self, mut clip_id: Option<usize>) -> Rect {
+        let mut acc = Rect {
+            x: 0.,
+            y: 0.,
+            width: f32::MAX,
+            height: f32::MAX,
+        };
+        while let Some(id) = clip_id {
+            let c = self.clips[id];
+            match intersect(acc, c.rect) {
+                Some(next) => acc = next,
+                None => return Rect::default(),
+            }
+            clip_id = c.parent;
+        }
+        acc
+    }
+
+    fn compute_scroll_shifts(&self, doc: &BaseDocument) -> Vec<(f64, f64)> {
+        let mut shifts = Vec::with_capacity(self.scroll_scopes.len());
+        for scope in &self.scroll_scopes {
+            let (px, py) = scope.parent.map_or((0., 0.), |p| shifts[p]);
+            let (sx, sy) = doc
+                .get_node(scope.node_id)
+                .map_or((0., 0.), |n| (n.scroll_offset.x, n.scroll_offset.y));
+            shifts.push((px - sx, py - sy));
+        }
+        shifts
+    }
+
+    fn scroll_shift_for(&self, doc: &BaseDocument, mut scope: Option<usize>) -> (f64, f64) {
+        let mut dx = 0.0_f64;
+        let mut dy = 0.0_f64;
+        while let Some(idx) = scope {
+            let s = &self.scroll_scopes[idx];
+            if let Some(n) = doc.get_node(s.node_id) {
+                dx -= n.scroll_offset.x;
+                dy -= n.scroll_offset.y;
+            }
+            scope = s.parent;
+        }
+        (dx, dy)
+    }
+
+    fn resolve_clip(
+        &self,
+        mut clip_id: Option<usize>,
+        coverage: Rect,
+        scroll_shifts: &[(f64, f64)],
+        pos_offsets: &[(f32, f32)],
+    ) -> Option<Rect> {
+        if !coverage.valid() || coverage.width <= 0. || coverage.height <= 0. {
+            return None;
+        }
+        let mut acc = coverage;
+        while let Some(id) = clip_id {
+            let c = self.clips[id];
+            let (sx, sy) = c.scroll_scope.map_or((0., 0.), |s| scroll_shifts[s]);
+            let (px, py) = c.positioned_root.map_or((0., 0.), |p| pos_offsets[p]);
+            let shifted = Rect {
+                x: (f64::from(c.rect.x) + sx) as f32 + px,
+                y: (f64::from(c.rect.y) + sy) as f32 + py,
+                ..c.rect
+            };
+            acc = intersect(acc, shifted)?;
+            clip_id = c.parent;
+        }
+        Some(acc)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn visit(
         &mut self,
         node: &Node,
         parent: Point,
-        outer_clip: Rect,
-        inner_clip: Rect,
+        clip_id: Option<usize>,
+        scroll_scope: Option<usize>,
+        scroll_range: ScrollRange,
         cb_rect: Rect,
+        cb_scroll_scope: Option<usize>,
         positioned_root: Option<usize>,
         text: &mut String,
     ) -> Result<(Option<Rect>, bool), HtmlError> {
@@ -236,8 +386,6 @@ impl LayoutIndex {
         let pos_kind = style.clone_position();
         let mut active_positioned = positioned_root;
         let mut subtree_has_positioned = false;
-        let mut node_outer_clip = outer_clip;
-        let mut node_inner_clip = inner_clip;
         if matches!(pos_kind, Position::Sticky | Position::Fixed) && positioned_root.is_none() {
             let pos = style.get_position();
             let resolve_inset =
@@ -255,7 +403,9 @@ impl LayoutIndex {
             self.positioned.push(PositionedNode {
                 node_id: node.id,
                 flow_rect: rect,
+                flow_scroll_scope: scroll_scope,
                 cb_rect,
+                cb_scroll_scope,
                 is_fixed: pos_kind == Position::Fixed,
                 top: resolve_inset(&pos.top, cb_rect.height),
                 right: resolve_inset(&pos.right, cb_rect.width),
@@ -264,16 +414,8 @@ impl LayoutIndex {
             });
             active_positioned = Some(idx);
             subtree_has_positioned = true;
-            // Freeze outer_clip at the positioned root; clips inside this subtree move with it.
-            node_outer_clip = intersect(outer_clip, inner_clip).unwrap_or_default();
-            node_inner_clip = Rect {
-                x: 0.,
-                y: 0.,
-                width: f32::MAX,
-                height: f32::MAX,
-            };
         }
-        let clip = intersect(node_outer_clip, node_inner_clip).unwrap_or_default();
+        let clip = self.clip_bounds_at_zero(clip_id);
 
         if self_visible {
             let right = (rect.x + rect.width).min(clip.x + clip.width);
@@ -285,16 +427,23 @@ impl LayoutIndex {
                 self.height = self.height.max(bottom);
             }
             if let Some(id) = el.attr(blitz_dom::LocalName::from("id")) {
-                self.anchors.entry(id.into()).or_insert(rect.y);
+                self.anchors.entry(id.into()).or_insert(AnchorPos {
+                    y: rect.y,
+                    scroll_scope,
+                });
             }
             if matches!(
                 el.name.local.as_ref(),
-                "video" | "audio" | "canvas" | "svg" | "iframe"
+                "video" | "audio" | "canvas" | "iframe"
             ) {
-                self.diagnostic("NeedsBrowser: embedded or vector content");
+                self.diagnostic("NeedsBrowser: embedded content");
             }
             if el.name.local.as_ref() == "link"
                 && el.attr(blitz_dom::LocalName::from("rel")) == Some("stylesheet")
+                && !matches!(
+                    el.special_data,
+                    blitz_dom::node::SpecialElementData::Stylesheet(_)
+                )
             {
                 self.diagnostic("ResourceDenied: external stylesheet");
             }
@@ -310,8 +459,8 @@ impl LayoutIndex {
                 self.boxes.push(BoxRef {
                     node: node.id,
                     rect,
-                    outer_clip: node_outer_clip,
-                    inner_clip: node_inner_clip,
+                    clip: clip_id,
+                    scroll_scope,
                     positioned_root: active_positioned,
                 });
             }
@@ -319,7 +468,7 @@ impl LayoutIndex {
 
         let border = node.final_layout.border;
         let padding = node.final_layout.padding;
-        let origin = (x - node.scroll_offset.x, y - node.scroll_offset.y);
+        let origin = (x, y);
         let content = (
             origin.0 + f64::from(border.left) + f64::from(padding.left),
             origin.1 + f64::from(border.top) + f64::from(padding.top),
@@ -331,32 +480,76 @@ impl LayoutIndex {
             height: (rect.height - border.top - border.bottom - padding.top - padding.bottom)
                 .max(0.),
         };
-        let clips_overflow = style.clone_overflow_x() != Overflow::Visible
-            || style.clone_overflow_y() != Overflow::Visible;
-        let (child_outer_clip, child_inner_clip) = if clips_overflow {
+        let ox = style.clone_overflow_x();
+        let oy = style.clone_overflow_y();
+        let clips_overflow = ox != Overflow::Visible || oy != Overflow::Visible;
+        let child_clip = if clips_overflow {
             let inner = Rect {
                 x: rect.x + border.left,
                 y: rect.y + border.top,
                 width: (rect.width - border.left - border.right).max(0.),
                 height: (rect.height - border.top - border.bottom).max(0.),
             };
-            if active_positioned.is_some() {
-                (
-                    node_outer_clip,
-                    intersect(node_inner_clip, inner).unwrap_or_default(),
-                )
-            } else {
-                (
-                    intersect(node_outer_clip, inner).unwrap_or_default(),
-                    node_inner_clip,
-                )
-            }
+            Some(self.push_clip_node(clip_id, inner, scroll_scope, active_positioned))
         } else {
-            (node_outer_clip, node_inner_clip)
+            clip_id
+        };
+
+        let is_root_el = matches!(el.name.local.as_ref(), "html" | "body");
+        let finite_pos = |v: f32| if v.is_finite() && v > 0. { v } else { 0. };
+        let scroll_x_limit = if !is_root_el && matches!(ox, Overflow::Scroll | Overflow::Auto) {
+            finite_pos(node.final_layout.scroll_width())
+        } else {
+            0.
+        };
+        let scroll_y_limit = if !is_root_el && matches!(oy, Overflow::Scroll | Overflow::Auto) {
+            finite_pos(node.final_layout.scroll_height())
+        } else {
+            0.
+        };
+        let cur_sx = if node.scroll_offset.x.is_finite() {
+            node.scroll_offset.x as f32
+        } else {
+            0.
+        };
+        let cur_sy = if node.scroll_offset.y.is_finite() {
+            node.scroll_offset.y as f32
+        } else {
+            0.
+        };
+        let has_scroll_scope =
+            scroll_x_limit > 0. || scroll_y_limit > 0. || cur_sx != 0. || cur_sy != 0.;
+        let (child_scroll_scope, child_scroll_range) = if has_scroll_scope {
+            let idx = self.scroll_scopes.len();
+            self.scroll_scopes.push(ScrollScope {
+                node_id: node.id,
+                parent: scroll_scope,
+                lines: Vec::new(),
+                max_line_height: 0.,
+            });
+            let pad_x = if scroll_x_limit > 0. || cur_sx != 0. {
+                1.
+            } else {
+                0.
+            };
+            let pad_y = if scroll_y_limit > 0. || cur_sy != 0. {
+                1.
+            } else {
+                0.
+            };
+            let next_range = ScrollRange {
+                min_x: scroll_range.min_x + cur_sx.min(0.) - pad_x,
+                max_x: scroll_range.max_x + scroll_x_limit.max(cur_sx).max(0.) + pad_x,
+                min_y: scroll_range.min_y + cur_sy.min(0.) - pad_y,
+                max_y: scroll_range.max_y + scroll_y_limit.max(cur_sy).max(0.) + pad_y,
+            };
+            (Some(idx), next_range)
+        } else {
+            (scroll_scope, scroll_range)
         };
 
         let text_overflow = &style.get_text().text_overflow;
-        let has_ellipsis = style.clone_overflow_x() != Overflow::Visible
+        let has_ellipsis = ox != Overflow::Visible
             && (matches!(text_overflow.first, TextOverflowSide::Ellipsis)
                 || matches!(text_overflow.second, TextOverflowSide::Ellipsis));
         let nowrap_ellipsis =
@@ -366,8 +559,9 @@ impl LayoutIndex {
         let mut block = Block {
             node: node.id,
             origin: content,
-            outer_clip: child_outer_clip,
-            inner_clip: child_inner_clip,
+            clip: child_clip,
+            scroll_scope: child_scroll_scope,
+            ellipsis_scroll_scope: scroll_scope,
             start: 0,
             kind: BlockKind::Paragraph,
             positioned_root: active_positioned,
@@ -472,9 +666,11 @@ impl LayoutIndex {
                 let (child_bounds, child_pos) = self.visit(
                     node.with(child),
                     origin,
-                    child_outer_clip,
-                    child_inner_clip,
+                    child_clip,
+                    child_scroll_scope,
+                    child_scroll_range,
                     content_rect,
+                    scroll_scope,
                     active_positioned,
                     text,
                 )?;
@@ -485,7 +681,15 @@ impl LayoutIndex {
             }
         }
         if let Some(bounds) = my_bounds {
-            self.subtree_bounds.insert(node.id, bounds);
+            let bounds_range = if clips_overflow {
+                scroll_range
+            } else {
+                child_scroll_range
+            };
+            let expanded = expand_for_scroll(bounds, bounds_range);
+            if expanded.valid() {
+                self.subtree_bounds.insert(node.id, expanded);
+            }
         }
         if subtree_has_positioned {
             self.has_positioned.insert(node.id);
@@ -523,6 +727,7 @@ impl LayoutIndex {
         let index = self.blocks.len();
         self.blocks.push(block);
         let mut bounds: Option<Rect> = None;
+        let block_clip = self.clip_bounds_at_zero(block.clip);
         for (line_idx, line) in layout.lines().enumerate() {
             let m = line.metrics();
             let top = block.origin.1 as f32 + m.min_coord;
@@ -531,32 +736,72 @@ impl LayoutIndex {
                 continue;
             }
             if matches!(block.kind, BlockKind::Paragraph) {
-                for item in line.items() {
-                    let parley::PositionedLayoutItem::GlyphRun(glyphs) = item else {
-                        continue;
-                    };
-                    let mut cursor = Some(glyphs.style().brush.id);
-                    while let Some(id) = cursor.filter(|&id| id != node.id) {
-                        let Some(span) = node.tree().get(id) else {
-                            break;
-                        };
-                        if let Some(anchor) = span
-                            .element_data()
-                            .and_then(|el| el.attr(blitz_dom::LocalName::from("id")))
-                            && !self.anchors.contains_key(anchor)
-                        {
-                            self.anchors.insert(anchor.to_owned(), top);
+                let line_height = bottom - top;
+                for run in line.runs() {
+                    let mut clusters = run.visual_clusters().peekable();
+                    while let Some(first) = clusters.next() {
+                        let id = first.first_style().brush.id;
+                        let mut range = first.text_range();
+                        let mut advance = first.advance();
+                        while let Some(c) = clusters.next_if(|c| c.first_style().brush.id == id) {
+                            if !c.is_hard_line_break() {
+                                let bytes = c.text_range();
+                                range.start = range.start.min(bytes.start);
+                                range.end = range.end.max(bytes.end);
+                            }
+                            advance += c.advance();
                         }
-                        cursor = span.parent;
+                        let slice = source.get(range).unwrap_or("");
+                        let owner_has_style = node
+                            .tree()
+                            .get(id)
+                            .unwrap_or(node)
+                            .primary_styles()
+                            .is_some();
+                        let has_visible_text = owner_has_style
+                            && line_height > 0.
+                            && advance > 0.
+                            && !slice.is_empty()
+                            && slice != "\n";
+                        let mut cursor = Some(id);
+                        while let Some(cid) = cursor.filter(|&cid| cid != node.id) {
+                            let Some(span) = node.tree().get(cid) else {
+                                break;
+                            };
+                            if let Some(anchor) = span
+                                .element_data()
+                                .and_then(|el| el.attr(blitz_dom::LocalName::from("id")))
+                                && !self.anchors.contains_key(anchor)
+                            {
+                                self.anchors.insert(
+                                    anchor.to_owned(),
+                                    AnchorPos {
+                                        y: top,
+                                        scroll_scope: block.scroll_scope,
+                                    },
+                                );
+                            }
+                            if has_visible_text && inline_element_has_box_decoration(span) {
+                                self.inline_line_ranges
+                                    .entry((index, cid))
+                                    .and_modify(|(first_l, last_l)| {
+                                        *first_l = (*first_l).min(line_idx);
+                                        *last_l = (*last_l).max(line_idx);
+                                    })
+                                    .or_insert((line_idx, line_idx));
+                            }
+                            cursor = span.parent;
+                        }
                     }
                 }
             }
-            self.offsets
-                .push((block.start + line.text_range().start, top));
-            self.max_line_height = self.max_line_height.max(bottom - top);
+            self.offsets.push((
+                block.start + line.text_range().start,
+                top,
+                block.scroll_scope,
+            ));
             let line_left = block.origin.0 as f32 + m.offset;
             let line_right = line_left + m.advance;
-            let block_clip = intersect(block.outer_clip, block.inner_clip).unwrap_or_default();
             self.width = self
                 .width
                 .max(line_right.min(block_clip.x + block_clip.width));
@@ -580,55 +825,80 @@ impl LayoutIndex {
             };
             if block.positioned_root.is_some() {
                 self.positioned_lines.push(line_ref);
+            } else if let Some(scope_idx) = block.scroll_scope {
+                let scope = &mut self.scroll_scopes[scope_idx];
+                scope.max_line_height = scope.max_line_height.max(bottom - top);
+                scope.lines.push(line_ref);
             } else {
+                self.max_line_height = self.max_line_height.max(bottom - top);
                 self.lines.push(line_ref);
             }
         }
         Ok(bounds)
     }
 
-    pub fn find(&self, query: &str, after: usize) -> Option<(Range<usize>, f32)> {
+    pub fn anchor(&self, doc: &BaseDocument, id: &str) -> Option<f32> {
+        let a = self.anchors.get(id.strip_prefix('#').unwrap_or(id))?;
+        let (_, dy) = self.scroll_shift_for(doc, a.scroll_scope);
+        Some((f64::from(a.y) + dy) as f32)
+    }
+
+    pub fn find(
+        &self,
+        doc: &BaseDocument,
+        query: &str,
+        after: usize,
+    ) -> Option<(Range<usize>, f32)> {
         if query.is_empty() {
             return None;
         }
         let pos = after + self.text.get(after..)?.find(query)?;
         let index = self
             .offsets
-            .partition_point(|(byte, _)| *byte <= pos)
+            .partition_point(|(byte, _, _)| *byte <= pos)
             .saturating_sub(1);
-        Some((pos..pos + query.len(), self.offsets.get(index)?.1))
+        let &(_, top, scope) = self.offsets.get(index)?;
+        let (_, dy) = self.scroll_shift_for(doc, scope);
+        Some((pos..pos + query.len(), (f64::from(top) + dy) as f32))
     }
 
-    fn compute_positioned_offsets(&self, view: &Viewport) -> (Vec<(f32, f32)>, OffsetMap) {
+    fn compute_positioned_offsets(
+        &self,
+        view: &Viewport,
+        scroll_shifts: &[(f64, f64)],
+    ) -> (Vec<(f32, f32)>, OffsetMap) {
         let mut by_idx = Vec::with_capacity(self.positioned.len());
         let mut by_node = HashMap::with_capacity(self.positioned.len());
         for p in &self.positioned {
             let (dx, dy) = if p.is_fixed {
                 (view.scroll_x, view.scroll_y)
             } else {
+                let (fsx, fsy) = p.flow_scroll_scope.map_or((0., 0.), |s| scroll_shifts[s]);
+                let (csx, csy) = p.cb_scroll_scope.map_or((0., 0.), |s| scroll_shifts[s]);
+                let flow_x = (f64::from(p.flow_rect.x) + fsx) as f32;
+                let flow_y = (f64::from(p.flow_rect.y) + fsy) as f32;
+                let cb_x = (f64::from(p.cb_rect.x) + csx) as f32;
+                let cb_y = (f64::from(p.cb_rect.y) + csy) as f32;
                 let mut dy = 0.0_f32;
                 if let Some(t) = p.top {
-                    let desired = (view.scroll_y + t).max(p.flow_rect.y);
-                    let max_y =
-                        (p.cb_rect.y + p.cb_rect.height - p.flow_rect.height).max(p.flow_rect.y);
-                    dy = desired.min(max_y) - p.flow_rect.y;
+                    let desired = (view.scroll_y + t).max(flow_y);
+                    let max_y = (cb_y + p.cb_rect.height - p.flow_rect.height).max(flow_y);
+                    dy = desired.min(max_y) - flow_y;
                 } else if let Some(b) = p.bottom {
                     let desired =
-                        (view.scroll_y + view.height - b - p.flow_rect.height).min(p.flow_rect.y);
-                    let min_y = p.cb_rect.y.min(p.flow_rect.y);
-                    dy = desired.max(min_y) - p.flow_rect.y;
+                        (view.scroll_y + view.height - b - p.flow_rect.height).min(flow_y);
+                    let min_y = cb_y.min(flow_y);
+                    dy = desired.max(min_y) - flow_y;
                 }
                 let mut dx = 0.0_f32;
                 if let Some(l) = p.left {
-                    let desired = (view.scroll_x + l).max(p.flow_rect.x);
-                    let max_x =
-                        (p.cb_rect.x + p.cb_rect.width - p.flow_rect.width).max(p.flow_rect.x);
-                    dx = desired.min(max_x) - p.flow_rect.x;
+                    let desired = (view.scroll_x + l).max(flow_x);
+                    let max_x = (cb_x + p.cb_rect.width - p.flow_rect.width).max(flow_x);
+                    dx = desired.min(max_x) - flow_x;
                 } else if let Some(r) = p.right {
-                    let desired =
-                        (view.scroll_x + view.width - r - p.flow_rect.width).min(p.flow_rect.x);
-                    let min_x = p.cb_rect.x.min(p.flow_rect.x);
-                    dx = desired.max(min_x) - p.flow_rect.x;
+                    let desired = (view.scroll_x + view.width - r - p.flow_rect.width).min(flow_x);
+                    let min_x = cb_x.min(flow_x);
+                    dx = desired.max(min_x) - flow_x;
                 }
                 (dx, dy)
             };
@@ -638,6 +908,94 @@ impl LayoutIndex {
             }
         }
         (by_idx, by_node)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn extract_line_ref(
+        &self,
+        doc: &BaseDocument,
+        theme: &HtmlTheme,
+        epoch: u64,
+        coverage: Rect,
+        scroll_shifts: &[(f64, f64)],
+        pos_offsets: &[(f32, f32)],
+        item: LineRef,
+        scene: &mut SceneSnapshot,
+        groups: &mut HashMap<(usize, BlockKind), TextPaintGroup>,
+    ) -> Result<(), HtmlError> {
+        let mut block = self.blocks[item.block];
+        let (sx, sy) = block
+            .scroll_scope
+            .map_or((0., 0.), |idx| scroll_shifts[idx]);
+        let (esx, _) = block
+            .ellipsis_scroll_scope
+            .map_or((0., 0.), |idx| scroll_shifts[idx]);
+        let (px, py) = block
+            .positioned_root
+            .map_or((0., 0.), |idx| pos_offsets[idx]);
+        let top = (f64::from(item.top) + sy) as f32 + py;
+        let line_bottom = (f64::from(item.bottom) + sy) as f32 + py;
+        let y = coverage.y;
+        let bottom = coverage.y + coverage.height;
+        if top >= bottom || line_bottom <= y {
+            return Ok(());
+        }
+        block.origin.0 += sx + f64::from(px);
+        block.origin.1 += sy + f64::from(py);
+        if let Some(er) = &mut block.ellipsis_right {
+            *er = (f64::from(*er) + esx) as f32 + px;
+        }
+        let Some(clip) = self.resolve_clip(block.clip, coverage, scroll_shifts, pos_offsets) else {
+            return Ok(());
+        };
+        if clip.y >= line_bottom || clip.y + clip.height <= top {
+            return Ok(());
+        }
+        let node = &doc.tree()[block.node];
+        let Some(el) = node.element_data() else {
+            return Ok(());
+        };
+        let layout = match block.kind {
+            BlockKind::Paragraph => el.inline_layout_data.as_deref().map(|p| &p.layout),
+            BlockKind::Control => el.text_input_data().and_then(|i| i.editor.try_layout()),
+            BlockKind::Marker => el
+                .list_item_data
+                .as_deref()
+                .and_then(|i| match &i.position {
+                    ListItemLayoutPosition::Outside(l) => Some(l.as_ref()),
+                    _ => None,
+                }),
+        };
+        if let Some(layout_ref) = layout {
+            let nowrap_wrapped = block.nowrap_ellipsis && layout_ref.len() > 1;
+            if nowrap_wrapped && item.line > 0 {
+                return Ok(());
+            }
+            if let Some(line) = layout_ref.get(item.line) {
+                let first = scene.runs.len();
+                let mut inline_boxes = Vec::new();
+                let mut extraction = ExtractLine {
+                    doc,
+                    theme,
+                    block,
+                    block_index: item.block,
+                    line_index: item.line,
+                    inline_line_ranges: &self.inline_line_ranges,
+                    epoch,
+                    clip,
+                    scene,
+                    inline_boxes: &mut inline_boxes,
+                    force_ellipsis: nowrap_wrapped && item.line == 0,
+                };
+                extraction.append(line)?;
+                if scene.runs.len() > first || !inline_boxes.is_empty() {
+                    let group = groups.entry((block.node, block.kind)).or_default();
+                    group.inline_boxes.extend(inline_boxes);
+                    group.runs.extend(first..scene.runs.len());
+                }
+            }
+        }
+        Ok(())
     }
 
     pub fn extract(
@@ -666,6 +1024,7 @@ impl LayoutIndex {
             header,
             viewport: view,
             coverage,
+            scroll_reusable: self.positioned.is_empty(),
             doc_width: self.width,
             doc_height: self.height,
             text: self.text.clone(),
@@ -674,29 +1033,21 @@ impl LayoutIndex {
             ..Default::default()
         };
 
-        let (pos_offsets, node_offsets) = self.compute_positioned_offsets(&view);
+        let scroll_shifts = self.compute_scroll_shifts(doc);
+        let (pos_offsets, node_offsets) = self.compute_positioned_offsets(&view, &scroll_shifts);
         let mut groups: HashMap<(usize, BlockKind), TextPaintGroup> = HashMap::new();
 
         for item in &self.boxes {
-            let (dx, dy) = item
+            let (sx, sy) = item.scroll_scope.map_or((0., 0.), |idx| scroll_shifts[idx]);
+            let (px, py) = item
                 .positioned_root
                 .map_or((0., 0.), |idx| pos_offsets[idx]);
             let shifted_rect = Rect {
-                x: item.rect.x + dx,
-                y: item.rect.y + dy,
+                x: (f64::from(item.rect.x) + sx) as f32 + px,
+                y: (f64::from(item.rect.y) + sy) as f32 + py,
                 ..item.rect
             };
-            let shifted_inner = if item.inner_clip.width == f32::MAX {
-                item.inner_clip
-            } else {
-                Rect {
-                    x: item.inner_clip.x + dx,
-                    y: item.inner_clip.y + dy,
-                    ..item.inner_clip
-                }
-            };
-            let combined_clip = intersect(item.outer_clip, shifted_inner).unwrap_or_default();
-            if let Some(clip) = intersect(coverage, combined_clip)
+            if let Some(clip) = self.resolve_clip(item.clip, coverage, &scroll_shifts, &pos_offsets)
                 && intersect(clip, shifted_rect).is_some()
             {
                 hit(
@@ -713,83 +1064,65 @@ impl LayoutIndex {
         let start = self
             .lines
             .partition_point(|line| line.top < y - self.max_line_height);
-        let normal_iter = self.lines[start..]
+        for &item in self.lines[start..]
             .iter()
             .take_while(|l| l.top < bottom)
-            .filter(|l| l.bottom > y);
+            .filter(|l| l.bottom > y)
+        {
+            self.extract_line_ref(
+                doc,
+                theme,
+                epoch,
+                coverage,
+                &scroll_shifts,
+                &pos_offsets,
+                item,
+                &mut scene,
+                &mut groups,
+            )?;
+        }
 
-        for item in normal_iter.chain(self.positioned_lines.iter()) {
-            let mut block = self.blocks[item.block];
-            let (dx, dy) = block
-                .positioned_root
-                .map_or((0., 0.), |idx| pos_offsets[idx]);
-            let top = item.top + dy;
-            let line_bottom = item.bottom + dy;
-            if top >= bottom || line_bottom <= y {
+        for (scope_idx, scope) in self.scroll_scopes.iter().enumerate() {
+            if scope.lines.is_empty() {
                 continue;
             }
-            block.origin.0 += f64::from(dx);
-            block.origin.1 += f64::from(dy);
-            let shifted_inner = if block.inner_clip.width == f32::MAX {
-                block.inner_clip
-            } else {
-                Rect {
-                    x: block.inner_clip.x + dx,
-                    y: block.inner_clip.y + dy,
-                    ..block.inner_clip
-                }
-            };
-            let combined_clip = intersect(block.outer_clip, shifted_inner).unwrap_or_default();
-            if let Some(er) = &mut block.ellipsis_right {
-                *er += dx;
+            let sy = scroll_shifts[scope_idx].1 as f32;
+            let local_y = y - sy;
+            let local_bottom = bottom - sy;
+            let start = scope
+                .lines
+                .partition_point(|line| line.top < local_y - scope.max_line_height - 1.0);
+            for &item in scope.lines[start..]
+                .iter()
+                .take_while(|l| l.top < local_bottom + 1.0)
+                .filter(|l| l.bottom > local_y - 1.0)
+            {
+                self.extract_line_ref(
+                    doc,
+                    theme,
+                    epoch,
+                    coverage,
+                    &scroll_shifts,
+                    &pos_offsets,
+                    item,
+                    &mut scene,
+                    &mut groups,
+                )?;
             }
-            let Some(clip) = intersect(coverage, combined_clip) else {
-                continue;
-            };
-            if clip.y >= line_bottom || clip.y + clip.height <= top {
-                continue;
-            }
-            let node = &doc.tree()[block.node];
-            let Some(el) = node.element_data() else {
-                continue;
-            };
-            let layout = match block.kind {
-                BlockKind::Paragraph => el.inline_layout_data.as_deref().map(|p| &p.layout),
-                BlockKind::Control => el.text_input_data().and_then(|i| i.editor.try_layout()),
-                BlockKind::Marker => el
-                    .list_item_data
-                    .as_deref()
-                    .and_then(|i| match &i.position {
-                        ListItemLayoutPosition::Outside(l) => Some(l.as_ref()),
-                        _ => None,
-                    }),
-            };
-            if let Some(layout_ref) = layout {
-                let nowrap_wrapped = block.nowrap_ellipsis && layout_ref.len() > 1;
-                if nowrap_wrapped && item.line > 0 {
-                    continue;
-                }
-                if let Some(line) = layout_ref.get(item.line) {
-                    let first = scene.runs.len();
-                    let mut inline_boxes = Vec::new();
-                    let mut extraction = ExtractLine {
-                        doc,
-                        theme,
-                        block,
-                        epoch,
-                        clip,
-                        scene: &mut scene,
-                        inline_boxes: &mut inline_boxes,
-                        force_ellipsis: nowrap_wrapped && item.line == 0,
-                    };
-                    extraction.append(line)?;
-                    if scene.runs.len() > first || !inline_boxes.is_empty() {
-                        let group = groups.entry((block.node, block.kind)).or_default();
-                        group.inline_boxes.extend(inline_boxes);
-                        group.runs.extend(first..scene.runs.len());
-                    }
-                }
-            }
+        }
+
+        for &item in &self.positioned_lines {
+            self.extract_line_ref(
+                doc,
+                theme,
+                epoch,
+                coverage,
+                &scroll_shifts,
+                &pos_offsets,
+                item,
+                &mut scene,
+                &mut groups,
+            )?;
         }
         Ok((
             scene,
@@ -808,6 +1141,29 @@ fn is_target(node: &Node) -> bool {
             "a" | "button" | "input" | "textarea" | "img" | "select"
         )
     })
+}
+
+fn nested_scroll_target(mut node: &Node) -> bool {
+    loop {
+        if node
+            .element_data()
+            .is_some_and(|e| matches!(e.name.local.as_ref(), "body" | "html"))
+        {
+            return false;
+        }
+        if let Some(style) = node.primary_styles()
+            && ((node.final_layout.scroll_width() > 0.
+                && matches!(style.clone_overflow_x(), Overflow::Scroll | Overflow::Auto))
+                || (node.final_layout.scroll_height() > 0.
+                    && matches!(style.clone_overflow_y(), Overflow::Scroll | Overflow::Auto)))
+        {
+            return true;
+        }
+        let Some(parent) = node.parent else {
+            return false;
+        };
+        node = node.with(parent);
+    }
 }
 
 fn hit(
@@ -880,6 +1236,7 @@ fn hit(
         )));
     }
     scene.hits.push(HitRegion {
+        nested_scroll: nested_scroll_target(target),
         node: NodeKey {
             generation: scene.header.stamp.generation,
             id: target.id,
@@ -950,6 +1307,9 @@ struct ExtractLine<'a> {
     doc: &'a BaseDocument,
     theme: &'a HtmlTheme,
     block: Block,
+    block_index: usize,
+    line_index: usize,
+    inline_line_ranges: &'a HashMap<(usize, usize), (usize, usize)>,
     epoch: u64,
     clip: Rect,
     scene: &'a mut SceneSnapshot,
@@ -959,6 +1319,7 @@ struct ExtractLine<'a> {
 
 struct ActiveInlineSpan {
     node_id: usize,
+    depth: usize,
     left: f32,
     right: f32,
     top: f32,
@@ -1072,7 +1433,7 @@ impl ExtractLine<'_> {
                     }
                     let span_top = baseline - ascent;
                     let span_bottom = baseline + descent;
-                    for cid in chain {
+                    for (depth, cid) in chain.into_iter().enumerate() {
                         if let Some(span) = active_inlines.iter_mut().find(|s| s.node_id == cid) {
                             span.left = span.left.min(left);
                             span.right = span.right.max(x);
@@ -1081,6 +1442,7 @@ impl ExtractLine<'_> {
                         } else {
                             active_inlines.push(ActiveInlineSpan {
                                 node_id: cid,
+                                depth,
                                 left,
                                 right: x,
                                 top: span_top,
@@ -1209,7 +1571,28 @@ impl ExtractLine<'_> {
         }
 
         finished_inlines.extend(active_inlines);
-        for span in finished_inlines {
+        if finished_inlines.is_empty() {
+            return Ok(());
+        }
+        finished_inlines.sort_by_key(|span| span.depth);
+        let mut line_bounds: HashMap<usize, (usize, usize)> =
+            HashMap::with_capacity(finished_inlines.len());
+        for (idx, span) in finished_inlines.iter().enumerate() {
+            line_bounds
+                .entry(span.node_id)
+                .and_modify(|(_, last_idx)| *last_idx = idx)
+                .or_insert((idx, idx));
+        }
+        for (idx, span) in finished_inlines.iter().enumerate() {
+            let (first_idx, last_idx) = line_bounds[&span.node_id];
+            let (first_line, last_line) = self
+                .inline_line_ranges
+                .get(&(self.block_index, span.node_id))
+                .copied()
+                .unwrap_or((self.line_index, self.line_index));
+            let first_fragment = self.line_index == first_line && idx == first_idx;
+            let last_fragment = self.line_index == last_line && idx == last_idx;
+
             let Some(node) = self.doc.get_node(span.node_id) else {
                 continue;
             };
@@ -1227,17 +1610,27 @@ impl ExtractLine<'_> {
             let pb = resolve_pad(&pad.padding_bottom).min(4.);
             // Parley does not reserve horizontal advance for inline-element padding, so
             // clamp visual expansion gently to prevent overlapping neighboring letters.
-            let pl = resolve_pad(&pad.padding_left).min(4.5);
-            let pr = resolve_pad(&pad.padding_right).min(4.5);
+            // Cross-line inline boxes only reserve horizontal padding/borders on end caps.
+            let pl = if first_fragment {
+                resolve_pad(&pad.padding_left).min(4.5)
+            } else {
+                0.
+            };
+            let pr = if last_fragment {
+                resolve_pad(&pad.padding_right).min(4.5)
+            } else {
+                0.
+            };
             let bt = if matches!(b.border_top_style, BorderStyle::None | BorderStyle::Hidden) {
                 0.
             } else {
                 b.border_top_width.to_f32_px()
             };
-            let br = if matches!(
-                b.border_right_style,
-                BorderStyle::None | BorderStyle::Hidden
-            ) {
+            let br = if !last_fragment
+                || matches!(
+                    b.border_right_style,
+                    BorderStyle::None | BorderStyle::Hidden
+                ) {
                 0.
             } else {
                 b.border_right_width.to_f32_px()
@@ -1250,7 +1643,9 @@ impl ExtractLine<'_> {
             } else {
                 b.border_bottom_width.to_f32_px()
             };
-            let bl = if matches!(b.border_left_style, BorderStyle::None | BorderStyle::Hidden) {
+            let bl = if !first_fragment
+                || matches!(b.border_left_style, BorderStyle::None | BorderStyle::Hidden)
+            {
                 0.
             } else {
                 b.border_left_width.to_f32_px()
@@ -1269,11 +1664,218 @@ impl ExtractLine<'_> {
                         width: w,
                         height: h,
                     },
-                    first_fragment: true,
-                    last_fragment: true,
+                    first_fragment,
+                    last_fragment,
                 });
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Document, RecordingBackend};
+    use gpui_html_protocol::{DrawOp, HtmlTheme, Rect, SceneHeader, Viewport};
+    use std::sync::Arc;
+
+    #[test]
+    fn multiline_inline_box_caps_only_first_and_last_fragments() {
+        let html = r#"
+            <style>
+                body { margin: 0; }
+                p { width: 110px; font-size: 14px; line-height: 1.5; }
+                .wrapped {
+                    background: #eef2f6;
+                    border: 2px solid #d0d7de;
+                    border-radius: 6px;
+                    padding: 1px 4px;
+                }
+                .solo {
+                    background: #dafbe1;
+                    border: 2px solid #147a52;
+                    border-radius: 5px;
+                    padding: 1px 4px;
+                }
+            </style>
+            <p>Start <span class="wrapped">alpha beta gamma delta epsilon zeta eta theta</span> end.</p>
+            <p><span class="solo">one</span></p>
+        "#;
+        let view = Viewport {
+            width: 400.,
+            height: 400.,
+            ..Default::default()
+        };
+        let theme = HtmlTheme::default();
+        let mut doc = Document::new(html, &view, &theme).unwrap();
+        let scene = doc.render(SceneHeader::default(), &view, &theme).unwrap();
+        assert_eq!(
+            RecordingBackend::validate(&scene).unwrap(),
+            scene.estimated_bytes
+        );
+
+        let mut borders: Vec<(Rect, [f32; 4], [f32; 4])> = scene
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                DrawOp::Border {
+                    rect,
+                    color: 0xd0d7deff,
+                    widths,
+                    radii,
+                    ..
+                } => Some((*rect, *widths, *radii)),
+                _ => None,
+            })
+            .collect();
+        borders.sort_by(|a, b| a.0.y.total_cmp(&b.0.y));
+        assert!(
+            borders.len() >= 3,
+            "expected >= 3 wrapped inline fragments, got {}",
+            borders.len()
+        );
+
+        let mut fills: Vec<(Rect, [f32; 4])> = scene
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                DrawOp::FillRect {
+                    rect,
+                    color: 0xeef2f6ff,
+                    radii,
+                } => Some((*rect, *radii)),
+                _ => None,
+            })
+            .collect();
+        fills.sort_by(|a, b| a.0.y.total_cmp(&b.0.y));
+        assert_eq!(fills.len(), borders.len());
+
+        let (_, first_w, first_r) = borders[0];
+        assert!(first_w[0] > 0. && first_w[2] > 0. && first_w[3] > 0. && first_w[1] == 0.);
+        assert!(first_r[0] > 0. && first_r[3] > 0. && first_r[1] == 0. && first_r[2] == 0.);
+        assert!(
+            fills[0].1[0] > 0. && fills[0].1[3] > 0. && fills[0].1[1] == 0. && fills[0].1[2] == 0.
+        );
+
+        for ((_, mid_w, mid_r), (_, fill_r)) in borders[1..borders.len() - 1]
+            .iter()
+            .zip(&fills[1..fills.len() - 1])
+        {
+            assert!(mid_w[0] > 0. && mid_w[2] > 0. && mid_w[1] == 0. && mid_w[3] == 0.);
+            assert_eq!(*mid_r, [0.; 4]);
+            assert_eq!(*fill_r, [0.; 4]);
+        }
+
+        let last = borders.len() - 1;
+        let (_, last_w, last_r) = borders[last];
+        assert!(last_w[0] > 0. && last_w[2] > 0. && last_w[1] > 0. && last_w[3] == 0.);
+        assert!(last_r[1] > 0. && last_r[2] > 0. && last_r[0] == 0. && last_r[3] == 0.);
+        assert!(
+            fills[last].1[1] > 0.
+                && fills[last].1[2] > 0.
+                && fills[last].1[0] == 0.
+                && fills[last].1[3] == 0.
+        );
+
+        let solo_borders: Vec<([f32; 4], [f32; 4])> = scene
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                DrawOp::Border {
+                    color: 0x147a52ff,
+                    widths,
+                    radii,
+                    ..
+                } => Some((*widths, *radii)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(solo_borders.len(), 1);
+        assert!(solo_borders[0].0.iter().all(|&w| w > 0.));
+        assert!(solo_borders[0].1.iter().all(|&r| r > 0.));
+    }
+
+    #[test]
+    fn clipped_middle_fragment_stays_uncapped_during_nested_scroll() {
+        let html = r#"
+            <style>
+                body { margin: 0; }
+                #box { overflow: auto; width: 110px; height: 40px; }
+                p { margin: 0; width: 100px; font-size: 14px; line-height: 40px; }
+                .pill {
+                    background: #eef2f6;
+                    border: 2px solid #d0d7de;
+                    border-radius: 6px;
+                    padding: 1px 4px;
+                }
+            </style>
+            <div id="box">
+                <p><span class="pill">alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma</span></p>
+            </div>
+        "#;
+        let view = Viewport {
+            width: 300.,
+            height: 200.,
+            ..Default::default()
+        };
+        let theme = HtmlTheme::default();
+        let mut doc = Document::new(html, &view, &theme).unwrap();
+        let top_scene = doc.render(SceneHeader::default(), &view, &theme).unwrap();
+
+        let top_borders: Vec<([f32; 4], [f32; 4])> = top_scene
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                DrawOp::Border {
+                    color: 0xd0d7deff,
+                    widths,
+                    radii,
+                    ..
+                } => Some((*widths, *radii)),
+                _ => None,
+            })
+            .collect();
+        assert!(!top_borders.is_empty());
+        assert!(
+            top_borders[0].0[3] > 0.
+                && top_borders[0].0[1] == 0.
+                && top_borders[0].1[0] > 0.
+                && top_borders[0].1[1] == 0.
+        );
+
+        let box_key = top_scene
+            .hits
+            .iter()
+            .find(|h| h.id == "box")
+            .expect("scrollable box hit")
+            .node;
+        assert_eq!(doc.scroll_nested(box_key, 0., 80.).unwrap(), (0., 0.));
+
+        let mid_scene = doc.render(SceneHeader::default(), &view, &theme).unwrap();
+        assert!(Arc::ptr_eq(&top_scene.text, &mid_scene.text));
+        let mid_borders: Vec<([f32; 4], [f32; 4])> = mid_scene
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                DrawOp::Border {
+                    color: 0xd0d7deff,
+                    widths,
+                    radii,
+                    ..
+                } => Some((*widths, *radii)),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            !mid_borders.is_empty(),
+            "middle fragment should remain visible after scrolling"
+        );
+        for (widths, radii) in mid_borders {
+            assert!(
+                widths[0] > 0. && widths[2] > 0. && widths[1] == 0. && widths[3] == 0.,
+                "middle fragment must not draw side borders when first/last lines are clipped: {widths:?}"
+            );
+            assert_eq!(radii, [0.; 4]);
+        }
     }
 }

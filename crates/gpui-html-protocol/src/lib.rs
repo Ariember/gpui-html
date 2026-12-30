@@ -350,6 +350,9 @@ pub enum SemanticKind {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct HitRegion {
     pub node: NodeKey,
+    /// The node or one of its ancestors can consume wheel deltas.
+    #[serde(skip)]
+    pub nested_scroll: bool,
     pub rect: Rect,
     pub clip: Rect,
     pub kind: SemanticKind,
@@ -377,6 +380,9 @@ pub struct SceneSnapshot {
     pub doc_width: f32,
     pub doc_height: f32,
     pub coverage: Rect,
+    /// Only the static owner may opt in to UI-side projection of this coverage.
+    #[serde(skip)]
+    pub scroll_reusable: bool,
     pub ops: Vec<DrawOp>,
     pub runs: Vec<TextRun>,
     pub hits: Vec<HitRegion>,

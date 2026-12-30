@@ -1,13 +1,16 @@
 //! Prepare Kit primitives for one clipped, immutable scene. Device scale is
 //! applied by GPUI, never by our CSS-to-logical coordinate transform.
-use super::{images::Images, selection::Lines};
+use super::{
+    images::{Images, scale_alpha, texture_alpha},
+    selection::Lines,
+};
 use gpui_html_protocol::{
     BorderLineStyle, DrawOp, HtmlTheme, ImageFit, PathCmd, Rect, SceneSnapshot, Viewport,
 };
 use gpui_kit::*;
-use std::{collections::HashSet, ops::Range, rc::Rc, sync::Arc};
+use std::{cell::OnceCell, collections::HashSet, ops::Range, rc::Rc, sync::Arc};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Transform([f32; 6]);
 
 impl Transform {
@@ -378,8 +381,9 @@ enum Primitive {
         image_bounds: Bounds<Pixels>,
         radii: Corners<Pixels>,
         image: Arc<RenderImage>,
+        fallback: Placeholder,
     },
-    BrokenImage(Bounds<Pixels>, Corners<Pixels>, String),
+    BrokenImage(Bounds<Pixels>, Corners<Pixels>, String, Placeholder),
 }
 
 struct PendingImage<'a> {
@@ -388,6 +392,7 @@ struct PendingImage<'a> {
     radii: Corners<Pixels>,
     fit: ImageFit,
     position: [f32; 2],
+    opacity: u8,
     data: &'a gpui_html_protocol::ImageData,
 }
 
@@ -746,25 +751,30 @@ impl GpuiBackend {
                     object_position,
                     src,
                     alt,
-                    ..
+                    opacity,
                 } => {
+                    let opacity = texture_alpha(*opacity);
                     let b = matrix.bounds(*rect);
-                    if !clip.intersects(&b) {
+                    if opacity == 0 || !clip.intersects(&b) {
                         continue;
                     }
                     let cr = corners(*radii, scale, b.size);
                     if let Some(data) = scene.images.get(src) {
-                        visible.insert(data.id.clone());
+                        visible.insert((data.id.clone(), opacity));
                         pending.push(PendingImage {
                             item_index: items.len(),
                             bounds: b,
                             radii: cr,
                             fit: *object_fit,
                             position: *object_position,
+                            opacity,
                             data,
                         });
                     }
-                    items.push((clip, Primitive::BrokenImage(b, cr, alt.clone())));
+                    items.push((
+                        clip,
+                        Primitive::BrokenImage(b, cr, alt.clone(), Placeholder::new(opacity)),
+                    ));
                 }
             }
         }
@@ -775,7 +785,7 @@ impl GpuiBackend {
             images.retain(&HashSet::new(), window);
         }
         for p in pending {
-            if let Some(image) = images.upload(p.data, budget) {
+            if let Some(image) = images.upload(p.data, p.opacity, budget) {
                 let image_bounds =
                     compute_image_bounds(p.bounds, &image, p.fit, p.position, device_scale);
                 items[p.item_index].1 = Primitive::Image {
@@ -783,8 +793,9 @@ impl GpuiBackend {
                     image_bounds,
                     radii: p.radii,
                     image,
+                    fallback: Placeholder::new(p.opacity),
                 };
-            } else if let Primitive::BrokenImage(_, _, text) = &mut items[p.item_index].1 {
+            } else if let Primitive::BrokenImage(_, _, text, _) = &mut items[p.item_index].1 {
                 text.insert_str(0, "图片超出限制 · ");
             }
         }
@@ -962,29 +973,47 @@ impl GpuiBackend {
     }
 
     pub fn paint(
-        self,
+        &self,
         selection: Option<Range<usize>>,
+        matches: Option<&crate::find::Matches>,
         theme: &HtmlTheme,
         window: &mut Window,
         cx: &mut App,
     ) {
-        for (bounds, item) in self.items {
-            window.with_content_mask(Some(ContentMask { bounds }), |window| match item {
-                Primitive::Quad(q) => window.paint_quad(q),
+        for (bounds, item) in &self.items {
+            window.with_content_mask(Some(ContentMask { bounds: *bounds }), |window| match item {
+                Primitive::Quad(q) => window.paint_quad(q.clone()),
                 Primitive::DropShadow(b, cr, shadow) => {
-                    window.paint_drop_shadows(b, cr, &[shadow]);
+                    window.paint_drop_shadows(*b, *cr, std::slice::from_ref(shadow));
                 }
                 Primitive::InsetShadow(b, cr, shadow) => {
-                    window.paint_inset_shadows(b, cr, &[shadow]);
+                    window.paint_inset_shadows(*b, *cr, std::slice::from_ref(shadow));
                 }
-                Primitive::Path(path, bg) => window.paint_path(path, bg),
+                Primitive::Path(path, bg) => window.paint_path(path.clone(), *bg),
                 Primitive::Text(index) => {
+                    if let Some(matches) = matches {
+                        let run = self.lines.logical_range(*index);
+                        let start = matches.ranges.partition_point(|r| r.end <= run.start);
+                        for (i, range) in matches
+                            .ranges
+                            .iter()
+                            .enumerate()
+                            .skip(start)
+                            .take_while(|(_, r)| r.start < run.end)
+                        {
+                            if let Some(rect) = self.lines.highlight(*index, range) {
+                                let mut color = rgba(theme.accent);
+                                color.a = if i == matches.index { 0.48 } else { 0.18 };
+                                window.paint_quad(fill(rect, color));
+                            }
+                        }
+                    }
                     if let Some(range) = &selection
-                        && let Some(rect) = self.lines.highlight(index, range)
+                        && let Some(rect) = self.lines.highlight(*index, range)
                     {
                         window.paint_quad(fill(rect, rgba(theme.selection)));
                     }
-                    self.lines.paint_run(index, window, cx);
+                    self.lines.paint_run(*index, window, cx);
                 }
                 Primitive::PlaceholderText(ph) => {
                     if ph
@@ -1000,18 +1029,37 @@ impl GpuiBackend {
                     image_bounds,
                     radii,
                     image,
+                    fallback,
                 } => {
                     if window
-                        .paint_image(b, image_bounds, radii, image, 0, false)
+                        .paint_image(*b, *image_bounds, *radii, image.clone(), 0, false)
                         .is_err()
                     {
-                        placeholder(b, radii, "图片绘制失败", theme, window, cx);
+                        placeholder(*b, *radii, "图片绘制失败", fallback, theme, window, cx);
                     }
                 }
-                Primitive::BrokenImage(b, radii, alt) => {
-                    placeholder(b, radii, &alt, theme, window, cx);
+                Primitive::BrokenImage(b, radii, alt, fallback) => {
+                    placeholder(*b, *radii, alt, fallback, theme, window, cx);
                 }
             });
+        }
+    }
+}
+
+// Alternative text is needed only after a failed decode, upload or paint.
+// Keep its layout with the same projection as the rest of the scene.
+pub(crate) struct Placeholder {
+    opacity: u8,
+    icon: OnceCell<Option<Path>>,
+    lines: OnceCell<Vec<WrappedLine>>,
+}
+
+impl Placeholder {
+    pub fn new(opacity: u8) -> Self {
+        Self {
+            opacity,
+            icon: OnceCell::new(),
+            lines: OnceCell::new(),
         }
     }
 }
@@ -1020,15 +1068,17 @@ pub(crate) fn placeholder(
     bounds: Bounds<Pixels>,
     radii: Corners<Pixels>,
     alt: &str,
+    fallback: &Placeholder,
     theme: &HtmlTheme,
     window: &mut Window,
     cx: &mut App,
 ) {
+    let color = |c: u32| (c & !0xff) | u32::from(scale_alpha(c as u8, fallback.opacity));
     let cr = radii.clamp_radii_for_quad_size(bounds.size);
-    window.paint_quad(fill_quad(bounds, theme.surface, cr));
+    window.paint_quad(fill_quad(bounds, color(theme.surface), cr));
     window.paint_quad(border_quad(
         bounds,
-        theme.border,
+        color(theme.border),
         Edges::all(px(1.)),
         cr,
         BorderStyle::Dashed,
@@ -1050,81 +1100,93 @@ pub(crate) fn placeholder(
             let icon_bounds = Bounds::new(point(text_x, text_y), size(icon_size, icon_size));
             window.paint_quad(border_quad(
                 icon_bounds,
-                theme.muted,
+                color(theme.muted),
                 Edges::all(px(1.25)),
                 Corners::all(px(3.)),
                 BorderStyle::Solid,
             ));
-            let mut mountain =
-                PathBuilder::stroke(px(1.25)).with_style(PathStyle::Stroke(StrokeOptions {
-                    line_width: 1.25,
-                    line_cap: LineCap::Round,
-                    line_join: LineJoin::Round,
-                    miter_limit: 4.0,
-                }));
-            let ix = f32::from(icon_bounds.left());
-            let iy = f32::from(icon_bounds.top());
-            mountain.move_to(point(px(ix + 3.), px(iy + 14.)));
-            mountain.line_to(point(px(ix + 7.5), px(iy + 8.5)));
-            mountain.line_to(point(px(ix + 11.), px(iy + 12.)));
-            mountain.line_to(point(px(ix + 13.5), px(iy + 9.5)));
-            mountain.line_to(point(px(ix + 15.5), px(iy + 14.)));
-            if let Ok(path) = mountain.build() {
-                window.paint_path(path, rgba(theme.muted));
+            let icon = fallback.icon.get_or_init(|| {
+                let mut mountain =
+                    PathBuilder::stroke(px(1.25)).with_style(PathStyle::Stroke(StrokeOptions {
+                        line_width: 1.25,
+                        line_cap: LineCap::Round,
+                        line_join: LineJoin::Round,
+                        miter_limit: 4.0,
+                    }));
+                let ix = f32::from(icon_bounds.left());
+                let iy = f32::from(icon_bounds.top());
+                mountain.move_to(point(px(ix + 3.), px(iy + 14.)));
+                mountain.line_to(point(px(ix + 7.5), px(iy + 8.5)));
+                mountain.line_to(point(px(ix + 11.), px(iy + 12.)));
+                mountain.line_to(point(px(ix + 13.5), px(iy + 9.5)));
+                mountain.line_to(point(px(ix + 15.5), px(iy + 14.)));
+                mountain
+                    .build()
+                    .inspect_err(|_| eprintln!("gpui-html: image placeholder path failed"))
+                    .ok()
+            });
+            if let Some(path) = icon {
+                window.paint_path(path.clone(), rgba(color(theme.muted)));
             }
             text_x += icon_size + px(8.);
         }
 
-        let text: SharedString = if alt.is_empty() {
-            "图片不可用".into()
-        } else {
-            alt.replace(['\r', '\n'], " ").into()
-        };
         let wrap_w = (bounds.right() - pad - text_x).max(px(24.));
-        let mut text_font = font(theme.font.clone());
-        text_font.fallbacks = Some(FontFallbacks(Arc::new(vec![
-            "Microsoft YaHei UI".into(),
-            "Segoe UI".into(),
-        ])));
-        let run = gpui_kit::TextRun {
-            len: text.len(),
-            font: text_font,
-            color: rgba(theme.muted).into(),
-            background_color: None,
-            underline: None,
-            strikethrough: None,
-        };
-        let font_size = px(13.);
         let line_height = px(19.);
-        if let Ok(lines) =
-            window
+        let lines = fallback.lines.get_or_init(|| {
+            let text: SharedString = if alt.is_empty() {
+                "图片不可用".into()
+            } else {
+                alt.replace(['\r', '\n'], " ").into()
+            };
+            let mut text_font = font(theme.font.clone());
+            text_font.fallbacks = Some(FontFallbacks(Arc::new(vec![
+                "Microsoft YaHei UI".into(),
+                "Segoe UI".into(),
+            ])));
+            let run = gpui_kit::TextRun {
+                len: text.len(),
+                font: text_font,
+                color: rgba(color(theme.muted)).into(),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            let font_size = px(13.);
+            match window
                 .text_system()
                 .shape_text(text, font_size, &[run], Some(wrap_w), None)
-        {
-            let mut y = text_y;
-            for line in lines {
-                if y >= bounds.bottom() - px(4.) {
-                    break;
+            {
+                Ok(lines) => lines.into_vec(),
+                Err(_) => {
+                    eprintln!("gpui-html: image alt text shaping failed");
+                    Vec::new()
                 }
-                if line
-                    .paint(
-                        point(text_x, y),
-                        line_height,
-                        TextAlign::Left,
-                        Some(Bounds::new(
-                            point(text_x, y),
-                            size(wrap_w, line.size(line_height).height),
-                        )),
-                        window,
-                        cx,
-                    )
-                    .is_err()
-                {
-                    eprintln!("gpui-html: image alt text paint failed");
-                    break;
-                }
-                y += line.size(line_height).height;
             }
+        });
+        let mut y = text_y;
+        for line in lines {
+            if y >= bounds.bottom() - px(4.) {
+                break;
+            }
+            if line
+                .paint(
+                    point(text_x, y),
+                    line_height,
+                    TextAlign::Left,
+                    Some(Bounds::new(
+                        point(text_x, y),
+                        size(wrap_w, line.size(line_height).height),
+                    )),
+                    window,
+                    cx,
+                )
+                .is_err()
+            {
+                eprintln!("gpui-html: image alt text paint failed");
+                break;
+            }
+            y += line.size(line_height).height;
         }
     });
 }

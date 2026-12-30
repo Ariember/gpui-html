@@ -76,9 +76,8 @@ impl GalleryView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let find_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("页内查找 / Find in page… (Enter 下一个)")
-        });
+        let find_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("页内查找 / Find in page…"));
 
         let observe_session = cx.observe(&session, |_, _, cx| cx.notify());
 
@@ -96,7 +95,8 @@ impl GalleryView {
             |this, input, event: &InputEvent, _window, cx| match event {
                 InputEvent::Change | InputEvent::PressEnter { .. } => {
                     let query = input.read(cx).value().to_string();
-                    this.run_find(&query, cx);
+                    let previous = matches!(event, InputEvent::PressEnter { shift: true, .. });
+                    this.run_find(&query, previous, cx);
                 }
                 InputEvent::Focus | InputEvent::Blur => {}
             },
@@ -478,11 +478,14 @@ impl GalleryView {
         cx.notify();
     }
 
-    fn run_find(&mut self, query: &str, cx: &mut Context<Self>) {
+    fn run_find(&mut self, query: &str, previous: bool, cx: &mut Context<Self>) {
         let Some(tab) = self.active else {
             return;
         };
-        if let Err(err) = self.session.update(cx, |s, cx| s.find(tab, query, cx)) {
+        if let Err(err) = self
+            .session
+            .update(cx, |s, cx| s.find_in_direction(tab, query, previous, cx))
+        {
             self.set_error_notice(&err, false);
         }
         cx.notify();
@@ -1264,6 +1267,9 @@ impl GalleryView {
         if !self.find_open {
             return None;
         }
+        let (current, total) = self
+            .active
+            .map_or((0, 0), |id| self.session.read(cx).find_count(id));
         Some(
             h_flex()
                 .w_full()
@@ -1281,6 +1287,18 @@ impl GalleryView {
                             .prefix(IconName::Search),
                     ),
                 )
+                .child(format!("{current} / {total}"))
+                .child(
+                    Button::new("find-prev")
+                        .secondary()
+                        .xsmall()
+                        .label("上一个 Prev")
+                        .tooltip("Shift+Enter")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            let query = this.find_input.read(cx).value().to_string();
+                            this.run_find(&query, true, cx);
+                        })),
+                )
                 .child(
                     Button::new("find-next")
                         .secondary()
@@ -1288,7 +1306,7 @@ impl GalleryView {
                         .label("下一个 Next")
                         .on_click(cx.listener(|this, _, _, cx| {
                             let query = this.find_input.read(cx).value().to_string();
-                            this.run_find(&query, cx);
+                            this.run_find(&query, false, cx);
                         })),
                 )
                 .child(

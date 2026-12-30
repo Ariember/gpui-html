@@ -1,13 +1,11 @@
 //! All native layout uses scale 1. Window DPI and zoom belong to the host.
 mod font_match;
 mod paint_sink;
+mod resources;
+mod svg;
 mod text_extract;
 
-use blitz_dom::{
-    DocumentConfig,
-    net::Resource,
-    node::{CanvasData, SpecialElementData},
-};
+use blitz_dom::{DocumentConfig, net::Resource, node::SpecialElementData};
 use blitz_traits::{
     net::{BoxedHandler, NetProvider, Request},
     shell::{ColorScheme, Viewport as Device},
@@ -19,7 +17,10 @@ use std::sync::{
 };
 
 pub(crate) use paint_sink::paint;
+pub(crate) use resources::resolve_resources;
 pub(crate) use text_extract::LayoutIndex;
+
+pub(crate) const DOCUMENT_BASE: &str = "gpui-html://preview/document/";
 
 /// No network client, file system, navigation or default shell integration.
 /// Image references are passed through as owned relative paths for host review.
@@ -29,7 +30,17 @@ pub(crate) struct Policy {
 }
 impl NetProvider<Resource> for Policy {
     fn fetch(&self, _doc_id: usize, request: Request, _handler: BoxedHandler<Resource>) {
-        if request.url.scheme() != "gpui-html" || request.url.host_str() != Some("preview") {
+        // The host validates inline image bytes, just like project images.
+        // Never dispatch any of these requests to Blitz's resource handler.
+        let inline_image = request.url.scheme() == "data"
+            && request
+                .url
+                .path()
+                .get(..6)
+                .is_some_and(|p| p.eq_ignore_ascii_case("image/"));
+        if !inline_image
+            && (request.url.scheme() != "gpui-html" || request.url.host_str() != Some("preview"))
+        {
             self.denied.store(true, Ordering::Relaxed);
         }
     }
@@ -51,7 +62,7 @@ pub(crate) fn device(view: &Viewport, theme: &HtmlTheme) -> Device {
 pub(crate) fn config(view: &Viewport, theme: &HtmlTheme, policy: Arc<Policy>) -> DocumentConfig {
     DocumentConfig {
         viewport: Some(device(view, theme)),
-        base_url: Some("gpui-html://preview/".into()),
+        base_url: Some(DOCUMENT_BASE.into()),
         net_provider: Some(policy),
         ua_stylesheets: Some(vec![blitz_dom::DEFAULT_CSS.into(), css(theme)]),
         ..Default::default()
@@ -122,9 +133,9 @@ pub(crate) fn css(t: &HtmlTheme) -> String {
             background-color: transparent;
         }}
         hr {{ border-color: var(--gpui-border) }}
+        svg {{ display: inline-block; width: 300px; height: 150px; overflow: hidden }}
+        svg > * {{ display: none !important }}
         mark {{ background-color: var(--gpui-warn-bg); color: var(--gpui-foreground) }}
-        img:not([width]), img:not([height]) {{ aspect-ratio: 2 / 1; min-width: 1px; min-height: 1px }}
-        img:not([width]):not([height]) {{ width: 300px }}
         * {{ animation: none !important; transition: none !important }}
     "#,
         t.background,
@@ -181,6 +192,56 @@ pub(crate) fn css(t: &HtmlTheme) -> String {
     sheet
 }
 
+/// Without Blitz's SVG loader, its HTML layout ignores SVG presentation
+/// attributes. Apply only numeric presentation hints at UA priority so author
+/// CSS can still resize the outer box. Never interpolate arbitrary CSS.
+pub(crate) fn svg_dimensions(
+    doc: &mut blitz_dom::BaseDocument,
+) -> Result<(), gpui_html_protocol::HtmlError> {
+    use std::{collections::BTreeSet, fmt::Write};
+    let mut hints = BTreeSet::new();
+    for (_, node) in doc.tree() {
+        let Some(el) = node
+            .element_data()
+            .filter(|el| el.name.local.as_ref() == "svg")
+        else {
+            continue;
+        };
+        for name in ["width", "height"] {
+            let Some(raw) = el.attr(blitz_dom::LocalName::from(name)) else {
+                continue;
+            };
+            let value = raw.trim_ascii();
+            let (digits, unit) = if let Some(pct) = value.strip_suffix('%') {
+                (pct, "%")
+            } else {
+                (value.strip_suffix("px").unwrap_or(value), "px")
+            };
+            if raw.len() <= 32
+                && !raw.contains(['\r', '\n', '\x0c'])
+                && digits
+                    .parse::<f32>()
+                    .is_ok_and(|v| (0.0..=65536.).contains(&v))
+            {
+                hints.insert((name, raw, digits, unit));
+                if hints.len() > 1024 {
+                    return Err(gpui_html_protocol::HtmlError::ResourceLimit(
+                        "SVG size attributes".into(),
+                    ));
+                }
+            }
+        }
+    }
+    if !hints.is_empty() {
+        let mut css = String::new();
+        for (name, raw, digits, unit) in hints {
+            writeln!(css, r#"svg[{name}="{raw}"] {{ {name}: {digits}{unit} }}"#).unwrap();
+        }
+        doc.add_user_agent_stylesheet(&css);
+    }
+    Ok(())
+}
+
 // Keep Blitz's replaced-box sizing consistent without feeding Blitz decoded pixels
 // or granting it I/O. Image decoding stays owned by the host worker.
 pub(crate) fn route_images(doc: &mut blitz_dom::BaseDocument) {
@@ -197,13 +258,13 @@ pub(crate) fn route_images(doc: &mut blitz_dom::BaseDocument) {
         if let Some(el) = doc.get_node_mut(id).and_then(|n| n.element_data_mut()) {
             // A page's <canvas src="..."> must not select a custom source
             // by guessing the numeric id of a different image.
-            el.special_data = if el.name.local.as_ref() == "img" {
-                SpecialElementData::Canvas(CanvasData {
-                    custom_paint_source_id: id as u64,
-                })
-            } else {
-                SpecialElementData::None
-            };
+            if el.name.local.as_ref() == "canvas" {
+                el.special_data = SpecialElementData::None;
+            } else if el.raster_image_data().is_none() {
+                // Unavailable and script-created images use the default
+                // replaced-element size. CSS and explicit attributes still win.
+                el.special_data = resources::image_metadata(300, 150);
+            }
         }
     }
 }

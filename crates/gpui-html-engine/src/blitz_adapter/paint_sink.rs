@@ -5,6 +5,8 @@
 //! Gaussian box shadows, linear/radial gradients, table rows, inline boxes,
 //! form controls, images (`object-fit`), and sticky/fixed positioning onto
 //! GPUI's native GPU primitives with zero global locks and zero layer caps.
+mod background;
+
 use super::{
     font_match::resolve_font_stack,
     text_extract::{
@@ -174,6 +176,12 @@ struct RoundedClip {
     radii: [f32; 4],
 }
 
+enum BackgroundBox {
+    Canvas,
+    Block,
+    Inline,
+}
+
 struct Painter<'a> {
     doc: &'a BaseDocument,
     scene: &'a mut SceneSnapshot,
@@ -183,6 +191,9 @@ struct Painter<'a> {
     clips: Vec<Rect>,
     rounded_clips: Vec<Option<RoundedClip>>,
     root_canvas_owner: Option<usize>,
+    image_sizes: &'a mut dyn FnMut(&str) -> Option<(u32, u32)>,
+    background_bytes: usize,
+    svg_budget: super::svg::Budget,
 }
 
 pub(crate) fn paint(
@@ -191,6 +202,7 @@ pub(crate) fn paint(
     layout: &LayoutIndex,
     state: PaintState,
     theme: &HtmlTheme,
+    image_sizes: &mut dyn FnMut(&str) -> Option<(u32, u32)>,
 ) -> Result<(), HtmlError> {
     let mut painter = Painter {
         doc,
@@ -201,6 +213,9 @@ pub(crate) fn paint(
         clips: Vec::new(),
         rounded_clips: Vec::new(),
         root_canvas_owner: None,
+        image_sizes,
+        background_bytes: 0,
+        svg_budget: Default::default(),
     };
     painter.paint_document();
     if !painter.clips.is_empty() {
@@ -300,7 +315,15 @@ impl<'a> Painter<'a> {
         if let Some(owner_id) = owner
             && let Some(style) = self.doc.get_node(owner_id).and_then(|n| n.primary_styles())
         {
-            self.paint_backgrounds(&style, cover, cover, cover, [0.; 4], 1.0, false);
+            self.paint_backgrounds(
+                &style,
+                cover,
+                cover,
+                cover,
+                [0.; 4],
+                1.0,
+                BackgroundBox::Canvas,
+            );
         } else {
             self.scene.ops.push(DrawOp::FillRect {
                 rect: cover,
@@ -400,7 +423,7 @@ impl<'a> Painter<'a> {
             // 1. Outset box-shadows (behind background, in reverse CSS order)
             self.paint_box_shadows(&style, border_box, radii, opacity, false);
 
-            // 2. Backgrounds (solid + gradients), skipping root canvas background already painted
+            // 2. Backgrounds, skipping root canvas background already painted
             if !is_root_canvas {
                 self.paint_backgrounds(
                     &style,
@@ -409,7 +432,7 @@ impl<'a> Painter<'a> {
                     content_box,
                     radii,
                     opacity,
-                    true,
+                    BackgroundBox::Block,
                 );
             }
 
@@ -444,6 +467,8 @@ impl<'a> Painter<'a> {
             // Replaced <img>
             if el.name.local.as_ref() == "img" {
                 self.paint_image(&style, content_box, radii, opacity, el);
+            } else if el.name.local.as_ref() == "svg" && self.visible(content_box) {
+                super::svg::paint(node, content_box, opacity, self.scene, &mut self.svg_budget);
             }
 
             // Native form controls (checkbox, radio, placeholder, password, select)
@@ -572,7 +597,7 @@ impl<'a> Painter<'a> {
             padding_box,
             radii,
             opacity,
-            false,
+            BackgroundBox::Inline,
         );
         self.paint_borders(&style, ibox.rect, widths, radii, opacity, None);
     }
@@ -640,7 +665,7 @@ impl<'a> Painter<'a> {
         content_box: Rect,
         border_radii: [f32; 4],
         opacity: f32,
-        inherit_clip: bool,
+        target: BackgroundBox,
     ) {
         let bg = style.get_background();
         let current = style.clone_color();
@@ -666,7 +691,7 @@ impl<'a> Painter<'a> {
                     shrink_radii(shrink_radii(border_radii, b_insets), p_insets),
                 ),
             };
-            let rad = if inherit_clip {
+            let rad = if matches!(target, BackgroundBox::Block) {
                 inherit_rounded_clip(r, rad, active_rc)
             } else {
                 rad
@@ -696,11 +721,8 @@ impl<'a> Painter<'a> {
             });
         }
 
-        // 2. Background images (gradients), painted back-to-front (reverse order)
+        // 2. Background layers, painted back-to-front.
         for (idx, layer) in bg.background_image.0.iter().enumerate().rev() {
-            let GenericImage::Gradient(grad) = layer else {
-                continue;
-            };
             let clip_mode = bg.background_clip.0[idx % bg.background_clip.0.len()];
             let origin_mode = bg.background_origin.0[idx % bg.background_origin.0.len()];
             let (clip_rect, clip_radii) = clip_rect_and_radii(clip_mode);
@@ -711,6 +733,34 @@ impl<'a> Painter<'a> {
                 BackgroundOrigin::BorderBox => border_box,
                 BackgroundOrigin::PaddingBox => padding_box,
                 BackgroundOrigin::ContentBox => content_box,
+            };
+            if let GenericImage::Url(url) = layer {
+                // Canvas tiling starts at the document origin, independent of
+                // which prefetch band is currently being extracted.
+                let origin = if matches!(target, BackgroundBox::Canvas) {
+                    Rect {
+                        width: self.scene.viewport.width,
+                        height: self.scene.viewport.height,
+                        ..Rect::default()
+                    }
+                } else {
+                    origin_rect
+                };
+                self.paint_background_url(
+                    style,
+                    idx,
+                    url.url().map(|u| u.as_str()),
+                    background::Layer {
+                        origin,
+                        clip: clip_rect,
+                        radii: clip_radii,
+                        opacity,
+                    },
+                );
+                continue;
+            }
+            let GenericImage::Gradient(grad) = layer else {
+                continue;
             };
             let bg_size = &bg.background_size.0[idx % bg.background_size.0.len()];
             let fills_origin = matches!(
@@ -991,7 +1041,7 @@ impl<'a> Painter<'a> {
         if op <= 0. {
             return;
         }
-        self.paint_backgrounds(style, rect, rect, rect, [0.; 4], op, true);
+        self.paint_backgrounds(style, rect, rect, rect, [0.; 4], op, BackgroundBox::Block);
         let b = style.get_border();
         let bw = |s: BorderStyle, w: f32| {
             if matches!(s, BorderStyle::None | BorderStyle::Hidden) {
@@ -1662,6 +1712,7 @@ impl<'a> Painter<'a> {
             let x = padding_box.x + 4. + (track - len) * frac;
             // Pin the horizontal scroll cue inside the visible viewport when a
             // scrollable container (such as a 200-row wide table) extends far below the fold.
+            self.scene.scroll_reusable = false;
             let vp_bottom = self.scene.viewport.scroll_y + self.scene.viewport.height - 10.;
             let natural_y = padding_box.y + padding_box.height - 7.;
             let y = natural_y.min(vp_bottom);

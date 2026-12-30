@@ -11,8 +11,11 @@ pub(super) struct Thumb {
 }
 
 impl Thumb {
-    pub fn visible(panel: Bounds<Pixels>, scene: &SceneSnapshot) -> impl Iterator<Item = Self> {
-        let v = scene.viewport;
+    pub fn visible(
+        panel: Bounds<Pixels>,
+        scene: &SceneSnapshot,
+        v: Viewport,
+    ) -> impl Iterator<Item = Self> {
         [false, true].into_iter().filter_map(move |horizontal| {
             let (page, total, offset, extent) = if horizontal {
                 (v.width, scene.doc_width, v.scroll_x, panel.size.width)
@@ -65,13 +68,29 @@ impl Thumb {
 mod tests {
     use super::{Bounds, Point, SceneSnapshot, Thumb, point, px, size};
     #[test]
+    fn thumb_uses_projected_scroll_without_replacing_snapshot() {
+        let scene = SceneSnapshot {
+            doc_height: 1800.,
+            ..Default::default()
+        };
+        let panel = Bounds::new(point(px(0.), px(0.)), size(px(960.), px(600.)));
+        let mut live = scene.viewport;
+        live.scroll_y = 100.;
+        let thumb = Thumb::visible(panel, &scene, live).next().unwrap();
+        assert!((f32::from(thumb.bounds.top()) - (3. + 588. / 18.)).abs() < 0.01);
+        assert_eq!(scene.viewport.scroll_y, 0.);
+    }
+
+    #[test]
     fn minimum_thumb_reaches_both_document_endpoints() {
         let scene = SceneSnapshot {
             doc_height: 250_000.,
             ..Default::default()
         };
         let panel = Bounds::new(point(px(0.), px(0.)), size(px(960.), px(600.)));
-        let thumb = Thumb::visible(panel, &scene).next().unwrap();
+        let thumb = Thumb::visible(panel, &scene, scene.viewport)
+            .next()
+            .unwrap();
         let (_, end) = thumb.drag(Point::default(), scene.viewport, point(px(0.), px(564.)));
         assert!((end - 249400.).abs() < 0.1);
     }

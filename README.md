@@ -23,7 +23,7 @@ cargo build --locked --release -p html-gallery -p gpui-html-script-host --featur
 cargo run --locked --release -p html-gallery --features script-client -- --fixtures fixtures/html
 ```
 
-1. 单击标签切换报告、表格、布局、图片、代码和交互页。关闭后可按编号重开。拖动选择文字，按 `Ctrl+C` 复制，静态页按 `Ctrl+F` 查找，按 `Enter` 查找下一处。
+1. 单击标签切换报告、表格、布局、图片、代码和交互页。关闭后可按编号重开。拖动选择文字，双击选词，三击选段，按 `Ctrl+C` 复制。静态和交互页均可按 `Ctrl+F` 忽略大小写查找，按 `Enter` 或 `Shift+Enter` 前后跳转。
 2. 在预览区用滚轮滚动，按住 `Shift` 横向滚动。`Ctrl++`、`Ctrl+-`、`Ctrl+0` 分别放大、缩小、还原。工具栏可切换文档与阅读模式、查看源码或刷新。
 3. 打开“诊断 Diag”，查看活动、温存、冷存文档数、待释放数、脚本进程数及场景和图片开销。`null` 表示没有采集到该指标。
 4. 切到 [06 交互页](fixtures/html/06-interactive/benchmark.html)，初始仍是静态预览。确认来源可信后单击“授权交互”，尝试计数、中文输入、折叠详情、Promise 和定时器。切走会暂停脚本。单击“停止交互”返回原始静态内容，在诊断面板观察辅助进程退出。停止前请保存需要的临时输入。
@@ -66,7 +66,7 @@ fn preview_panel(session: &Entity<HtmlSession>) -> HtmlView {
 
 - 用 `ProjectRoot::new("fixtures/html")?` 授予明确的本地资源目录，或实现 `ResourceResolver`。相对图片路径按 `OpenOptions.base` 目录解析。文件读取是同步操作，大文件可先在后台解析为 UTF-8 快照，再用 `HtmlSource::Inline` 提交。
 - `open` 登记标签，`activate` 切换活动文档，隐藏整个面板时调用 `set_visible(id, false, cx)`。更新内容时给 `update_source` 或 `update_stream` 传递递增的修订号和完整快照。流式更新最后一次传 `finished = true`。
-- 通过 `cx.subscribe_in` 订阅 `HtmlEvent` 并保留订阅句柄。用 `Ready`、`Diagnostic`、`Released` 跟踪加载与释放，响应 `FindRequested` 显示查找框并调用 `find`。完整接法见 [GalleryView](examples/html-gallery/src/ui.rs)。
+- 通过 `cx.subscribe_in` 订阅 `HtmlEvent` 并保留订阅句柄。用 `Ready`、`Diagnostic`、`Released` 跟踪加载与释放，响应 `FindRequested` 显示查找框。用 `find` 向后查找，`find_in_direction` 指定方向，`find_count` 读取当前序号与总数。查询限制为 4096 字节，匹配区间最多占用 1 MiB，超限会报告 `ResourceLimit`。完整接法见 [GalleryView](examples/html-gallery/src/ui.rs)。
 - 仅在原生界面确认可信后调用 `let grant = s.grant(id)?;` 和 `s.request_interactive(id, grant, cx)?;`。授权绑定工作区、文档版本和内容摘要。宿主可提供 `PermissionBroker` 增加审核。调用 `return_to_static` 撤权，刷新或换源也会使旧授权失效。**独立进程不提供安全沙箱保证，请勿授权不可信内容。**
 - 默认每会话一个活动标签、一个温存名额，其余冷存。未保存输入可能延后交互会话的回收。使用 `HtmlConfig::from_toml_str` 读取[配置](docs/architecture/configuration.md)，运行中用 `configure` 更新。实际默认值与校验见 [config.rs](crates/gpui-html-protocol/src/config.rs)。
 
@@ -74,11 +74,12 @@ fn preview_panel(session: &Entity<HtmlSession>) -> HtmlView {
 
 | 范围 | 当前支持 | 限制与处理 |
 |---|---|---|
-| HTML 与 CSS | 标题、段落、列表、表格、代码块，内联样式、`<style>`、基本 Flex/Grid、CSS 变量和媒体查询 | 引擎不加载外部样式表。示例[预先内联](examples/html-gallery/src/fixtures.rs)固定的 `./styles.css`，宿主需自行审核和合并样式 |
+| HTML 与 CSS | 标题、段落、列表、表格、代码块，内联样式、`<style>`、基本 Flex/Grid、CSS 变量和媒体查询。静态组件通过 `ResourceResolver` 按 `OpenOptions.base` 加载本地相对样式表 | 拒绝远程样式表和含 `@import` 的外置样式表。交互进程无文件访问，示例仅对受信交互语料[预先内联](examples/html-gallery/src/fixtures.rs)样式 |
 | 文字与主题 | 系统字体、粗体、斜体、下划线、跨行选择，主题变量如 `--gpui-foreground`、`--gpui-link` | 阅读模式覆盖字号、行高、配色和正文宽度。复杂双向文本、字体回退和字形定位可能与浏览器不同 |
-| 图形与图片 | 背景、边框、路径、矩形裁剪、相对路径的 PNG/JPEG | 渐变、阴影、组透明度为近似绘制。动画和过渡禁用。建议为图片指定宽高，加载失败显示占位。SVG、Canvas、媒体和 iframe 交给完整浏览器 |
-| 脚本与 DOM | 仅授权后执行经典内联脚本。支持 `getElementById`、`querySelector`、`querySelectorAll`、`textContent`、`classList`、有限的 `style` 和属性读写，以及白名单节点的创建、追加、删除 | 不执行外部脚本、模块或内联事件属性。不支持 `innerHTML`、任意资源地址写入和网络请求。复杂 Web 框架需单独评估 |
-| 交互与调度 | 按钮、文本输入、焦点、键盘、事件冒泡、Promise、`setTimeout` 和限频的 `requestAnimationFrame` | 不支持捕获监听与完整表单行为。交互态页内查找返回 `NeedsBrowser`。详见 [JS 接口](crates/gpui-html-script-host/src/bridge.js) 和 [DOM 白名单](crates/gpui-html-script-host/src/dom_bridge.rs) |
+| 图片 | 本地相对路径及 Base64 `data:image/…` 的 PNG、JPEG、WebP、GIF。静态布局读取固有尺寸。同源图按本场景最大目标尺寸解码，支持透明度、常用背景图尺寸、定位和平铺 | 动图仅显示首帧。背景图不支持固定附着及 `space`、`round` 平铺。交互页建议指定图片宽高 |
+| 图形 | 边框、路径、矩形裁剪和静态内联 SVG。简单图标走路径，渐变和文字按预算局部栅格化 | SVG 禁用外链、脚本、图片、`use`、滤镜与内部样式表。组透明度、部分 CSS 渐变和阴影为近似绘制。Canvas、媒体和 iframe 交给完整浏览器 |
+| 脚本与 DOM | 仅授权后执行经典内联脚本。支持基础查询、`matches`、`closest`、`children`、`firstElementChild`、`nextElementSibling`、`dataset`、`textContent`、`classList`、有限的 `style` 和属性读写，以及白名单节点的创建、追加、删除 | 不执行外部脚本、模块或内联事件属性。不支持 `innerHTML`、任意资源地址写入和网络请求。复杂 Web 框架需单独评估 |
+| 交互与调度 | 按钮、单行文本输入、粘贴、按词移动、键盘框选、焦点、事件冒泡、Promise、`setTimeout`、`setInterval` 和限频的 `requestAnimationFrame` | 不支持捕获监听与完整表单行为。详见 [JS 接口](crates/gpui-html-script-host/src/bridge.js) 和 [DOM 白名单](crates/gpui-html-script-host/src/dom_bridge.rs) |
 
 ## 故障与回退
 
