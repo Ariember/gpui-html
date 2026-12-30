@@ -96,7 +96,10 @@ fn main() -> Result<()> {
         return Ok(());
     };
 
-    let config = build_config(args.retain_all)?;
+    let mut config = build_config(args.retain_all)?;
+    if !args.bench {
+        config.max_visible_tabs = 2;
+    }
     let root = ProjectRoot::new(&args.fixtures)
         .with_context(|| "failed to open fixtures root (pass --fixtures <DIR>)")?;
 

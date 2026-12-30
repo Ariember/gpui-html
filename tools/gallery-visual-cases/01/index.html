@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>CSS 视觉边界</title>
+<style>
+  body { margin: 40px; font: 20px/1.8 "Segoe UI", sans-serif; background: #fff; color: #162033; }
+  section { margin: 24px 0; display: flex; gap: 32px; }
+  .tile { width: 320px; height: 140px; border-radius: 24px; }
+  .ellipse { background: radial-gradient(ellipse 160px 70px at center, #055, #7dc, #fff); }
+  .linear { background: linear-gradient(31deg, #125 0%, #379 30%, #6ed 78%, #ffe 100%); }
+  .conic { background: conic-gradient(from 45deg, #154, #fdc, #38a, #154); }
+  .clip { background: #fca; overflow: hidden; border-radius: 44px; }
+  .clip div { background: #179; margin: 6px; height: 140px; }
+  .rotated { background: #034; border: 6px solid #fb6; transform: translate3d(16px, 4px, 0) rotate(-8deg); }
+  .skew { background: #286; transform: skewX(-20deg); }
+  p { width: 530px; }
+  span { padding: 2px 20px; border: 2px solid #279; border-radius: 12px; background: #e4f5ff; }
+  strong { letter-spacing: 4px; }
+</style>
+<body>
+  <h1>CSS 视觉边界</h1>
+  <section><div class="tile ellipse"></div><div class="tile linear"></div><div class="tile conic"></div></section>
+  <section><div class="tile clip"><div></div></div><div class="tile rotated"></div><div class="tile skew"></div></section>
+  <p>前缀<span>带内边距的长标签跨行显示时检查边框、圆角和左右间距</span>后缀</p>
+  <strong>Letter spacing · 字间距 · é · 👩‍💻</strong>
+</body>
+</html>

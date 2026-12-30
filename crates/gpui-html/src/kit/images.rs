@@ -4,6 +4,7 @@ use image::{Frame, RgbaImage};
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
+    time::{Duration, Instant},
 };
 
 /// Lives in the window's retained element state. Only the variants actually
@@ -11,6 +12,7 @@ use std::{
 #[derive(Default)]
 pub(crate) struct Images {
     resident: HashMap<(ResourceId, u8), Arc<RenderImage>>,
+    upload: Option<Duration>,
 }
 
 pub(crate) fn texture_alpha(opacity: f32) -> u8 {
@@ -22,6 +24,12 @@ pub(crate) fn scale_alpha(alpha: u8, opacity: u8) -> u8 {
 }
 
 impl Images {
+    /// CPU-side staging of newly uploaded images. Reusing an atlas entry
+    /// schedules no upload and leaves this measurement absent.
+    pub fn take_upload(&mut self) -> Option<Duration> {
+        self.upload.take()
+    }
+
     pub fn retain(&mut self, visible: &HashSet<(ResourceId, u8)>, window: &mut Window) {
         self.resident.retain(|id, image| {
             if visible.contains(id) {
@@ -53,6 +61,7 @@ impl Images {
         }
         // Worker has already validated and decoded the target-sized variant.
         // GPUI stores its atlas input as BGRA, without premultiplication.
+        let started = Instant::now();
         let mut data = image.rgba.as_ref().clone();
         for pixel in data.as_chunks_mut::<4>().0 {
             pixel.swap(0, 2);
@@ -61,6 +70,7 @@ impl Images {
         let frame = Frame::new(RgbaImage::from_raw(width, height, data)?);
         let texture = Arc::new(RenderImage::new(vec![frame]));
         self.resident.insert(key, texture.clone());
+        *self.upload.get_or_insert(Duration::ZERO) += started.elapsed();
         Some(texture)
     }
 
@@ -91,9 +101,12 @@ mod tests {
             rgba: Arc::new(vec![1, 2, 3, 4]),
         };
         assert!(cache.upload(&image, 255, 3).is_none());
+        assert_eq!(cache.take_upload(), None);
         let first = cache.upload(&image, 255, 4).unwrap();
+        assert!(cache.take_upload().is_some());
         assert_eq!(first.as_bytes(0), Some([3, 2, 1, 4].as_slice()));
         assert!(Arc::ptr_eq(&first, &cache.upload(&image, 255, 4).unwrap()));
+        assert_eq!(cache.take_upload(), None);
         image.id.domain += 1;
         assert!(cache.upload(&image, 255, 4).is_none());
         assert_eq!(cache.bytes(), 4);

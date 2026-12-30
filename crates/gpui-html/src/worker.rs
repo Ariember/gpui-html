@@ -24,11 +24,13 @@ pub(crate) struct Request {
     pub base: String,
     pub script: bool,
     pub jump: Option<Jump>,
+    pub pointer: Option<(NodeKey, bool)>,
     pub epoch: u64,
 }
 #[derive(Clone)]
 pub(crate) enum Jump {
     Scroll(NodeKey, f32, f32),
+    Toggle(NodeKey),
     Find(Find),
     Anchor(String),
     Restore(String, f32, f32),
@@ -62,6 +64,7 @@ pub(crate) struct Reply {
     pub stamp: Stamp,
     pub epoch: u64,
     pub scene: Result<SceneSnapshot, HtmlError>,
+    pub charge: Option<crate::budget::PendingScene>,
     pub found: Option<Result<Arc<Matches>, HtmlError>>,
 }
 #[derive(Default)]
@@ -150,6 +153,12 @@ impl Worker {
     pub fn drain(&self) -> (Option<Reply>, Vec<Stamp>) {
         let mut o = self.0.out.lock().unwrap();
         (o.scene.take(), std::mem::take(&mut o.released))
+    }
+    pub fn pending_images(&self, rows: &mut Vec<HtmlResourceUsage>) {
+        let o = self.0.out.lock().unwrap();
+        if let Some(Ok(scene)) = o.scene.as_ref().map(|reply| &reply.scene) {
+            crate::budget::image_usage(scene, rows);
+        }
     }
     pub fn metrics(&self, m: &mut HtmlMetricsSnapshot) -> bool {
         let o = self.0.out.lock().unwrap();
@@ -263,6 +272,7 @@ fn render(
             if event.is_some() {
                 return Err(HtmlError::ScriptDenied);
             }
+            doc.pointer_state(r.pointer);
             doc.resolve(&v, &r.theme)?;
             match &r.jump {
                 Some(Jump::Scroll(key, dx, dy)) => {
@@ -270,6 +280,7 @@ fn render(
                     v.scroll_x = (v.scroll_x + x).max(0.);
                     v.scroll_y = (v.scroll_y + y).max(0.);
                 }
+                Some(Jump::Toggle(key)) => doc.toggle_details(*key)?,
                 Some(Jump::Find(_)) => {
                     if let Some((q, start)) = &target
                         && let Some((range, y)) = doc.find(q, *start)
@@ -305,7 +316,22 @@ fn render(
         Backend::Script(host, _) => {
             host.pause(false)?;
             host.check_alive()?;
-            host.render(header, &v, &r.theme, event, target)
+            let scroll = match r.jump {
+                Some(Jump::Scroll(node, dx, dy)) => {
+                    Some(gpui_html_protocol::ipc::NestedScroll { node, dx, dy })
+                }
+                _ => None,
+            };
+            host.render(gpui_html_protocol::ipc::Render {
+                header,
+                viewport: v,
+                theme: r.theme.clone(),
+                event,
+                find: target,
+                scroll,
+                pointer: r.pointer,
+                ack: None,
+            })
         }
     }
 }
@@ -455,6 +481,7 @@ fn run(
                 stamp,
                 epoch: req.epoch,
                 scene,
+                charge: None,
                 found,
             }
         });
@@ -482,16 +509,23 @@ fn run(
         counts.dropped = o.counters.dropped;
         o.counters = counts;
         o.released.extend(releases);
-        if let Some(rep) = reply {
+        if let Some(mut rep) = reply {
             if (q.events.is_empty() || rep.scene.is_err())
                 && q.state
                     .current
                     .as_ref()
                     .is_some_and(|r| r.stamp == rep.stamp && r.epoch == rep.epoch)
             {
-                if o.scene.replace(rep).is_some() {
+                if o.scene.take().is_some() {
                     o.counters.dropped += 1;
                 }
+                if let Ok(scene) = &rep.scene {
+                    rep.charge = Some(crate::budget::PendingScene::new(
+                        scene,
+                        desired.config.cache.scene_mib * MIB_BYTES,
+                    ));
+                }
+                o.scene = Some(rep);
             } else {
                 o.counters.dropped += 1;
             }
@@ -529,6 +563,7 @@ mod tests {
             base: String::new(),
             script: false,
             jump: None,
+            pointer: None,
             epoch: 0,
         }
     }
@@ -792,6 +827,7 @@ mod tests {
         r.script = true;
         let stamp = r.stamp;
         let click = ScriptEvent {
+            meta: None,
             node: NodeKey {
                 generation: 1,
                 ..Default::default()
@@ -838,3 +874,6 @@ mod tests {
         assert_eq!(m.warm_docs, 0);
     }
 }
+
+#[cfg(test)]
+mod corpus;

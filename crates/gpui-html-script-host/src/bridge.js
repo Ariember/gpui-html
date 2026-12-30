@@ -5,7 +5,7 @@
     let treeVersion = 0
     const raw = (op, id = 0, name = "", value = "") => {
         const result = native(op, id, String(name), String(value))
-        if (op === "replace" || op === "append" || op === "remove") treeVersion++
+        if (op === "replace" || op === "append" || op === "insertBefore" || op === "replaceChildren" || op === "remove") treeVersion++
         return result
     }
     const key = el => {
@@ -42,16 +42,19 @@
             if (handlers.get(this)?.get(type)?.delete(fn)) count--
         }
     }
-    const dispatch = (node, type, value) => {
-        const target = wrap(node)
-        if (!events.has(type) || !target) throw new TypeError("Unsupported event")
-        if (type === "input" || type === "change") target.value = value
+    const fireEvent = (target, type, value = "", meta = null) => {
         const path = []
         for (let e = target; e; e = e.parentElement) path.push(e)
-        path.push(document)
+        if (raw("connected", key(target)) != null) path.push(document)
         let stopped = false
         const event = {
             type, target, currentTarget: null, key: value, defaultPrevented: false,
+            clientX: meta ? meta.clientX : 0,
+            clientY: meta ? meta.clientY : 0,
+            ctrlKey: meta ? !!meta.ctrlKey : false,
+            shiftKey: meta ? !!meta.shiftKey : false,
+            altKey: meta ? !!meta.altKey : false,
+            metaKey: meta ? !!meta.metaKey : false,
             preventDefault() { this.defaultPrevented = true },
             stopPropagation() { stopped = true }
         }
@@ -66,6 +69,55 @@
             if (stopped || type === "focus" || type === "blur") break
         }
         return !event.defaultPrevented
+    }
+    const dispatch = (node, type, value = "", detail = null) => {
+        const target = wrap(node)
+        if (!target) throw new TypeError("Unsupported event")
+        const id = key(target)
+        const meta = detail && typeof detail === "object"
+            ? {
+                clientX: Number(detail.clientX) || 0,
+                clientY: Number(detail.clientY) || 0,
+                ctrlKey: !!detail.ctrlKey,
+                shiftKey: !!detail.shiftKey,
+                altKey: !!detail.altKey,
+                metaKey: !!detail.metaKey,
+            }
+            : null
+        if (type === "select") {
+            const changed = raw("selectOption", id, "", value)
+            if (changed == null) return false
+            fireEvent(target, "input", "")
+            fireEvent(target, "change", "")
+            return true
+        }
+        if (!events.has(type)) throw new TypeError("Unsupported event")
+        if (type === "click") {
+            const state = raw("activateControl", id)
+            if (state === "disabled") return false
+            const allowed = fireEvent(target, "click", value, meta)
+            if (state != null) {
+                if (!allowed) {
+                    raw("revertControl", id, "", state)
+                } else {
+                    const info = JSON.parse(state)
+                    if (info.kind === "checkbox" || !info.was) {
+                        fireEvent(target, "input", "")
+                        fireEvent(target, "change", "")
+                    }
+                }
+            }
+            return allowed
+        }
+        if (type === "input" || type === "change") {
+            if (raw("disabled", id) != null) return false
+            const tag = raw("tag", id)
+            const inputType = (raw("read", id, "type") || "").toLowerCase()
+            if (tag !== "select" && !(tag === "input" && (inputType === "checkbox" || inputType === "radio"))) {
+                target.value = value
+            }
+        }
+        return fireEvent(target, type, value, meta)
     }
     const tokens = el => new Set(el.className.split(/\s+/).filter(Boolean))
     function classList(el) {
@@ -109,15 +161,15 @@
     }
     // Keep indexed access and iteration live without crossing the bridge on
     // every property access in a loop over the same set of children.
-    const collections = new WeakMap(), datasets = new WeakMap()
-    function childCollection(id) {
-        let version, children
+    const collections = new WeakMap(), optionLists = new WeakMap(), datasets = new WeakMap()
+    function liveList(id, op) {
+        let version, items
         const list = () => {
             if (version !== treeVersion) {
-                children = wrapList(raw("children", id))
+                items = wrapList(raw(op, id))
                 version = treeVersion
             }
-            return children
+            return items
         }
         return new Proxy({
             get length() { return list().length },
@@ -165,8 +217,13 @@
         get firstElementChild() { return wrap(raw("first", key(this))) }
         get nextElementSibling() { return wrap(raw("next", key(this))) }
         get children() {
-            if (!collections.has(this)) collections.set(this, childCollection(key(this)))
+            if (!collections.has(this)) collections.set(this, liveList(key(this), "children"))
             return collections.get(this)
+        }
+        get options() {
+            if (raw("tag", key(this)) !== "select") return undefined
+            if (!optionLists.has(this)) optionLists.set(this, liveList(key(this), "options"))
+            return optionLists.get(this)
         }
         get dataset() {
             if (!datasets.has(this)) datasets.set(this, dataset(key(this)))
@@ -183,18 +240,69 @@
         setAttribute(k, v) { raw("write", key(this), k.toLowerCase(), v) }
         removeAttribute(k) { raw("clear", key(this), k.toLowerCase()) }
         appendChild(el) { raw("append", key(this), key(el)); return el }
+        insertBefore(el, ref = null) {
+            const childId = key(el)
+            const refId = ref == null ? "" : String(key(ref))
+            raw("insertBefore", key(this), childId, refId)
+            return el
+        }
+        replaceChildren(...nodes) {
+            const items = nodes.map(item => {
+                if (typeof item === "string") return item
+                if (ids.has(item)) return ids.get(item)
+                throw new TypeError("Expected element or string")
+            })
+            raw("replaceChildren", key(this), "", JSON.stringify(items))
+        }
+        getBoundingClientRect() {
+            const [x, y, width, height] = JSON.parse(raw("rect", key(this)))
+            return { x, y, width, height, top: y, right: x + width, bottom: y + height, left: x }
+        }
         remove() { raw("remove", key(this)) }
         click() { dispatch(key(this), "click", "") }
         get classList() { return classList(this) }
         get style() { return style(this) }
     }
-    for (const [name, attr] of [["value","value"], ["id","id"], ["className","class"]]) {
+    for (const [name, attr] of [["id","id"], ["className","class"], ["name","name"]]) {
         Object.defineProperty(Element.prototype, name, {
             get() { return this.getAttribute(attr) ?? "" },
             set(v) { this.setAttribute(attr, v) }
         })
     }
-    for (const attr of ["checked", "hidden", "disabled"]) {
+    Object.defineProperty(Element.prototype, "type", {
+        get() {
+            const t = this.getAttribute("type")
+            if (t !== null) return t.toLowerCase()
+            return this.tagName === "INPUT" ? "text" : ""
+        },
+        set(v) { this.setAttribute("type", v) }
+    })
+    Object.defineProperty(Element.prototype, "value", {
+        get() { return raw("getValue", key(this)) ?? "" },
+        set(v) { raw("setValue", key(this), "", v ?? "") }
+    })
+    Object.defineProperty(Element.prototype, "checked", {
+        get() { return raw("getChecked", key(this)) != null },
+        set(v) { raw("setChecked", key(this), "", v ? "1" : "0") }
+    })
+    Object.defineProperty(Element.prototype, "selected", {
+        get() {
+            const v = raw("getSelected", key(this))
+            return v === null ? undefined : v === "1"
+        },
+        set(v) { raw("setSelected", key(this), "", v ? "1" : "0") }
+    })
+    Object.defineProperty(Element.prototype, "selectedIndex", {
+        get() {
+            const v = raw("getSelectedIndex", key(this))
+            return v === null ? undefined : Number(v)
+        },
+        set(v) {
+            const n = Math.trunc(Number(v))
+            raw("setSelectedIndex", key(this), "", Number.isFinite(n) ? String(n) : "-1")
+        }
+    })
+    for (const attr of ["hidden", "disabled"]) {
         Object.defineProperty(Element.prototype, attr, {
             get() { return this.hasAttribute(attr) },
             set(v) { if (v) this.setAttribute(attr, "true"); else this.removeAttribute(attr) }

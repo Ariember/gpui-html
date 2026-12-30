@@ -25,7 +25,8 @@ use scenarios::{
     BenchGroup, RunMode, ScenarioSelector, ScheduledRun, TimingProfile, build_schedule, execute_run,
 };
 use stats::{
-    GroupSummary, RunSummary, SwitchEvent, aggregate_group, bytes_to_decimal_mb, bytes_to_mib,
+    GroupSummary, Preview, RunSummary, SwitchEvent, aggregate_group, bytes_to_decimal_mb,
+    bytes_to_mib,
 };
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -261,7 +262,7 @@ fn resolve_fixtures_dir(explicit: Option<&Path>) -> Result<PathBuf> {
     ))
 }
 
-fn evaluate_official_eligibility(
+fn check_configuration(
     mode: RunMode,
     runs_per_group: usize,
     machine: &MachineInfo,
@@ -279,19 +280,164 @@ fn evaluate_official_eligibility(
             "每组仅运行 {runs_per_group} 轮，低于正式验收要求的至少 {DEFAULT_FORMAL_RUNS} 轮"
         ));
     }
-    if machine.host_build_profile == "debug" {
-        reasons.push(
-            "宿主二进制位于 debug 构建目录（规范严禁比较 Debug 与 Release，正式验收必须使用 Release）"
-                .to_owned(),
-        );
+    if machine.architecture != "x86_64" || !machine.os_version.contains("Windows") {
+        reasons.push("未确认运行环境为 Windows x64".to_owned());
     }
-    if !corpus.is_clean() {
+    if machine.host_build_profile != "release" || machine.host_sha256.is_none() {
         reasons.push(format!(
-            "语料清单 SHA-256 校验存在 {} 处不匹配",
+            "需使用可识别的 Release 宿主，当前构建目录为 {}",
+            machine.host_build_profile
+        ));
+    }
+    let hash = &machine.git_commit;
+    if !matches!(hash.len(), 40 | 64)
+        || !hash.bytes().all(|b| b.is_ascii_hexdigit())
+        || hash.bytes().all(|b| b == b'0')
+        || machine.build_inputs_clean != Some(true)
+    {
+        reasons.push("无法确认 Git 提交，或构建输入与语料存在未提交改动".to_owned());
+    }
+    if !corpus.is_clean()
+        || corpus.corpus_kind != "synthetic"
+        || corpus.corpus_id != "gpui-html-win-6tab-v1"
+        || corpus.manifest_sha256.is_none()
+        || corpus.total_files == 0
+        || corpus.verified_files != corpus.total_files
+        || corpus.corpus_tree_sha256.as_ref() != Some(&corpus.computed_tree_sha256)
+    {
+        reasons.push(format!(
+            "未完整验证固定合成语料的清单、文件与目录摘要，已验证 {}/{}，不匹配 {} 处",
+            corpus.verified_files,
+            corpus.total_files,
             corpus.mismatches.len()
         ));
     }
     (reasons.is_empty(), reasons)
+}
+
+/// Classify sample completeness only after the host has exited. Gate scores (e.g.
+/// measured high memory or slow switches) remain independently reportable failures.
+fn check_observations(
+    mode: RunMode,
+    schedule: &[ScheduledRun],
+    runs: &[RunSummary],
+    reasons: &mut Vec<String>,
+) {
+    let preview = Preview::common(runs.iter());
+    match preview {
+        Some(Preview::MAIN | Preview::STRESS) => {}
+        Some(other) => reasons.push(format!(
+            "实测预览区 {other}，未匹配 1080p / 100% 或 4K / 200%"
+        )),
+        None => reasons.push("物理预览区或 DPI 缺失，或同一批次的实测值不一致".to_owned()),
+    }
+    if schedule.is_empty() || schedule.len() != runs.len() {
+        reasons.push("实际采样轮次与计划不符".to_owned());
+    }
+    if schedule.iter().any(|s| {
+        s.group.is_control()
+            || s.group.retain_all() != s.retain_all
+            || s.group.interactive_flag() != s.interactive
+    }) {
+        reasons.push("控制组或自定义策略不属于标准 B / C / D 负载".to_owned());
+    }
+    for (scheduled, run) in schedule.iter().zip(runs) {
+        let label = scheduled.label();
+        if !run.unattributed_processes.is_empty() {
+            reasons.push(format!(
+                "{label} 存在未归属的宿主或 helper 进程，详见异常日志"
+            ));
+        }
+        if !run.valid
+            || run.group != scheduled.group.code()
+            || run.run != scheduled.run_index
+            || run.run_mode != mode.as_str()
+            || run.sample_count == 0
+            || run.failure_reason.is_some()
+        {
+            reasons.push(format!("{label} 未完成有效采样"));
+            continue;
+        }
+        if mode == RunMode::Quick {
+            continue;
+        }
+        let warm = (
+            run.warm_phase_active_docs,
+            run.warm_phase_warm_docs,
+            run.warm_phase_cold_tabs,
+        );
+        let settled = (
+            run.settled_phase_active_docs,
+            run.settled_phase_warm_docs,
+            run.settled_phase_cold_tabs,
+        );
+        let population_matches = if scheduled.retain_all {
+            warm == (Some(1), Some(5), Some(0)) && settled == warm
+        } else {
+            matches!(
+                warm,
+                (Some(1), Some(1), Some(4)) | (Some(1), Some(0), Some(5))
+            ) && settled == (Some(1), Some(0), Some(5))
+        };
+        if !population_matches {
+            reasons.push(format!(
+                "{label} 温存期或稳定期的实际存活文档数与计划负载不符"
+            ));
+        }
+        if run.c0_bytes.is_none()
+            || run.delta1_bytes.is_none()
+            || run.delta6_warm_bytes.is_none()
+            || run.delta6_settled_bytes.is_none()
+            || run.peak_delta_bytes.is_none()
+            || run.observed_processes.is_empty()
+            || run
+                .idle_check
+                .as_ref()
+                .is_none_or(|c| c.duration_ms < 30_000)
+        {
+            reasons.push(format!("{label} 缺少完整的进程、内存或 30 秒空闲采样"));
+        }
+        if run.page_open_steps.len() != 6
+            || run
+                .switch_events
+                .iter()
+                .filter(|e| !e.is_fast && e.error.is_none())
+                .count()
+                != 100
+            || run
+                .switch_events
+                .iter()
+                .filter(|e| e.is_fast && e.error.is_none())
+                .count()
+                != 60
+            || run.image_scroll_duration_ms.is_none_or(|ms| ms < 60_000)
+        {
+            reasons.push(format!(
+                "{label} 未完成六页展开、100 次切换、60 次快切或 60 秒图片滚动"
+            ));
+        }
+        if scheduled.interactive
+            && (run.interactive_cycles.len() != 20
+                || run
+                    .interactive_cycles
+                    .iter()
+                    .any(|c| c.error.is_some() || c.stop_cleanup_ms.is_none())
+                || !run
+                    .helper_kill_recovery
+                    .as_ref()
+                    .is_some_and(|r| r.attempted))
+        {
+            reasons.push(format!("{label} 交互循环或 helper 故障测试不完整"));
+        }
+        if run.reclaim_drift_6_10_vs_2_5_bytes.is_none()
+            || run
+                .reclaim_rounds
+                .iter()
+                .any(|r| r.decoded_live_bytes.is_none() || r.scene_live_bytes.is_none())
+        {
+            reasons.push(format!("{label} 缺少完整 10 轮回收曲线或释放计数"));
+        }
+    }
 }
 
 fn failed_run_summary(scheduled: ScheduledRun, mode: RunMode, reason: String) -> RunSummary {
@@ -306,6 +452,8 @@ fn failed_run_summary(scheduled: ScheduledRun, mode: RunMode, reason: String) ->
         failure_reason: Some(reason),
         total_duration_ms: 0,
         sample_count: 0,
+        preview: None,
+        image_scroll_duration_ms: None,
         c0_bytes: None,
         delta1_bytes: None,
         delta6_warm_bytes: None,
@@ -418,8 +566,8 @@ fn main() -> Result<()> {
     let fixtures_dir = resolve_fixtures_dir(cli.fixtures.as_deref())?;
     let machine = collect_machine_info(&host_binary);
     let corpus = verify_corpus_manifest(&fixtures_dir, cli.verify_manifest)?;
-    let (official_eligible, disqualification_reasons) =
-        evaluate_official_eligibility(mode, runs_per_group, &machine, &corpus);
+    let (_, mut disqualification_reasons) =
+        check_configuration(mode, runs_per_group, &machine, &corpus);
 
     let schedule = build_schedule(
         cli.scenario,
@@ -430,9 +578,8 @@ fn main() -> Result<()> {
     let execution_order = format_schedule(&schedule);
 
     println!(
-        "[html-bench] mode={} official_eligible={} scenario={} runs_per_group={}",
+        "[html-bench] mode={} scenario={} runs_per_group={}",
         mode.as_str(),
-        official_eligible,
         cli.scenario.as_str(),
         runs_per_group
     );
@@ -522,6 +669,13 @@ fn main() -> Result<()> {
         all_samples.extend(samples);
         all_runs.push(summary);
     }
+
+    check_observations(mode, &schedule, &all_runs, &mut disqualification_reasons);
+    if schedule.iter().any(|s| s.interactive) && machine.script_host_sha256.is_none() {
+        disqualification_reasons.push("未确认交互 helper 的文件摘要".to_owned());
+    }
+    let official_eligible = disqualification_reasons.is_empty();
+    println!("[html-bench] official_eligible={official_eligible}");
 
     // Preserve unique group ordering from the schedule.
     let mut distinct_groups: Vec<(BenchGroup, bool, bool)> = Vec::new();
@@ -661,34 +815,132 @@ mod tests {
     fn official_eligibility_rejects_quick_debug_and_low_runs() {
         let mut machine = MachineInfo {
             host_build_profile: "release".to_owned(),
+            architecture: "x86_64".to_owned(),
+            os_version: "Microsoft Windows 11".to_owned(),
+            git_commit: "12".repeat(20),
+            build_inputs_clean: Some(true),
+            host_sha256: Some("34".repeat(32)),
             ..MachineInfo::default()
         };
         let corpus = CorpusVerification {
             fixtures_dir: "fixtures/html".to_owned(),
             manifest_path: None,
-            manifest_sha256: None,
+            manifest_sha256: Some("56".repeat(32)),
             corpus_id: "gpui-html-win-6tab-v1".to_owned(),
             corpus_kind: "synthetic".to_owned(),
             seed: Some(20260401),
-            corpus_tree_sha256: None,
+            corpus_tree_sha256: Some("ab".repeat(32)),
             computed_tree_sha256: "ab".repeat(32),
             total_files: 1,
             verified_files: 1,
             mismatches: Vec::new(),
         };
 
-        let (ok, reasons) = evaluate_official_eligibility(RunMode::Formal, 5, &machine, &corpus);
+        let (ok, reasons) = check_configuration(RunMode::Formal, 5, &machine, &corpus);
         assert!(ok, "formal 5-run release should be eligible: {reasons:?}");
+        assert!(!check_configuration(RunMode::Formal, 4, &machine, &corpus).0);
+        for invalid in [
+            MachineInfo {
+                git_commit: "unknown".into(),
+                ..machine.clone()
+            },
+            MachineInfo {
+                build_inputs_clean: Some(false),
+                ..machine.clone()
+            },
+            MachineInfo {
+                host_build_profile: "custom".into(),
+                ..machine.clone()
+            },
+        ] {
+            assert!(!check_configuration(RunMode::Formal, 5, &invalid, &corpus).0);
+        }
+        for invalid in [
+            CorpusVerification {
+                verified_files: 0,
+                ..corpus.clone()
+            },
+            CorpusVerification {
+                corpus_tree_sha256: None,
+                ..corpus.clone()
+            },
+            CorpusVerification {
+                corpus_kind: "custom".into(),
+                ..corpus.clone()
+            },
+        ] {
+            assert!(!check_configuration(RunMode::Formal, 5, &machine, &invalid).0);
+        }
 
-        let (ok_quick, reasons_quick) =
-            evaluate_official_eligibility(RunMode::Quick, 5, &machine, &corpus);
+        let (ok_quick, reasons_quick) = check_configuration(RunMode::Quick, 5, &machine, &corpus);
         assert!(!ok_quick);
         assert!(reasons_quick.iter().any(|r| r.contains("--quick")));
 
         machine.host_build_profile = "debug".to_owned();
-        let (ok_dbg, reasons_dbg) =
-            evaluate_official_eligibility(RunMode::Formal, 5, &machine, &corpus);
+        let (ok_dbg, reasons_dbg) = check_configuration(RunMode::Formal, 5, &machine, &corpus);
         assert!(!ok_dbg);
         assert!(reasons_dbg.iter().any(|r| r.contains("debug")));
+    }
+
+    #[test]
+    fn incomplete_or_contaminated_runs_are_never_formal_evidence() {
+        let schedule = build_schedule(ScenarioSelector::All, false, false, 5);
+        let mut runs: Vec<_> = schedule
+            .iter()
+            .map(|s| failed_run_summary(*s, RunMode::Formal, "host exited".to_owned()))
+            .collect();
+        let mut reasons = vec![];
+        check_observations(RunMode::Formal, &schedule, &runs, &mut reasons);
+        assert!(reasons.iter().any(|r| r.contains("DPI")));
+        assert!(reasons.iter().any(|r| r.contains("未完成有效采样")));
+        for run in &mut runs {
+            run.preview = Some(Preview::MAIN);
+            run.valid = true;
+            run.sample_count = 1;
+            run.failure_reason = None;
+        }
+        runs[0]
+            .unattributed_processes
+            .push(sampler::UnattributedProcess {
+                pid: 9,
+                parent_pid: 1,
+                exe_name: "html-gallery.exe".into(),
+                reason: "other".into(),
+            });
+        reasons.clear();
+        check_observations(RunMode::Formal, &schedule, &runs, &mut reasons);
+        assert!(reasons.iter().any(|r| r.contains("未归属")));
+        assert!(reasons.iter().any(|r| r.contains("实际存活文档数")));
+        assert!(reasons.iter().any(|r| r.contains("10 轮回收")));
+        assert!(reasons.iter().any(|r| r.contains("100 次切换")));
+        assert!(reasons.iter().any(|r| r.contains("交互循环")));
+        assert!(!reasons.iter().any(|r| r.contains("DPI")));
+        runs[1].preview = Some(Preview::STRESS);
+        assert_eq!(Preview::common(runs.iter()), None);
+    }
+
+    #[test]
+    fn memory_budget_depends_on_the_observed_profile() {
+        let scheduled = build_schedule(ScenarioSelector::SixStatic, false, false, 1)[0];
+        let mut run = failed_run_summary(scheduled, RunMode::Formal, String::new());
+        run.valid = true;
+        run.delta6_settled_bytes = Some(250 * 1_048_576);
+        use stats::GateStatus::*;
+        for (preview, expected) in [
+            (Some(Preview::MAIN), Fail),
+            (Some(Preview::STRESS), Pass),
+            (
+                Some(Preview {
+                    physical_px: [2400, 1350],
+                    scale_milli: 1250,
+                }),
+                Unmeasured,
+            ),
+            (None, Unmeasured),
+        ] {
+            run.preview = preview;
+            let g = aggregate_group("C", "C", "six-static", false, false, true, &[&run]);
+            assert_eq!(g.gates[1].status, expected);
+        }
     }
 }

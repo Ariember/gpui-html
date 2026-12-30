@@ -952,6 +952,9 @@ pub fn collect_machine_info(host_binary: &Path) -> MachineInfo {
     let script_host_present = script_host_candidate.as_ref().is_some_and(|p| p.is_file());
 
     MachineInfo {
+        build_inputs_clean: probe_build_inputs(),
+        host_sha256: file_digest(host_binary),
+        script_host_sha256: script_host_candidate.as_deref().and_then(file_digest),
         os_version,
         architecture: std::env::consts::ARCH.to_owned(),
         cpu_model,
@@ -1028,9 +1031,40 @@ $obj | ConvertTo-Json -Compress
     )
 }
 
+fn file_digest(path: &Path) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let mut source = std::fs::File::open(path).ok()?;
+    let mut digest = Sha256::new();
+    std::io::copy(&mut source, &mut digest).ok()?;
+    Some(format!("{:x}", digest.finalize()))
+}
+
+/// Documentation-only edits do not affect the build. Never print changed file paths.
+fn probe_build_inputs() -> Option<bool> {
+    let out = Command::new("git")
+        .args([
+            "status",
+            "--porcelain",
+            "--untracked-files=normal",
+            "--",
+            ":(top)Cargo.toml",
+            ":(top)Cargo.lock",
+            ":(top).cargo",
+            ":(top)crates",
+            ":(top)examples/html-gallery",
+            ":(top)tools/html-bench",
+            ":(top)fixtures/html",
+        ])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    out.status.success().then_some(out.stdout.is_empty())
+}
+
 fn probe_git_commit() -> Option<String> {
     let out = Command::new("git")
-        .args(["rev-parse", "--short=12", "HEAD"])
+        .args(["rev-parse", "--verify", "HEAD"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

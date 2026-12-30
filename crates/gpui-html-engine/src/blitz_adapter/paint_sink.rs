@@ -6,6 +6,9 @@
 //! form controls, images (`object-fit`), and sticky/fixed positioning onto
 //! GPUI's native GPU primitives with zero global locks and zero layer caps.
 mod background;
+mod effects;
+mod gradient;
+pub(super) mod transform;
 
 use super::{
     font_match::resolve_font_stack,
@@ -31,23 +34,12 @@ use style::properties::{
 use style::values::{
     computed::{
         BackgroundSize, BorderCornerRadius, CSSPixelLength, Gradient as StyloGradient, Length,
-        LineDirection, Overflow, font::FontStyle,
+        Overflow, font::FontStyle,
     },
-    generics::{
-        color::GenericColor,
-        image::{
-            EndingShape, GenericCircle, GenericEllipse, GenericEndingShape, GenericGradient,
-            GenericGradientItem, GenericImage, GradientFlags, ShapeExtent,
-        },
-        length::GenericLengthPercentageOrAuto as Lpa,
-    },
-    specified::{
-        BorderStyle, OutlineStyle,
-        box_::DisplayInside,
-        percentage::ToPercentage,
-        position::{HorizontalPositionKeyword, VerticalPositionKeyword},
-    },
+    generics::{image::GenericImage, length::GenericLengthPercentageOrAuto as Lpa},
+    specified::{BorderStyle, OutlineStyle, box_::DisplayInside},
 };
+use unicode_segmentation::UnicodeSegmentation;
 
 pub(super) fn rgba(color: Color, alpha: f32) -> RgbaColor {
     let mut c = color.components;
@@ -75,7 +67,7 @@ fn darken_color(color: RgbaColor, factor: f32) -> RgbaColor {
     u32::from_be_bytes([mix(r), mix(g), mix(b), a])
 }
 
-fn resolve_radii(style: &ComputedValues, rect: Rect) -> [f32; 4] {
+pub(super) fn resolve_radii(style: &ComputedValues, rect: Rect) -> [f32; 4] {
     let b = style.get_border();
     let rw = CSSPixelLength::new(rect.width.max(0.));
     let rh = CSSPixelLength::new(rect.height.max(0.));
@@ -110,7 +102,7 @@ fn resolve_radii(style: &ComputedValues, rect: Rect) -> [f32; 4] {
     ]
 }
 
-fn shrink_radii(radii: [f32; 4], inset: [f32; 4]) -> [f32; 4] {
+pub(super) fn shrink_radii(radii: [f32; 4], inset: [f32; 4]) -> [f32; 4] {
     // inset: [top, right, bottom, left]
     [
         (radii[0] - inset[0].max(inset[3])).max(0.),
@@ -144,11 +136,11 @@ fn inherit_rounded_clip(
     if cradii.iter().all(|&r| r <= 0.) {
         return radii;
     }
-    let eps = 1.5;
-    let at_left = rect.x <= cr.x + eps;
-    let at_top = rect.y <= cr.y + eps;
-    let at_right = rect.x + rect.width >= cr.x + cr.width - eps;
-    let at_bottom = rect.y + rect.height >= cr.y + cr.height - eps;
+    let eps = 0.01;
+    let at_left = (rect.x - cr.x).abs() <= eps;
+    let at_top = (rect.y - cr.y).abs() <= eps;
+    let at_right = (rect.x + rect.width - cr.x - cr.width).abs() <= eps;
+    let at_bottom = (rect.y + rect.height - cr.y - cr.height).abs() <= eps;
     if at_top && at_left {
         radii[0] = radii[0].max(cradii[0]);
     }
@@ -170,11 +162,7 @@ struct TableCollapseCtx {
     cell_edges: bool,
 }
 
-#[derive(Clone, Copy)]
-struct RoundedClip {
-    rect: Rect,
-    radii: [f32; 4],
-}
+use gpui_html_protocol::RoundedClip;
 
 enum BackgroundBox {
     Canvas,
@@ -190,9 +178,11 @@ struct Painter<'a> {
     theme: &'a HtmlTheme,
     clips: Vec<Rect>,
     rounded_clips: Vec<Option<RoundedClip>>,
+    rounded_clip_base: usize,
     root_canvas_owner: Option<usize>,
     image_sizes: &'a mut dyn FnMut(&str) -> Option<(u32, u32)>,
     background_bytes: usize,
+    gradient_budget: gradient::Budget,
     svg_budget: super::svg::Budget,
 }
 
@@ -212,9 +202,11 @@ pub(crate) fn paint(
         theme,
         clips: Vec::new(),
         rounded_clips: Vec::new(),
+        rounded_clip_base: 0,
         root_canvas_owner: None,
         image_sizes,
         background_bytes: 0,
+        gradient_budget: Default::default(),
         svg_budget: Default::default(),
     };
     painter.paint_document();
@@ -232,6 +224,9 @@ pub(crate) fn paint(
             }
         }
     }
+    if !layout.transforms.is_empty() {
+        transform::diagnose(painter.scene);
+    }
     Ok(())
 }
 
@@ -241,7 +236,7 @@ impl<'a> Painter<'a> {
     }
 
     fn active_rounded_clip(&self) -> Option<(Rect, [f32; 4])> {
-        self.rounded_clips
+        self.rounded_clips[self.rounded_clip_base..]
             .iter()
             .rev()
             .find_map(|entry| entry.map(|rc| (rc.rect, rc.radii)))
@@ -260,9 +255,7 @@ impl<'a> Painter<'a> {
             None
         };
         self.rounded_clips.push(rc);
-        let start_idx = self.scene.ops.len();
         self.scene.ops.push(DrawOp::PushClip(clipped));
-        let _ = start_idx;
         true
     }
 
@@ -375,7 +368,10 @@ impl<'a> Painter<'a> {
             .unwrap_or((0., 0.));
 
         let l = node.unrounded_layout;
-        let x = parent.0 + f64::from(l.location.x) + f64::from(stick_dx);
+        let x = parent.0
+            + f64::from(l.location.x)
+            + f64::from(stick_dx)
+            + f64::from(*self.layout.inline_shifts.get(&node_id).unwrap_or(&0.));
         let y = parent.1 + f64::from(l.location.y) + f64::from(stick_dy);
         let border_box = Rect {
             x: x as f32,
@@ -387,7 +383,7 @@ impl<'a> Painter<'a> {
             return;
         }
 
-        let transform = compute_2d_transform(&style, border_box);
+        let transform = transform::resolve(&style, border_box).ok().flatten();
 
         // Fast viewport subtree culling using precomputed subtree bounds.
         if !has_positioned
@@ -410,14 +406,18 @@ impl<'a> Painter<'a> {
         let radii = resolve_radii(&style, border_box);
         let padding_radii = shrink_radii(radii, b_insets);
 
-        let pushed_transform = if let Some(m) = transform {
-            self.scene.ops.push(DrawOp::PushTransform(m));
-            true
-        } else {
-            false
-        };
+        // Culling and local tiling run in the box's own coordinate system.
+        // Keep the actual ancestor clip outside PushTransform in the draw stream.
+        let previous_base = self.rounded_clip_base;
+        if let Some(m) = transform {
+            let Some(inverse) = m.inverse() else { return };
+            self.clips.push(transform::bounds(inverse, self.clip()));
+            self.rounded_clip_base = self.rounded_clips.len();
+            self.scene.ops.push(DrawOp::PushTransform(m.to_array()));
+        }
 
         let is_root_canvas = self.root_canvas_owner == Some(node_id);
+        effects::diagnose_node(self.doc, node, &style, self.scene);
 
         if self_visible {
             // 1. Outset box-shadows (behind background, in reverse CSS order)
@@ -455,6 +455,12 @@ impl<'a> Painter<'a> {
         let clip_push_index = if clips_overflow {
             let idx = self.scene.ops.len();
             self.push_clip(padding_box, padding_radii);
+            if padding_radii.iter().any(|r| *r > 0.) {
+                self.scene.ops[idx] = DrawOp::PushRoundedClip(RoundedClip {
+                    rect: padding_box,
+                    radii: padding_radii,
+                });
+            }
             Some(idx)
         } else {
             None
@@ -519,7 +525,9 @@ impl<'a> Painter<'a> {
             self.paint_outline(&style, border_box, radii, opacity);
         }
 
-        if pushed_transform {
+        if transform.is_some() {
+            self.clips.pop();
+            self.rounded_clip_base = previous_base;
             self.scene.ops.push(DrawOp::PopTransform);
         }
     }
@@ -532,16 +540,24 @@ impl<'a> Painter<'a> {
             self.paint_inline_box(inline_box, opacity);
         }
         for idx in group.runs {
-            if let Some(run) = self.scene.runs.get_mut(idx)
-                && opacity < 1.0
-            {
-                run.color = scale_alpha(run.color, opacity);
-                if let Some(dc) = &mut run.decoration_color {
-                    *dc = scale_alpha(*dc, opacity);
+            let mut has_blurred_shadow = false;
+            if let Some(run) = self.scene.runs.get_mut(idx) {
+                if opacity < 1.0 {
+                    run.color = scale_alpha(run.color, opacity);
+                    if let Some(dc) = &mut run.decoration_color {
+                        *dc = scale_alpha(*dc, opacity);
+                    }
+                    for sh in &mut run.shadows {
+                        sh.color = scale_alpha(sh.color, opacity);
+                    }
                 }
-                for sh in &mut run.shadows {
-                    sh.color = scale_alpha(sh.color, opacity);
-                }
+                has_blurred_shadow = run
+                    .shadows
+                    .iter()
+                    .any(|sh| sh.blur > 0. && sh.color & 255 != 0);
+            }
+            if has_blurred_shadow {
+                effects::diagnose_text_shadow_blur(self.scene);
             }
             self.scene.ops.push(DrawOp::TextRun(idx));
         }
@@ -830,129 +846,7 @@ impl<'a> Painter<'a> {
         current: &style::color::AbsoluteColor,
         opacity: f32,
     ) {
-        if rect.width <= 0. || rect.height <= 0. {
-            return;
-        }
-        match grad {
-            GenericGradient::Linear {
-                direction,
-                items,
-                flags,
-                ..
-            } => {
-                let angle_deg = match direction {
-                    LineDirection::Angle(a) => a.degrees().rem_euclid(360.),
-                    LineDirection::Horizontal(HorizontalPositionKeyword::Right) => 90.,
-                    LineDirection::Horizontal(HorizontalPositionKeyword::Left) => 270.,
-                    LineDirection::Vertical(VerticalPositionKeyword::Bottom) => 180.,
-                    LineDirection::Vertical(VerticalPositionKeyword::Top) => 0.,
-                    LineDirection::Corner(h, v) => {
-                        // W3C CSS Images 3 §3.2.1 magic corner direction
-                        let sx = match h {
-                            HorizontalPositionKeyword::Right => rect.height,
-                            HorizontalPositionKeyword::Left => -rect.height,
-                        };
-                        let sy = match v {
-                            VerticalPositionKeyword::Bottom => rect.width,
-                            VerticalPositionKeyword::Top => -rect.width,
-                        };
-                        sx.atan2(-sy).to_degrees().rem_euclid(360.)
-                    }
-                };
-                let rad = angle_deg.to_radians();
-                let grad_len =
-                    (rect.width * rad.sin().abs() + rect.height * rad.cos().abs()).max(1.);
-                let repeating = flags.contains(GradientFlags::REPEATING);
-                let stops = resolve_gradient_stops(items, grad_len, current, opacity, repeating);
-                if stops.len() >= 2 {
-                    self.scene.ops.push(DrawOp::LinearGradient {
-                        rect,
-                        angle: angle_deg,
-                        stops,
-                        radii,
-                    });
-                } else if let Some(&(_, c)) = stops.first() {
-                    self.scene.ops.push(DrawOp::FillRect {
-                        rect,
-                        color: c,
-                        radii,
-                    });
-                }
-            }
-            GenericGradient::Radial {
-                shape,
-                position,
-                items,
-                flags,
-                ..
-            } => {
-                let cx = position
-                    .horizontal
-                    .resolve(CSSPixelLength::new(rect.width))
-                    .px();
-                let cy = position
-                    .vertical
-                    .resolve(CSSPixelLength::new(rect.height))
-                    .px();
-                let (rx, ry) = resolve_radial_extents(shape, rect.width, rect.height, cx, cy);
-                let repeating = flags.contains(GradientFlags::REPEATING);
-                let stops =
-                    resolve_gradient_stops(items, rx.max(ry).max(1.), current, opacity, repeating);
-                if stops.is_empty() {
-                    return;
-                }
-                let outer_color = stops.last().unwrap().1;
-                self.scene.ops.push(DrawOp::FillRect {
-                    rect,
-                    color: outer_color,
-                    radii,
-                });
-                if stops.len() >= 2 && rx > 0.5 && ry > 0.5 {
-                    let push_idx = self.scene.ops.len();
-                    self.push_clip(rect, radii);
-                    // Smooth layered concentric ellipses from outside -> center
-                    let steps = 20usize;
-                    for i in (0..steps).rev() {
-                        let t = (i as f32 + 0.5) / steps as f32;
-                        let color = sample_stops(&stops, t);
-                        if color & 255 == 0 {
-                            continue;
-                        }
-                        let ew = rx * t * 2.;
-                        let eh = ry * t * 2.;
-                        let r = (ew.min(eh) * 0.5).max(0.);
-                        self.scene.ops.push(DrawOp::FillRect {
-                            rect: Rect {
-                                x: rect.x + cx - ew * 0.5,
-                                y: rect.y + cy - eh * 0.5,
-                                width: ew,
-                                height: eh,
-                            },
-                            color,
-                            radii: [r; 4],
-                        });
-                    }
-                    self.pop_clip(push_idx);
-                }
-            }
-            GenericGradient::Conic { items, .. } => {
-                // Approximate conic gradient with its first resolved color stop cleanly clipped.
-                if let Some(first_color) = items.iter().find_map(|item| match item {
-                    GenericGradientItem::SimpleColorStop(c)
-                    | GenericGradientItem::ComplexColorStop { color: c, .. } => Some(rgba(
-                        c.resolve_to_absolute(current).as_color_color(),
-                        opacity,
-                    )),
-                    _ => None,
-                }) {
-                    self.scene.ops.push(DrawOp::FillRect {
-                        rect,
-                        color: first_color,
-                        radii,
-                    });
-                }
-            }
-        }
+        self.paint_gradient_impl(grad, rect, radii, current, opacity);
     }
 
     /// Paint `<thead>`/`<tbody>`/`<tfoot>` and `<tr>` backgrounds & borders underneath cells.
@@ -1454,9 +1348,10 @@ impl<'a> Painter<'a> {
         if tag == "input" {
             let input_type = el
                 .attr(blitz_dom::LocalName::from("type"))
-                .unwrap_or("text");
+                .unwrap_or("text")
+                .to_ascii_lowercase();
             let disabled = el.attr(blitz_dom::LocalName::from("disabled")).is_some();
-            match input_type {
+            match input_type.as_str() {
                 "checkbox" => {
                     let checked = el.checkbox_input_checked().unwrap_or(false);
                     let accent = if disabled {
@@ -1558,14 +1453,14 @@ impl<'a> Painter<'a> {
                 "password" => {
                     let val_len = el
                         .text_input_data()
-                        .map(|d| d.editor.raw_text().chars().count())
-                        .or_else(|| {
-                            el.attr(blitz_dom::LocalName::from("value"))
-                                .map(|v| v.chars().count())
-                        })
-                        .unwrap_or(0);
+                        .map(|d| d.editor.raw_text())
+                        .or_else(|| el.attr(blitz_dom::LocalName::from("value")))
+                        .unwrap_or_default()
+                        .graphemes(true)
+                        .take(128)
+                        .count();
                     if val_len > 0 {
-                        let dots = "•".repeat(val_len.min(128));
+                        let dots = "•".repeat(val_len);
                         let color = rgba(style.clone_color().as_color_color(), opacity);
                         self.emit_placeholder_text(style, content_box, dots, color, true);
                         return;
@@ -1627,25 +1522,19 @@ impl<'a> Painter<'a> {
     }
 
     fn find_select_label(&self, select: &Node) -> String {
-        let mut first_opt: Option<String> = None;
-        for &cid in &select.children {
-            let Some(child) = self.doc.get_node(cid) else {
-                continue;
-            };
-            let Some(el) = child.element_data() else {
-                continue;
-            };
-            if el.name.local.as_ref() == "option" {
-                let text = child.text_content().trim().to_owned();
-                if el.attr(blitz_dom::LocalName::from("selected")).is_some() {
-                    return text;
-                }
-                if first_opt.is_none() {
-                    first_opt = Some(text);
-                }
-            }
+        if select.element_data().is_some_and(|el| {
+            el.attr(blitz_dom::LocalName::from("data-gpui-no-selection"))
+                .is_some()
+        }) {
+            return String::new();
         }
-        first_opt.unwrap_or_default()
+        let choices = super::text_extract::select_options(select);
+        choices
+            .iter()
+            .find(|c| c.selected)
+            .or_else(|| choices.first())
+            .map(|c| c.label.clone())
+            .unwrap_or_default()
     }
 
     fn emit_placeholder_text(
@@ -1691,6 +1580,30 @@ impl<'a> Painter<'a> {
         });
     }
 
+    fn record_thumb(&mut self, node: &Node, rect: Rect, vertical: bool, travel: f32, maximum: f32) {
+        if let Some(hit) = self
+            .scene
+            .hits
+            .iter()
+            .find(|h| h.node.id == node.id && h.nested_scroll)
+        {
+            let offset = if vertical {
+                node.scroll_offset.y
+            } else {
+                node.scroll_offset.x
+            };
+            self.scene.thumbs.push(gpui_html_protocol::NestedThumb {
+                node: hit.node,
+                rect,
+                clip: hit.clip,
+                vertical,
+                travel,
+                maximum,
+                offset: (offset as f32).clamp(0., maximum),
+            });
+        }
+    }
+
     fn paint_nested_scrollbars(
         &mut self,
         node: &Node,
@@ -1724,6 +1637,7 @@ impl<'a> Painter<'a> {
                     height: 5.,
                 };
                 if self.visible(r) {
+                    self.record_thumb(node, r, false, track - len, scroll_w);
                     self.scene.ops.push(DrawOp::FillRect {
                         rect: r,
                         color: thumb_color,
@@ -1750,6 +1664,7 @@ impl<'a> Painter<'a> {
                 height: len,
             };
             if self.visible(r) {
+                self.record_thumb(node, r, true, track - len, scroll_h);
                 self.scene.ops.push(DrawOp::FillRect {
                     rect: r,
                     color: thumb_color,
@@ -1767,220 +1682,4 @@ fn map_border_line_style(style: BorderStyle) -> BorderLineStyle {
         BorderStyle::Double => BorderLineStyle::Double,
         _ => BorderLineStyle::Solid,
     }
-}
-
-fn compute_2d_transform(style: &ComputedValues, border_box: Rect) -> Option<[f32; 6]> {
-    let bx = style.get_box();
-    let (m, has_3d) = bx.transform.to_transform_3d_matrix(None).ok()?;
-    if has_3d {
-        return None;
-    }
-    let is_identity = (m.m11 - 1.).abs() < 1e-5
-        && m.m12.abs() < 1e-5
-        && m.m21.abs() < 1e-5
-        && (m.m22 - 1.).abs() < 1e-5
-        && m.m41.abs() < 1e-5
-        && m.m42.abs() < 1e-5;
-    if is_identity {
-        return None;
-    }
-    // Resolve transform-origin relative to border-box (width for X, height for Y!).
-    let ox = border_box.x
-        + bx.transform_origin
-            .horizontal
-            .resolve(CSSPixelLength::new(border_box.width))
-            .px();
-    let oy = border_box.y
-        + bx.transform_origin
-            .vertical
-            .resolve(CSSPixelLength::new(border_box.height))
-            .px();
-    // T(ox, oy) * M * T(-ox, -oy)
-    let a = m.m11;
-    let b = m.m12;
-    let c = m.m21;
-    let d = m.m22;
-    let e = m.m41 + ox - (a * ox + c * oy);
-    let f = m.m42 + oy - (b * ox + d * oy);
-    let coeffs = [a, b, c, d, e, f];
-    coeffs.iter().all(|v| v.is_finite()).then_some(coeffs)
-}
-
-fn resolve_gradient_stops(
-    items: &[GenericGradientItem<
-        GenericColor<style::values::computed::Percentage>,
-        style::values::computed::LengthPercentage,
-    >],
-    grad_len: f32,
-    current: &style::color::AbsoluteColor,
-    opacity: f32,
-    repeating: bool,
-) -> Vec<(f32, RgbaColor)> {
-    let mut raw: Vec<(Option<f32>, RgbaColor)> = Vec::with_capacity(items.len());
-    for item in items {
-        match item {
-            GenericGradientItem::SimpleColorStop(c) => {
-                raw.push((
-                    None,
-                    rgba(c.resolve_to_absolute(current).as_color_color(), opacity),
-                ));
-            }
-            GenericGradientItem::ComplexColorStop { color, position } => {
-                let off = position
-                    .to_percentage_of(CSSPixelLength::new(grad_len))
-                    .map(|p| p.to_percentage());
-                raw.push((
-                    off,
-                    rgba(color.resolve_to_absolute(current).as_color_color(), opacity),
-                ));
-            }
-            GenericGradientItem::InterpolationHint(_) => {}
-        }
-    }
-    if raw.is_empty() {
-        return Vec::new();
-    }
-    if raw.len() == 1 {
-        let c = raw[0].1;
-        return vec![(0., c), (1., c)];
-    }
-    // W3C CSS Images 3 §3.4.3 color stop fixup:
-    if raw[0].0.is_none() {
-        raw[0].0 = Some(0.0);
-    }
-    if raw.last().unwrap().0.is_none() {
-        raw.last_mut().unwrap().0 = Some(1.0);
-    }
-    // Enforce non-decreasing explicit positions before filling gaps.
-    let mut max_so_far = f32::NEG_INFINITY;
-    for (pos, _) in &mut raw {
-        if let Some(p) = pos {
-            if *p < max_so_far {
-                *p = max_so_far;
-            } else {
-                max_so_far = *p;
-            }
-        }
-    }
-    // Linearly interpolate runs of `None` positions.
-    let mut i = 0;
-    while i < raw.len() {
-        if raw[i].0.is_some() {
-            i += 1;
-            continue;
-        }
-        let start = i - 1;
-        let mut end = i + 1;
-        while end < raw.len() && raw[end].0.is_none() {
-            end += 1;
-        }
-        let p0 = raw[start].0.unwrap_or(0.0);
-        let p1 = raw[end].0.unwrap_or(1.0);
-        let span = (end - start) as f32;
-        for k in 1..(end - start) {
-            raw[start + k].0 = Some(p0 + (p1 - p0) * (k as f32 / span));
-        }
-        i = end;
-    }
-
-    let mut resolved: Vec<(f32, RgbaColor)> = raw
-        .into_iter()
-        .map(|(p, c)| (p.unwrap_or(0.0), c))
-        .collect();
-
-    if repeating && resolved.len() >= 2 {
-        let first = resolved.first().unwrap().0;
-        let last = resolved.last().unwrap().0;
-        let period = last - first;
-        if period > 1e-4 && period < 0.999 {
-            let mut tiled = Vec::new();
-            let start_k = ((0.0 - first) / period).floor() as i32;
-            let end_k = (((1.0 - first) / period).ceil() as i32).min(start_k + 16);
-            for k in start_k..=end_k {
-                let shift = k as f32 * period;
-                for &(p, c) in &resolved {
-                    let pos = p + shift;
-                    if (-period..=1.0 + period).contains(&pos) {
-                        tiled.push((pos.clamp(0., 1.), c));
-                    }
-                }
-            }
-            if tiled.len() >= 2 {
-                resolved = tiled;
-            }
-        }
-    }
-
-    for (p, _) in &mut resolved {
-        *p = p.clamp(0., 1.);
-    }
-    resolved
-}
-
-fn resolve_radial_extents(
-    shape: &EndingShape<
-        style::values::generics::NonNegative<CSSPixelLength>,
-        style::values::generics::NonNegative<style::values::computed::LengthPercentage>,
-    >,
-    w: f32,
-    h: f32,
-    cx: f32,
-    cy: f32,
-) -> (f32, f32) {
-    let dx_near = cx.abs().min((w - cx).abs());
-    let dy_near = cy.abs().min((h - cy).abs());
-    let dx_far = cx.abs().max((w - cx).abs());
-    let dy_far = cy.abs().max((h - cy).abs());
-    match shape {
-        GenericEndingShape::Circle(circle) => {
-            let r = match circle {
-                GenericCircle::Radius(r) => r.0.px(),
-                GenericCircle::Extent(ShapeExtent::ClosestSide) => dx_near.min(dy_near),
-                GenericCircle::Extent(ShapeExtent::FarthestSide) => dx_far.max(dy_far),
-                GenericCircle::Extent(ShapeExtent::ClosestCorner) => dx_near.hypot(dy_near),
-                _ => dx_far.hypot(dy_far),
-            };
-            (r, r)
-        }
-        GenericEndingShape::Ellipse(ellipse) => match ellipse {
-            GenericEllipse::Radii(rx, ry) => (
-                rx.0.resolve(CSSPixelLength::new(w)).px(),
-                ry.0.resolve(CSSPixelLength::new(h)).px(),
-            ),
-            GenericEllipse::Extent(ShapeExtent::ClosestSide) => (dx_near, dy_near),
-            GenericEllipse::Extent(ShapeExtent::FarthestSide) => (dx_far, dy_far),
-            GenericEllipse::Extent(ShapeExtent::ClosestCorner) => (
-                dx_near * std::f32::consts::SQRT_2,
-                dy_near * std::f32::consts::SQRT_2,
-            ),
-            _ => (
-                dx_far * std::f32::consts::SQRT_2,
-                dy_far * std::f32::consts::SQRT_2,
-            ),
-        },
-    }
-}
-
-fn sample_stops(stops: &[(f32, RgbaColor)], t: f32) -> RgbaColor {
-    if t <= stops[0].0 {
-        return stops[0].1;
-    }
-    for pair in stops.windows(2) {
-        let (p0, c0) = pair[0];
-        let (p1, c1) = pair[1];
-        if t <= p1 {
-            let frac = if (p1 - p0).abs() < 1e-6 {
-                1.
-            } else {
-                ((t - p0) / (p1 - p0)).clamp(0., 1.)
-            };
-            let a = c0.to_be_bytes();
-            let b = c1.to_be_bytes();
-            let lerp = |i: usize| {
-                ((a[i] as f32 * (1. - frac) + b[i] as f32 * frac).clamp(0., 255.)).round() as u8
-            };
-            return u32::from_be_bytes([lerp(0), lerp(1), lerp(2), lerp(3)]);
-        }
-    }
-    stops.last().unwrap().1
 }

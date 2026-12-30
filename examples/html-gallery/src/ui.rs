@@ -64,6 +64,8 @@ pub struct GalleryView {
     notice: Option<Notice>,
     interactive_conflict_tab: Option<TabId>,
     last_external_url: Option<String>,
+    hovered_link: Option<String>,
+    split: Option<(TabId, Entity<HtmlSession>, Subscription)>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -118,6 +120,8 @@ impl GalleryView {
             notice: None,
             interactive_conflict_tab: None,
             last_external_url: None,
+            hovered_link: None,
+            split: None,
             _subscriptions: vec![observe_session, subscribe_session, subscribe_find],
         };
 
@@ -201,7 +205,80 @@ impl GalleryView {
         self.activate_tab(tab, cx)
     }
 
+    pub fn bench_split(&mut self, open: bool, cx: &mut Context<Self>) -> Result<(), HtmlError> {
+        if open {
+            let id = self.active.ok_or(HtmlError::UnknownTab)?;
+            if self.split.is_some() {
+                return Err(HtmlError::Busy);
+            }
+            let mut config = crate::build_config(self.mode.retain_all)
+                .map_err(|e| HtmlError::InvalidConfig(e.to_string()))?;
+            config.max_visible_tabs = 2;
+            let panel = self.session.update(cx, |s, cx| {
+                s.configure(config, cx)?;
+                let panel = s.split(id, cx)?;
+                if !matches!(s.split(id, cx), Err(HtmlError::ResourceLimit(_))) {
+                    return Err(HtmlError::EngineError("split panel limit".into()));
+                }
+                Ok(panel)
+            })?;
+            let sub = cx.observe(&panel, |_, _, cx| cx.notify());
+            self.split = Some((id, panel, sub));
+        } else if let Some((id, panel, _)) = self.split.take() {
+            panel.update(cx, |s, cx| s.close(id, cx))?;
+        }
+        cx.notify();
+        Ok(())
+    }
+
+    pub fn split_state(&self, cx: &App) -> String {
+        let Some((id, panel, _)) = &self.split else {
+            return "panel absent".into();
+        };
+        let Some(tab) = self.active else {
+            return "active tab absent".into();
+        };
+        let state = |s: &HtmlSession, id| {
+            let v = s.viewport(id);
+            format!(
+                "{:?} painted={} {:.2}x{:.2} frames={}",
+                s.state(id),
+                s.is_painted(id),
+                v.width,
+                v.height,
+                s.metrics().frames
+            )
+        };
+        format!(
+            "left {} right {}",
+            state(self.session.read(cx), tab),
+            state(panel.read(cx), *id)
+        )
+    }
+    pub fn split_ready(&self, cx: &App) -> bool {
+        let Some((id, panel, _)) = &self.split else {
+            return false;
+        };
+        let Some(active) = self.active else {
+            return false;
+        };
+        let left = self.session.read(cx);
+        let right = panel.read(cx);
+        left.is_painted(active)
+            && right.is_painted(*id)
+            && right.metrics().active_docs == 1
+            && right.metrics().helper_processes == 0
+            && match (left.scene(active), right.scene(*id)) {
+                (Some(a), Some(b)) => {
+                    a.header.stamp.session != b.header.stamp.session
+                        && (a.viewport.width - b.viewport.width).abs() <= 2.
+                }
+                _ => false,
+            }
+    }
+
     pub fn bench_close_all(&mut self, cx: &mut Context<Self>) -> Result<(), HtmlError> {
+        self.bench_split(false, cx)?;
         let mut to_close = self.open_tabs.clone();
         for id in 1..=6 {
             if self.session.read(cx).state(id).is_some() && !to_close.contains(&id) {
@@ -268,11 +345,44 @@ impl GalleryView {
             self.open_tabs.sort_unstable();
         }
         self.active = Some(tab);
+        self.hovered_link = None;
         cx.notify();
         Ok(())
     }
 
+    fn toggle_split(&mut self, cx: &mut Context<Self>) {
+        if self.split.take().is_none()
+            && let Some(id) = self.active
+        {
+            match self.session.update(cx, |s, cx| s.split(id, cx)) {
+                Ok(panel) => {
+                    let sub = cx.subscribe(&panel, |this, _, event: &HtmlEvent, cx| {
+                        match &event.kind {
+                            EventKind::Diagnostic(e) => this.set_error_notice(e, false),
+                            EventKind::LinkRequested(url) => {
+                                if let Ok(safe) = validate_link(url)
+                                    && !safe.starts_with('#')
+                                {
+                                    cx.open_url(&safe);
+                                }
+                            }
+                            EventKind::LinkHovered(url) => this.hovered_link = url.clone(),
+                            _ => return,
+                        }
+                        cx.notify();
+                    });
+                    self.split = Some((id, panel, sub));
+                }
+                Err(e) => self.set_error_notice(&e, false),
+            }
+        }
+        cx.notify();
+    }
+
     fn close_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        if self.split.as_ref().is_some_and(|(id, _, _)| *id == tab) {
+            self.split = None;
+        }
         if let Err(err) = self.session.update(cx, |s, cx| s.close(tab, cx)) {
             self.set_error_notice(&err, false);
             return;
@@ -368,6 +478,12 @@ impl GalleryView {
             }
             EventKind::FindRequested => {
                 self.open_find_bar(window, cx);
+            }
+            EventKind::LinkHovered(url) => {
+                if self.active == Some(tab) {
+                    self.hovered_link = url.clone();
+                    cx.notify();
+                }
             }
             EventKind::LinkRequested(href) => {
                 // Only validated external http/https URLs from explicit user clicks open via OS browser.
@@ -1014,6 +1130,15 @@ impl GalleryView {
                             })),
                     )
                     .child(
+                        Button::new("btn-split")
+                            .ghost().xsmall().compact()
+                            .disabled(!has_tab)
+                            .selected(self.split.is_some())
+                            .label(if self.split.is_some() {"收起分屏"} else {"分屏"})
+                            .tooltip("固定当前页的静态快照，在左侧切换标签对照")
+                            .on_click(cx.listener(|this,_,_,cx|this.toggle_split(cx))),
+                    )
+                    .child(
                         Button::new("btn-source")
                             .ghost()
                             .xsmall()
@@ -1437,6 +1562,31 @@ impl GalleryView {
             .min_w_0()
             .w_full()
             .child(preview)
+            .when_some(self.split.as_ref(), |row, (tab, panel, _)| {
+                row.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w_0()
+                        .min_h_0()
+                        .h_full()
+                        .border_l_1()
+                        .child(
+                            div()
+                                .text_xs()
+                                .px_2()
+                                .py_1()
+                                .child(format!("固定快照 · #{tab}")),
+                        )
+                        .child(
+                            HtmlView::new(*tab, panel.clone())
+                                .flex_1()
+                                .min_h_0()
+                                .w_full(),
+                        ),
+                )
+            })
             .when(self.show_source, |row| {
                 row.child(self.render_source_drawer(tab, cx))
             })
@@ -1591,6 +1741,8 @@ impl GalleryView {
         let session = self.session.read(cx);
         let pending_releases = session.pending_releases();
         let active_scene = self.active.and_then(|t| session.scene(t));
+        let timing = metrics.timings;
+        let ms = |v: Option<u64>| v.map_or_else(|| "—".to_owned(), |n| n.to_string());
         let diagnostics_list = active_scene
             .as_ref()
             .map(|s| s.diagnostics.as_slice())
@@ -1664,6 +1816,35 @@ impl GalleryView {
                             format_bytes(metrics.gpu_shared_bytes)
                         )),
                 )
+                .child(
+                    div()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(format!(
+                            "耗时（ms）  解析 {} · 布局 {} · 提取 {} · 纹理准备 {} · 绘制 {} · 首屏 {} · 可输入 {} · UI 最长 {}",
+                            ms(timing.parse),
+                            ms(timing.style_layout),
+                            ms(timing.extract),
+                            ms(timing.upload),
+                            ms(timing.paint),
+                            ms(timing.first_visible),
+                            ms(timing.ready_for_input),
+                            ms(metrics.longest_ui_task_ms),
+                        )),
+                )
+                .when_some(metrics.pools.as_ref(), |panel, pools| {
+                    panel.child(
+                        div()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(format!(
+                                "全局池  源 {} · 场景待显示 {} · 解码预留 {} · 解码可淘汰 {} · 临时预留 {}",
+                                format_bytes(Some(pools.sources.used_bytes)),
+                                format_bytes(Some(pools.scenes.reserved_bytes)),
+                                format_bytes(Some(pools.decoded.reserved_bytes)),
+                                format_bytes(Some(pools.decoded.evictable_bytes)),
+                                format_bytes(Some(pools.scratch_reserved_bytes)),
+                            )),
+                    )
+                })
                 .when(!diagnostics_list.is_empty(), |panel| {
                     panel.child(
                         div()
@@ -1725,7 +1906,11 @@ impl GalleryView {
         );
 
         StatusBar::new()
-            .left(div().truncate().child(active_info))
+            .left(
+                div()
+                    .truncate()
+                    .child(self.hovered_link.clone().unwrap_or(active_info)),
+            )
             .right(div().whitespace_nowrap().child(metrics_summary))
             .into_any_element()
     }
@@ -1736,6 +1921,16 @@ impl Render for GalleryView {
         // Keep the automation viewport fixed. Native toolbar clicks, window
         // chrome resizing and banner height changes must not drive this run.
         if self.mode.bench {
+            if self.split.is_some() {
+                // The normal Gallery supplies a full-height flex parent. The
+                // automation host bypasses the toolbar and must supply its own.
+                return div()
+                    .flex()
+                    .flex_col()
+                    .size_full()
+                    .child(self.render_main_area(cx))
+                    .into_any_element();
+            }
             let panel = div()
                 .relative()
                 .size_full()
@@ -1884,7 +2079,7 @@ fn describe_error(err: &HtmlError) -> (NoticeLevel, bool, String) {
         HtmlError::NeedsBrowser => (
             NoticeLevel::Warning,
             false,
-            "当前操作需要完整浏览器宿主支持（如交互态页内查找或外部浏览）；本预览未挂载旧宿主 / Full browser required."
+            "当前操作需要完整浏览器支持，请通过宿主打开原文档。 / Full browser required."
                 .to_owned(),
         ),
         HtmlError::UnsupportedPaint => (

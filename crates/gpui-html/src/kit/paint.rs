@@ -1,5 +1,8 @@
 //! Prepare Kit primitives for one clipped, immutable scene. Device scale is
 //! applied by GPUI, never by our CSS-to-logical coordinate transform.
+mod affine;
+mod gradient;
+mod rounded;
 use super::{
     images::{Images, scale_alpha, texture_alpha},
     selection::Lines,
@@ -105,125 +108,8 @@ fn border_quad(
     quad(bounds, corner_radii, bg, widths, border_hsla, border_style)
 }
 
-/// Compensate for GPUI's non-square linear-gradient aspect scaling so diagonal
-/// CSS gradients keep their exact W3C angle on wide or tall rectangles.
-fn gpui_gradient_angle(css_angle_deg: f32, quad_size: Size<Pixels>) -> f32 {
-    let w = f32::from(quad_size.width);
-    let h = f32::from(quad_size.height);
-    if w <= 0. || h <= 0. || (w - h).abs() < 0.5 {
-        return css_angle_deg.rem_euclid(360.);
-    }
-    let rad = css_angle_deg.to_radians();
-    let sin_a = rad.sin();
-    let cos_a = rad.cos();
-    if sin_a.abs() < 1e-4 || cos_a.abs() < 1e-4 {
-        return css_angle_deg.rem_euclid(360.);
-    }
-    // CSS direction is (sin a, -cos a). Pre-scaling x by h and y by w cancels
-    // GPUI's shader aspect compression on either wide (w > h) or tall (h > w) quads.
-    let pre_x = sin_a * h;
-    let pre_y = -cos_a * w;
-    pre_x.atan2(-pre_y).to_degrees().rem_euclid(360.)
-}
-
-fn rounded_rect_polygon(bounds: Bounds<Pixels>, cr: Corners<Pixels>) -> Vec<(f32, f32)> {
-    let x0 = f32::from(bounds.left());
-    let y0 = f32::from(bounds.top());
-    let x1 = f32::from(bounds.right());
-    let y1 = f32::from(bounds.bottom());
-    let rtl = f32::from(cr.top_left);
-    let rtr = f32::from(cr.top_right);
-    let rbr = f32::from(cr.bottom_right);
-    let rbl = f32::from(cr.bottom_left);
-    let mut pts = Vec::with_capacity(32);
-    let mut arc = |cx: f32, cy: f32, r: f32, start: f32, end: f32| {
-        if r <= 0.25 {
-            pts.push((cx, cy));
-            return;
-        }
-        let segs = 6usize;
-        for i in 0..=segs {
-            let a = start + (end - start) * (i as f32 / segs as f32);
-            pts.push((cx + r * a.cos(), cy + r * a.sin()));
-        }
-    };
-    use std::f32::consts::{FRAC_PI_2, PI};
-    arc(x0 + rtl, y0 + rtl, rtl, PI, PI + FRAC_PI_2);
-    arc(x1 - rtr, y0 + rtr, rtr, -FRAC_PI_2, 0.0);
-    arc(x1 - rbr, y1 - rbr, rbr, 0.0, FRAC_PI_2);
-    arc(x0 + rbl, y1 - rbl, rbl, FRAC_PI_2, PI);
-    pts
-}
-
-fn clip_polygon_half_plane(
-    poly: &[(f32, f32)],
-    cx: f32,
-    cy: f32,
-    ux: f32,
-    uy: f32,
-    threshold: f32,
-    keep_greater: bool,
-) -> Vec<(f32, f32)> {
-    if poly.is_empty() {
-        return Vec::new();
-    }
-    let eval = |(x, y): (f32, f32)| -> f32 {
-        let proj = (x - cx) * ux + (y - cy) * uy;
-        if keep_greater {
-            proj - threshold
-        } else {
-            threshold - proj
-        }
-    };
-    let mut out = Vec::with_capacity(poly.len() + 2);
-    let mut prev = *poly.last().unwrap();
-    let mut prev_d = eval(prev);
-    for &curr in poly {
-        let curr_d = eval(curr);
-        let prev_in = prev_d >= 0.;
-        let curr_in = curr_d >= 0.;
-        if prev_in != curr_in {
-            let denom = prev_d - curr_d;
-            if denom.abs() > 1e-6 {
-                let t = (prev_d / denom).clamp(0., 1.);
-                out.push((
-                    prev.0 + (curr.0 - prev.0) * t,
-                    prev.1 + (curr.1 - prev.1) * t,
-                ));
-            }
-        }
-        if curr_in {
-            out.push(curr);
-        }
-        prev = curr;
-        prev_d = curr_d;
-    }
-    out
-}
-
-fn sample_stop_color(stops: &[(f32, u32)], t: f32) -> u32 {
-    if t <= stops[0].0 {
-        return stops[0].1;
-    }
-    for pair in stops.windows(2) {
-        let (p0, c0) = pair[0];
-        let (p1, c1) = pair[1];
-        if t <= p1 {
-            let frac = if (p1 - p0).abs() < 1e-6 {
-                1.
-            } else {
-                ((t - p0) / (p1 - p0)).clamp(0., 1.)
-            };
-            let a = c0.to_be_bytes();
-            let b = c1.to_be_bytes();
-            let mix = |i: usize| {
-                ((a[i] as f32 * (1. - frac) + b[i] as f32 * frac).clamp(0., 255.)).round() as u8
-            };
-            return u32::from_be_bytes([mix(0), mix(1), mix(2), mix(3)]);
-        }
-    }
-    stops.last().unwrap().1
-}
+#[cfg(test)]
+use gradient::gpui_gradient_angle;
 
 /// Build a dotted rounded-rect (or partial-side) stroke path with round caps.
 fn build_dotted_border_path(
@@ -399,6 +285,7 @@ struct PendingImage<'a> {
 #[derive(Default)]
 pub(crate) struct GpuiBackend {
     items: Vec<(Bounds<Pixels>, Primitive)>,
+    masks: rounded::Masks,
     pub lines: Rc<Lines>,
 }
 
@@ -413,6 +300,8 @@ impl GpuiBackend {
         cx: &mut App,
     ) -> Self {
         let (mut clips, mut transforms) = (Vec::new(), Vec::new());
+        let mut rounded_clips = Vec::new();
+        let mut masks = rounded::Masks::default();
         let mut matrix = transform;
         let mut items = Vec::new();
         let mut lines = Lines::default();
@@ -421,15 +310,26 @@ impl GpuiBackend {
         let device_scale = window.scale_factor();
 
         for op in &scene.ops {
+            let start = items.len();
             let scale = matrix.0[0].hypot(matrix.0[1]);
             match op {
                 DrawOp::PushClip(r) => {
-                    clips.push(clip);
+                    clips.push((clip, rounded_clips.len()));
                     clip = clip.intersect(&matrix.bounds(*r));
                 }
+                DrawOp::PushRoundedClip(c) => {
+                    clips.push((clip, rounded_clips.len()));
+                    clip = clip.intersect(&matrix.bounds(c.rect));
+                    if let Some(projected) = rounded::project(matrix, *c) {
+                        rounded_clips.push(projected);
+                    }
+                }
                 DrawOp::PopClip => {
-                    let Some(parent) = clips.pop() else { break };
+                    let Some((parent, depth)) = clips.pop() else {
+                        break;
+                    };
                     clip = parent;
+                    rounded_clips.truncate(depth);
                 }
                 DrawOp::PushTransform(m) => {
                     transforms.push(matrix);
@@ -447,8 +347,21 @@ impl GpuiBackend {
                     if !clip.intersects(&bounds) {
                         continue;
                     }
-                    let cr = corners(*radii, scale, bounds.size);
-                    items.push((clip, Primitive::Quad(fill_quad(bounds, *color, cr))));
+                    if matrix.needs_path() {
+                        if let Some(path) = matrix.box_path(*rect, *radii, None) {
+                            items.push((clip, Primitive::Path(path, rgba(*color).into())));
+                        }
+                    } else if *radii == [0.; 4]
+                        && !rounded_clips.is_empty()
+                        && let Some(q) =
+                            rounded::solid(&rounded_clips, bounds.intersect(&clip), *color)
+                    {
+                        items.push((bounds.intersect(&clip), Primitive::Quad(q)));
+                        continue;
+                    } else {
+                        let cr = corners(*radii, scale, bounds.size);
+                        items.push((clip, Primitive::Quad(fill_quad(bounds, *color, cr))));
+                    }
                 }
                 DrawOp::LinearGradient {
                     rect,
@@ -462,6 +375,19 @@ impl GpuiBackend {
                     }
                     let cr = corners(*radii, scale, bounds.size);
                     Self::emit_linear_gradient(&mut items, clip, bounds, *angle, stops, cr);
+                }
+                DrawOp::Border {
+                    rect,
+                    color,
+                    widths,
+                    radii,
+                    style,
+                } if matrix.needs_path() => {
+                    if clip.intersects(&matrix.bounds(*rect))
+                        && let Some(path) = matrix.box_path(*rect, *radii, Some((*widths, *style)))
+                    {
+                        items.push((clip, Primitive::Path(path, rgba(*color).into())));
+                    }
                 }
                 DrawOp::Border {
                     rect,
@@ -777,6 +703,14 @@ impl GpuiBackend {
                     ));
                 }
             }
+            if !rounded_clips.is_empty() && start < items.len() {
+                masks.push(
+                    start..items.len(),
+                    &rounded_clips,
+                    rounded::extent(scene, op, matrix, clip),
+                    device_scale,
+                );
+            }
         }
 
         // Retire textures before allocating a replacement on a fast scroll.
@@ -801,6 +735,7 @@ impl GpuiBackend {
         }
         Self {
             items,
+            masks,
             lines: Rc::new(lines),
         }
     }
@@ -813,163 +748,7 @@ impl GpuiBackend {
         stops: &[(f32, u32)],
         cr: Corners<Pixels>,
     ) {
-        if stops.len() == 2 {
-            let gpui_angle = gpui_gradient_angle(angle, bounds.size);
-            let bg = linear_gradient(
-                gpui_angle,
-                linear_color_stop(rgba(stops[0].1), stops[0].0),
-                linear_color_stop(rgba(stops[1].1), stops[1].0),
-            );
-            let mut border_color: Hsla = rgba(stops[0].1).into();
-            border_color.a = 0.;
-            items.push((
-                clip,
-                Primitive::Quad(quad(
-                    bounds,
-                    cr,
-                    bg,
-                    Edges::default(),
-                    border_color,
-                    BorderStyle::Solid,
-                )),
-            ));
-            return;
-        }
-
-        // Multi-stop axis-aligned gradients: render each consecutive stop interval as a
-        // seamless native GPU linear_gradient strip, preserving rounded corners at the ends.
-        let norm = angle.rem_euclid(360.);
-        let vertical = (norm - 180.).abs() < 1. || norm < 1. || (360. - norm) < 1.;
-        let horizontal = (norm - 90.).abs() < 1. || (norm - 270.).abs() < 1.;
-        if vertical || horizontal {
-            let reversed = (vertical && (norm < 1. || (360. - norm) < 1.))
-                || (horizontal && (norm - 270.).abs() < 1.);
-            let ordered: Vec<(f32, u32)> = if reversed {
-                stops.iter().rev().map(|&(p, c)| (1. - p, c)).collect()
-            } else {
-                stops.to_vec()
-            };
-            let strip_angle = if vertical { 180. } else { 90. };
-            // Pad before first stop & after last stop if needed
-            let mut segs: Vec<(f32, f32, u32, u32)> = Vec::new();
-            if ordered[0].0 > 0.001 {
-                segs.push((0., ordered[0].0, ordered[0].1, ordered[0].1));
-            }
-            for pair in ordered.windows(2) {
-                if pair[1].0 > pair[0].0 + 1e-4 {
-                    segs.push((pair[0].0, pair[1].0, pair[0].1, pair[1].1));
-                }
-            }
-            if ordered.last().unwrap().0 < 0.999 {
-                let last = ordered.last().unwrap();
-                segs.push((last.0, 1., last.1, last.1));
-            }
-            let total_w = f32::from(bounds.size.width);
-            let total_h = f32::from(bounds.size.height);
-            let last_idx = segs.len().saturating_sub(1);
-            for (idx, (p0, p1, c0, c1)) in segs.into_iter().enumerate() {
-                let seg_bounds = if vertical {
-                    let y0 = p0 * total_h;
-                    let y1 = p1 * total_h;
-                    Bounds::new(
-                        bounds.origin + point(px(0.), px(y0)),
-                        size(bounds.size.width, px((y1 - y0).max(0.5))),
-                    )
-                } else {
-                    let x0 = p0 * total_w;
-                    let x1 = p1 * total_w;
-                    Bounds::new(
-                        bounds.origin + point(px(x0), px(0.)),
-                        size(px((x1 - x0).max(0.5)), bounds.size.height),
-                    )
-                };
-                if !clip.intersects(&seg_bounds) {
-                    continue;
-                }
-                let seg_cr = Corners {
-                    top_left: if idx == 0 { cr.top_left } else { px(0.) },
-                    top_right: if (vertical && idx == 0) || (horizontal && idx == last_idx) {
-                        cr.top_right
-                    } else {
-                        px(0.)
-                    },
-                    bottom_right: if idx == last_idx {
-                        cr.bottom_right
-                    } else {
-                        px(0.)
-                    },
-                    bottom_left: if (vertical && idx == last_idx) || (horizontal && idx == 0) {
-                        cr.bottom_left
-                    } else {
-                        px(0.)
-                    },
-                }
-                .clamp_radii_for_quad_size(seg_bounds.size);
-                let bg = linear_gradient(
-                    strip_angle,
-                    linear_color_stop(rgba(c0), 0.0),
-                    linear_color_stop(rgba(c1), 1.0),
-                );
-                let mut border_color: Hsla = rgba(c0).into();
-                border_color.a = 0.;
-                items.push((
-                    clip,
-                    Primitive::Quad(quad(
-                        seg_bounds,
-                        seg_cr,
-                        bg,
-                        Edges::default(),
-                        border_color,
-                        BorderStyle::Solid,
-                    )),
-                ));
-            }
-            return;
-        }
-
-        // Angled multi-stop gradient: slice a smooth rounded-rect polygon into
-        // overlapping parallel bands along the exact CSS gradient vector using
-        // Sutherland-Hodgman half-plane clipping so all intermediate color stops
-        // and rounded corners stay accurate.
-        let poly = rounded_rect_polygon(bounds, cr);
-        if poly.len() < 3 {
-            return;
-        }
-        let w = f32::from(bounds.size.width);
-        let h = f32::from(bounds.size.height);
-        let cx = f32::from(bounds.left()) + w * 0.5;
-        let cy = f32::from(bounds.top()) + h * 0.5;
-        let rad = angle.to_radians();
-        let (ux, uy) = (rad.sin(), -rad.cos());
-        let grad_len = (w * ux.abs() + h * uy.abs()).max(1.);
-        let half_len = grad_len * 0.5;
-        let steps = 28usize;
-        let step_px = grad_len / steps as f32;
-        for i in 0..steps {
-            let t_mid = (i as f32 + 0.5) / steps as f32;
-            let color = sample_stop_color(stops, t_mid);
-            if color & 255 == 0 {
-                continue;
-            }
-            let d0 = -half_len + i as f32 * step_px - 0.6;
-            let d1 = -half_len + (i + 1) as f32 * step_px + 0.6;
-            let mut band = clip_polygon_half_plane(&poly, cx, cy, ux, uy, d0, true);
-            band = clip_polygon_half_plane(&band, cx, cy, ux, uy, d1, false);
-            if band.len() < 3 {
-                continue;
-            }
-            let mut builder = PathBuilder::fill().with_style(PathStyle::Fill(FillOptions {
-                fill_rule: FillRule::NonZero,
-            }));
-            builder.move_to(point(px(band[0].0), px(band[0].1)));
-            for &(x, y) in &band[1..] {
-                builder.line_to(point(px(x), px(y)));
-            }
-            builder.close();
-            if let Ok(path) = builder.build() {
-                items.push((clip, Primitive::Path(path, rgba(color).into())));
-            }
-        }
+        gradient::emit_linear_gradient(items, clip, bounds, angle, stops, cr);
     }
 
     pub fn paint(
@@ -980,8 +759,8 @@ impl GpuiBackend {
         window: &mut Window,
         cx: &mut App,
     ) {
-        for (bounds, item) in &self.items {
-            window.with_content_mask(Some(ContentMask { bounds: *bounds }), |window| match item {
+        for (index, (bounds, item)) in self.items.iter().enumerate() {
+            let mut paint = |window: &mut Window| match item {
                 Primitive::Quad(q) => window.paint_quad(q.clone()),
                 Primitive::DropShadow(b, cr, shadow) => {
                     window.paint_drop_shadows(*b, *cr, std::slice::from_ref(shadow));
@@ -1041,7 +820,17 @@ impl GpuiBackend {
                 Primitive::BrokenImage(b, radii, alt, fallback) => {
                     placeholder(*b, *radii, alt, fallback, theme, window, cx);
                 }
-            });
+            };
+            if let Some(bands) = self.masks.get(index) {
+                for band in bands {
+                    let bounds = band.intersect(bounds);
+                    if !bounds.is_empty() {
+                        window.with_content_mask(Some(ContentMask { bounds }), &mut paint);
+                    }
+                }
+            } else {
+                window.with_content_mask(Some(ContentMask { bounds: *bounds }), paint);
+            }
         }
     }
 }

@@ -12,7 +12,7 @@ use std::{
     borrow::Cow,
     collections::{HashMap, VecDeque},
     io::Cursor,
-    sync::{Arc, Condvar, LazyLock, Mutex},
+    sync::{Arc, Condvar, LazyLock, Mutex, Weak},
 };
 
 const MIB: usize = 1 << 20;
@@ -26,47 +26,146 @@ static CACHE: LazyLock<(Mutex<Cache>, Condvar)> = LazyLock::new(Default::default
 
 #[derive(Default)]
 struct Cache {
-    items: VecDeque<ImageData>,
-    inflight: Vec<ResourceId>,
-    used: usize,
+    items: VecDeque<(Stamp, ImageData)>,
+    // A GPUI frame may still hold the previous scene when the worker releases
+    // its tab. Share and charge those pixels without extending their lifetime.
+    pinned: HashMap<ResourceId, Weak<Vec<u8>>>,
+    inflight: HashMap<ResourceId, (Stamp, usize, usize)>,
+    resident: usize,
+    peak: usize,
     reserved: usize,
     scratch: usize,
 }
 impl Cache {
+    fn trim(&mut self) {
+        self.pinned.retain(|_, pixels| pixels.strong_count() > 0);
+        for (_, image) in self.items.drain(..) {
+            if Arc::strong_count(&image.rgba) > 1 {
+                self.pinned.insert(image.id, Arc::downgrade(&image.rgba));
+            }
+        }
+        self.resident = 0;
+    }
+
+    fn lookup(&mut self, owner: Stamp, id: &ResourceId) -> Option<ImageData> {
+        let image = if let Some(i) = self.items.iter().position(|(_, im)| &im.id == id) {
+            self.items.remove(i).unwrap().1
+        } else {
+            let rgba = self.pinned.remove(id)?.upgrade()?;
+            self.resident += rgba.capacity();
+            ImageData {
+                id: id.clone(),
+                rgba,
+            }
+        };
+        self.items.push_back((owner, image.clone()));
+        Some(image)
+    }
+
+    fn used(&self) -> usize {
+        self.resident
+            + self
+                .pinned
+                .values()
+                .filter_map(Weak::upgrade)
+                .map(|v| v.capacity())
+                .sum::<usize>()
+    }
+
     fn evict(&mut self, limit: usize) {
-        while self.used + self.reserved > limit {
+        self.pinned.retain(|_, pixels| pixels.strong_count() > 0);
+        let pinned = self.used() - self.resident;
+        while self.resident + pinned + self.reserved > limit {
             let Some(i) = self
                 .items
                 .iter()
-                .position(|v| Arc::strong_count(&v.rgba) == 1)
+                .position(|(_, v)| Arc::strong_count(&v.rgba) == 1)
             else {
                 break;
             };
-            self.used -= self.items.remove(i).unwrap().rgba.capacity();
+            self.resident -= self.items.remove(i).unwrap().1.rgba.capacity();
         }
+    }
+
+    fn pool(&self) -> HtmlPoolMetrics {
+        let mut pool = HtmlPoolMetrics {
+            used_bytes: self.resident as u64,
+            reserved_bytes: self.reserved as u64,
+            peak_bytes: self.peak as u64,
+            ..Default::default()
+        };
+        for (_, value) in &self.items {
+            // Do not count the LRU's own Arc as an external reference.
+            let refs = Arc::strong_count(&value.rgba) - 1;
+            pool.active_refs += refs;
+            if refs == 0 {
+                pool.evictable_bytes += value.rgba.capacity() as u64;
+            }
+        }
+        for pixels in self.pinned.values().filter_map(Weak::upgrade) {
+            pool.used_bytes += pixels.capacity() as u64;
+            pool.active_refs += Arc::strong_count(&pixels) - 1;
+        }
+        pool
+    }
+
+    fn release(&mut self, id: &ResourceId) -> Stamp {
+        let (owner, bytes, scratch) = self.inflight.remove(id).expect("decode reservation");
+        self.reserved -= bytes;
+        self.scratch -= scratch;
+        CACHE.1.notify_all();
+        owner
     }
 }
 
 pub(crate) fn trim() {
-    CACHE.0.lock().unwrap().evict(0);
+    CACHE.0.lock().unwrap().trim();
 }
 
-pub(crate) fn live_bytes() -> usize {
-    CACHE.0.lock().unwrap().used
+pub(crate) fn pool() -> (HtmlPoolMetrics, u64) {
+    let cache = CACHE.0.lock().unwrap();
+    (cache.pool(), cache.scratch as u64)
 }
 
-struct Reservation {
-    id: ResourceId,
-    bytes: usize,
-    scratch: usize,
+/// Live references are reported by their owning scenes. Unpinned entries
+/// retain the last requesting owner until eviction.
+pub(crate) fn cached_usage(session: u64, rows: &mut Vec<HtmlResourceUsage>) {
+    let cache = CACHE.0.lock().unwrap();
+    for &(stamp, ref image) in &cache.items {
+        if stamp.session == session && Arc::strong_count(&image.rgba) == 1 {
+            rows.push(HtmlResourceUsage {
+                stamp,
+                resource: HtmlResource::Decoded(image.id.clone()),
+                bytes: image.rgba.capacity() as u64,
+                reserved: false,
+                evictable: true,
+            });
+        }
+    }
+    for (id, &(stamp, bytes, scratch)) in &cache.inflight {
+        if stamp.session == session {
+            for (resource, size) in [
+                (HtmlResource::Decoded(id.clone()), bytes),
+                (HtmlResource::Scratch(id.clone()), scratch),
+            ] {
+                rows.push(HtmlResourceUsage {
+                    stamp,
+                    resource,
+                    bytes: size as u64,
+                    reserved: true,
+                    evictable: false,
+                });
+            }
+        }
+    }
 }
+
+struct Reservation(Option<ResourceId>);
 impl Drop for Reservation {
     fn drop(&mut self) {
-        let mut c = CACHE.0.lock().unwrap();
-        c.inflight.retain(|id| id != &self.id);
-        c.reserved -= self.bytes;
-        c.scratch -= self.scratch;
-        CACHE.1.notify_all();
+        if let Some(id) = self.0.take() {
+            CACHE.0.lock().unwrap().release(&id);
+        }
     }
 }
 
@@ -246,6 +345,7 @@ fn decode(
     data: &[u8],
     expected_format: Option<ImageFormat>,
     domain: u64,
+    owner: Stamp,
     rect: Rect,
     scale: f32,
     config: &HtmlConfig,
@@ -293,16 +393,14 @@ fn decode(
             "image scratch {scratch}, decoded {bytes}"
         )));
     }
-    let _guard = {
+    let mut reservation = {
         let mut c = CACHE.0.lock().unwrap();
         loop {
-            if let Some(i) = c.items.iter().position(|im| im.id == id) {
-                let found = c.items.remove(i).unwrap();
-                c.items.push_back(found.clone());
+            if let Some(found) = c.lookup(owner, &id) {
                 return Ok(found);
             }
             if c.inflight.len() < config.resources.max_parallel_decodes
-                && !c.inflight.contains(&id)
+                && !c.inflight.contains_key(&id)
                 && c.scratch.saturating_add(scratch) <= temp
             {
                 break;
@@ -310,17 +408,15 @@ fn decode(
             c = CACHE.1.wait(c).unwrap();
         }
         c.evict(budget - bytes);
-        if c.used.saturating_add(c.reserved).saturating_add(bytes) > budget {
+        let used = c.used();
+        if used.saturating_add(c.reserved).saturating_add(bytes) > budget {
             return Err(HtmlError::ResourceLimit("image cache".into()));
         }
-        c.inflight.push(id.clone());
+        c.inflight.insert(id.clone(), (owner, bytes, scratch));
         c.reserved += bytes;
         c.scratch += scratch;
-        Reservation {
-            id: id.clone(),
-            bytes,
-            scratch,
-        }
+        c.peak = c.peak.max(used + c.reserved);
+        Reservation(Some(id.clone()))
     };
     // Decode only the static first frame with the sniffed and validated format.
     let mut decoder = ImageReader::with_format(Cursor::new(data), format);
@@ -342,8 +438,12 @@ fn decode(
         rgba: Arc::new(rgba.into_raw()),
     };
     let mut c = CACHE.0.lock().unwrap();
-    c.used += value.rgba.capacity();
-    c.items.push_back(value.clone());
+    // Atomically transfer the reservation. Observers never count both the
+    // reservation and committed pixel allocation.
+    let owner = c.release(&reservation.0.take().unwrap());
+    c.resident += value.rgba.capacity();
+    c.peak = c.peak.max(c.used() + c.reserved);
+    c.items.push_back((owner, value.clone()));
     Ok(value)
 }
 
@@ -423,6 +523,7 @@ pub(crate) fn populate(
                 &loaded.bytes,
                 loaded.expected_format,
                 domain,
+                scene.header.stamp,
                 rect,
                 scale,
                 config,
@@ -666,6 +767,7 @@ mod tests {
                 bytes.get_ref(),
                 None,
                 domain,
+                Stamp::default(),
                 Rect {
                     width: 5.,
                     height: 2.,
@@ -682,6 +784,104 @@ mod tests {
         assert!(Arc::ptr_eq(&a.rgba, &b.rgba));
         assert_ne!(a.id, c.id);
         assert_eq!(a.rgba.len(), 40);
+    }
+
+    #[test]
+    fn image_pool_counts_external_references_and_evictable_capacity() {
+        let stamp = Stamp {
+            session: 4,
+            tab: 3,
+            generation: 41,
+            ..Default::default()
+        };
+        let image = ImageData {
+            id: ResourceId {
+                domain: 4,
+                digest: [1; 32],
+                width: 2,
+                height: 2,
+                generation: 0,
+            },
+            rgba: Arc::new(Vec::with_capacity(64)),
+        };
+        let bytes = image.rgba.capacity();
+        let mut cache = Cache {
+            items: VecDeque::from([(stamp, image.clone())]),
+            resident: bytes,
+            reserved: 8,
+            peak: bytes + 8,
+            ..Default::default()
+        };
+        let mut scene = SceneSnapshot::default();
+        scene.header.stamp = stamp;
+        scene.images.insert("a.png".into(), image.clone());
+        scene.images.insert("b.png".into(), image);
+        let mut rows = Vec::new();
+        crate::budget::image_usage(&scene, &mut rows);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].bytes, bytes as u64);
+        assert_eq!(rows[0].stamp, stamp);
+        let metrics = cache.pool();
+        assert_eq!(metrics.active_refs, 2);
+        assert_eq!(metrics.used_bytes, bytes as u64);
+        assert_eq!(metrics.reserved_bytes, 8);
+        assert_eq!(metrics.evictable_bytes, 0);
+        cache.evict(0);
+        assert_eq!(cache.used(), bytes);
+        drop(scene);
+        assert_eq!(cache.pool().evictable_bytes, bytes as u64);
+        cache.evict(0);
+        assert_eq!(cache.pool().used_bytes, 0);
+        assert_eq!(cache.pool().peak_bytes, (bytes + 8) as u64);
+    }
+
+    #[test]
+    fn close_drops_last_pixels_after_the_ui_releases_its_frame() {
+        let frame = ImageData {
+            id: ResourceId {
+                domain: 17,
+                digest: [2; 32],
+                width: 32,
+                height: 32,
+                generation: 0,
+            },
+            rgba: Arc::new(vec![0; 32 * 32 * 4]),
+        };
+        let bytes = frame.rgba.capacity();
+        let id = frame.id.clone();
+        let pixels = Arc::downgrade(&frame.rgba);
+        let mut cache = Cache {
+            items: VecDeque::from([(Stamp::default(), frame.clone())]),
+            resident: bytes,
+            ..Default::default()
+        };
+
+        // Worker release arrives before GPUI retires the mouse handlers
+        // that reference the last frame. The bytes are still in use.
+        cache.trim();
+        assert_eq!(cache.pool().active_refs, 1);
+        assert_eq!(cache.pool().used_bytes, bytes as u64);
+        assert_eq!(cache.pool().evictable_bytes, 0);
+        cache.evict(0);
+        assert_eq!(cache.used(), bytes);
+
+        let other = Stamp {
+            session: 2,
+            ..Default::default()
+        };
+        let reused = cache.lookup(other, &id).expect("same-domain reuse");
+        assert!(Arc::ptr_eq(&reused.rgba, &frame.rgba));
+        assert_eq!(cache.used(), bytes);
+        assert_eq!(cache.pool().active_refs, 2);
+        drop(frame);
+        cache.trim();
+        drop(reused);
+        // Reclamation is synchronous with the final owner dropping its Arc.
+        // No status read, cache trim, new decode or frame is required.
+        assert!(pixels.upgrade().is_none());
+        assert_eq!(cache.pool().used_bytes, 0);
+        assert_eq!(cache.pool().active_refs, 0);
+        assert!(cache.lookup(other, &id).is_none());
     }
 
     #[test]
@@ -954,6 +1154,7 @@ mod tests {
                 &big_png,
                 None,
                 next_domain(),
+                Stamp::default(),
                 Rect {
                     width: 64.,
                     height: 64.,
@@ -1154,6 +1355,7 @@ mod tests {
                 &corrupt_png,
                 None,
                 next_domain(),
+                Stamp::default(),
                 Rect {
                     width: 120.,
                     height: 80.,
@@ -1169,6 +1371,7 @@ mod tests {
                 &header_only_gif,
                 None,
                 next_domain(),
+                Stamp::default(),
                 Rect {
                     width: 120.,
                     height: 80.,

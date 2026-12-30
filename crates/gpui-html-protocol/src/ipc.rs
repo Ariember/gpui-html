@@ -12,9 +12,28 @@ const SCENE: usize = 4 * 1024 * 1024;
 const MAGIC: [u8; 8] = *b"GPHT\x01\x00\x00\x00"; // protocol 1.0
 const HEADER: usize = 72;
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EventContext {
+    pub client_x: f32,
+    pub client_y: f32,
+    pub ctrl_key: bool,
+    pub shift_key: bool,
+    pub alt_key: bool,
+    pub meta_key: bool,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NestedScroll {
+    pub node: NodeKey,
+    pub dx: f32,
+    pub dy: f32,
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScriptEvent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<EventContext>,
     pub node: NodeKey,
     pub kind: String,
     pub value: String,
@@ -37,6 +56,10 @@ pub struct Render {
     pub event: Option<ScriptEvent>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub find: Option<(String, usize)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scroll: Option<NestedScroll>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pointer: Option<(NodeKey, bool)>,
     pub ack: Option<u64>,
 }
 #[derive(Serialize, Deserialize)]

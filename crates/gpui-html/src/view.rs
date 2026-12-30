@@ -13,6 +13,7 @@ use std::{
     cell::RefCell,
     rc::Rc,
     sync::{Arc, Weak},
+    time::{Duration, Instant},
 };
 
 /// A lightweight description of one session tab in the existing Kit window.
@@ -98,7 +99,9 @@ impl Prepared {
 /// A single immutable scene and its projected UI state, held for one GPUI frame.
 pub struct Frame {
     scale: f32,
+    upload: Option<Duration>,
     status: Option<String>,
+    preview: Option<Bounds<Pixels>>,
     scene: Option<Arc<SceneSnapshot>>,
     hit: Hitbox,
     theme: HtmlTheme,
@@ -130,6 +133,7 @@ impl Element for HtmlView {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Div) {
+        let started = Instant::now();
         // Use Kit's native focus registration and tab order for this single
         // element. Its content never participates in the outer layout.
         let mut host = div()
@@ -141,6 +145,7 @@ impl Element for HtmlView {
                 .request_layout(id, inspector, window, cx, |style, window, cx| {
                     window.request_layout(style, [], cx)
                 });
+        self.session.read(cx).record_ui_task(started);
         (layout, host)
     }
 
@@ -153,6 +158,7 @@ impl Element for HtmlView {
         window: &mut Window,
         cx: &mut App,
     ) -> Frame {
+        let started = Instant::now();
         let tab = self.tab;
         let session = self.session.read(cx);
         let generation = session.generation(tab);
@@ -161,6 +167,8 @@ impl Element for HtmlView {
             Some(TabState::Loading | TabState::Active)
         );
         let scene = session.scene(tab);
+        let miniature = scene.is_none().then(|| session.thumbnail(tab)).flatten();
+        let mut preview = None;
         let view = session.viewport(tab);
         let status = scene.is_none().then(|| {
             session.error(tab).map_or_else(
@@ -266,14 +274,49 @@ impl Element for HtmlView {
                         .register(&state.selection, hit.clone(), scroll, window, cx);
                 }
                 backend
+            } else if let Some(small) = &miniature {
+                // Loading-only. No selection registration, handlers, semantic
+                // nodes or first-visible acknowledgement for a thumbnail.
+                let mut v = small.viewport;
+                v.zoom = v
+                    .zoom
+                    .min(f32::from(bounds.size.width) / v.width)
+                    .min(f32::from(bounds.size.height) / v.height);
+                let extent = size(px(v.width * v.zoom), px(v.height * v.zoom));
+                let b = Bounds::new(
+                    bounds.center() - point(extent.width / 2., extent.height / 2.),
+                    extent,
+                );
+                preview = Some(b);
+                let projection = Projection {
+                    bounds: b,
+                    clip: clip.intersect(&b),
+                    transform: Transform::for_view(b, v),
+                    scale,
+                    budget,
+                };
+                Prepared::get_or_prepare(&mut state.prepared, small, projection, || {
+                    GpuiBackend::prepare(
+                        small,
+                        projection.transform,
+                        projection.clip,
+                        &mut state.images,
+                        budget,
+                        window,
+                        cx,
+                    )
+                })
             } else {
                 state.prepared = None;
                 state.images.retain(&Default::default(), window);
                 Rc::default()
             };
+            self.session.read(cx).record_ui_task(started);
             Frame {
                 scale,
+                upload: state.images.take_upload(),
                 status,
+                preview,
                 scene,
                 hit,
                 theme,
@@ -298,6 +341,7 @@ impl Element for HtmlView {
         if bounds.intersect(&frame.hit.content_mask.bounds).is_empty() {
             return;
         }
+        let paint_started = Instant::now();
         host.interactivity().paint(
             id,
             inspector,
@@ -309,7 +353,16 @@ impl Element for HtmlView {
                 window.with_content_mask(Some(ContentMask { bounds }), |window| {
                     window.paint_quad(fill(bounds, rgba(frame.theme.background)));
                     let Some(scene) = &frame.scene else {
-                        if let Some(status) = &frame.status {
+                        if let Some(b) = frame.preview {
+                            window.paint_quad(outline(
+                                b.dilate(px(1.)),
+                                rgba(frame.theme.border),
+                                BorderStyle::Solid,
+                            ));
+                            window.with_content_mask(Some(ContentMask { bounds: b }), |window| {
+                                frame.backend.paint(None, None, &frame.theme, window, cx);
+                            });
+                        } else if let Some(status) = &frame.status {
                             paint::placeholder(
                                 bounds,
                                 Corners::default(),
@@ -328,6 +381,7 @@ impl Element for HtmlView {
                     frame
                         .backend
                         .paint(selected, matches.as_deref(), &frame.theme, window, cx);
+                    let submitted = Instant::now();
                     let target = input::Target {
                         session: self.session.downgrade(),
                         state: frame.interaction.clone(),
@@ -339,7 +393,9 @@ impl Element for HtmlView {
                         transform: frame.transform,
                     };
                     target.bind(&frame.theme, window, cx);
-                    self.session.update(cx, |s, _| s.painted(self.tab, header));
+                    self.session.update(cx, |s, _| {
+                        s.frame_submitted(header, paint_started, submitted, frame.upload.take());
+                    });
                 });
             },
         );

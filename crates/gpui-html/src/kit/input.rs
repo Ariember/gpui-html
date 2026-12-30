@@ -4,11 +4,17 @@ use super::{
     scroll::Thumb,
     selection::Lines,
 };
-use crate::HtmlSession;
+mod popup;
+use crate::{
+    HtmlSession,
+    ipc::{EventContext, ScriptEvent},
+};
+use gpui_html_protocol::NestedThumb;
 use gpui_html_protocol::{
     HitRegion, HtmlTheme, NodeKey, SceneHeader, SceneSnapshot, SemanticKind, Viewport,
 };
 use gpui_kit::*;
+use popup::Popup;
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -43,6 +49,9 @@ fn expand_click(text: &str, at: usize, clicks: usize) -> Option<std::ops::Range<
 #[derive(Default)]
 pub(crate) struct Interaction {
     press: Option<Press>,
+    popup: Option<Popup>,
+    hovered: Option<NodeKey>,
+    preview: Option<String>,
     pub(super) focused: Option<NodeKey>,
     pub(super) editor: Option<Editor>,
 }
@@ -54,6 +63,7 @@ struct Press {
     node: Option<NodeKey>,
     anchor: Option<usize>,
     thumb: Option<(Thumb, Viewport)>,
+    nested: Option<NestedThumb>,
     dragged: bool,
 }
 
@@ -94,12 +104,14 @@ impl Target {
             matches!(
                 hit.kind,
                 SemanticKind::Button | SemanticKind::Input | SemanticKind::Link
-            ) && self.hit.bounds.intersects(
-                &self
-                    .transform
-                    .bounds(hit.rect)
-                    .intersect(&self.transform.bounds(hit.clip)),
-            ) && seen.insert(hit.node)
+            ) && !hit.disabled
+                && self.hit.bounds.intersects(
+                    &self
+                        .transform
+                        .bounds(hit.rect)
+                        .intersect(&self.transform.bounds(hit.clip)),
+                )
+                && seen.insert(hit.node)
         })
     }
 
@@ -120,7 +132,9 @@ impl Target {
             .filter(|old| self.scene.hits.iter().any(|hit| hit.node == *old))
             && session.is_interactive(tab)
         {
-            if let Some(editor) = state.editor.take() {
+            if let Some(editor) = state.editor.take()
+                && editor.modified
+            {
                 session.input(tab, old, "change".into(), editor.value, cx);
             }
             session.input(tab, old, "blur".into(), String::new(), cx);
@@ -129,8 +143,8 @@ impl Target {
         if let Some(hit) = next {
             state.focused = Some(hit.node);
             if session.is_interactive(tab) {
-                if hit.kind == SemanticKind::Input {
-                    state.editor = Some(Editor::new(&hit.label));
+                if hit.edit.is_some() {
+                    state.editor = Some(Editor::from_hit(hit));
                 }
                 session.input(tab, hit.node, "focus".into(), String::new(), cx);
             }
@@ -171,7 +185,7 @@ impl Target {
                         accent,
                         BorderStyle::Solid,
                     ));
-                    if hit.kind == SemanticKind::Input && session.read(cx).is_interactive(tab) {
+                    if hit.edit.is_some() && session.read(cx).is_interactive(tab) {
                         NativeInput::install(
                             self.clone(),
                             hit.node,
@@ -190,23 +204,32 @@ impl Target {
             tint.a *= 0.55;
             window.paint_quad(fill(thumb.bounds, tint).corner_radii(px(4.)));
         }
+        self.paint_feedback(colors, window, cx);
         let target = self.clone();
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-            if phase.bubble() && event.button == MouseButton::Left && target.hit.is_hovered(window)
-            {
+            if !phase.bubble() {
+                return;
+            }
+            if target.popup_down(event, window, cx) {
+                return;
+            }
+            if event.button == MouseButton::Left && target.hit.is_hovered(window) {
                 target.down(event, window, cx);
             }
         });
         let target = self.clone();
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
-            if phase.bubble() && event.dragging() && target.hit.is_hovered(window) {
-                target.drag(event.position, cx);
+            if phase.bubble() {
+                target.hover(event.position, window, cx);
+                if event.dragging() && target.state.borrow().press.is_some() {
+                    target.drag(event.position, window, cx);
+                }
             }
         });
         let target = self.clone();
         window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
             if phase.bubble() && event.button == MouseButton::Left {
-                target.up(event.position, window, cx);
+                target.up(event, window, cx);
             }
         });
         let target = self.clone();
@@ -234,11 +257,14 @@ impl Target {
                 && let Some(hit) = self.focused()
             {
                 session.update(cx, |s, cx| {
-                    s.input(
+                    s.dispatch(
                         tab,
-                        hit.node,
-                        "keyup".into(),
-                        event.keystroke.key.clone(),
+                        ScriptEvent {
+                            node: hit.node,
+                            kind: "keyup".into(),
+                            value: event.keystroke.key.clone(),
+                            meta: Some(event_meta(event.keystroke.modifiers)),
+                        },
                         cx,
                     )
                 });
@@ -254,7 +280,20 @@ impl Target {
         session.read(cx).focus_handle().focus(window, cx);
         let thumb = Thumb::visible(self.hit.bounds, &self.scene, self.viewport)
             .find(|t| t.bounds.dilate(px(2.)).contains(&event.position));
-        let hit = self.hit_at(event.position);
+        let nested = self
+            .scene
+            .thumbs
+            .iter()
+            .rev()
+            .find(|t| {
+                self.transform
+                    .bounds(t.rect)
+                    .dilate(px(3.))
+                    .intersect(&self.transform.bounds(t.clip))
+                    .contains(&event.position)
+            })
+            .cloned();
+        let hit = self.hit_at(event.position).filter(|h| !h.disabled);
         let anchor = self
             .selectable
             .then(|| self.lines.offset(event.position))
@@ -269,10 +308,12 @@ impl Target {
             node: hit.map(|h| h.node),
             anchor,
             thumb: thumb.map(|t| (t, self.viewport)),
+            nested: nested.clone(),
             dragged: expanded.is_some(),
         });
-        if thumb.is_none() {
+        if thumb.is_none() && nested.is_none() {
             session.update(cx, |s, cx| {
+                s.pointer_state(tab, hit.map(|h| (h.node, true)));
                 self.move_focus(
                     hit.filter(|h| {
                         matches!(
@@ -283,20 +324,26 @@ impl Target {
                     s,
                     cx,
                 );
+                if let Some(editor) = self.state.borrow_mut().editor.as_mut() {
+                    editor.mouse_down(event.position, event.click_count, event.modifiers.shift);
+                    window.notify_text_selection_changed(&s.focus_handle());
+                }
                 if self.selectable {
                     s.select(tab, expanded, cx);
                 }
+                cx.notify();
             });
         }
         cx.stop_propagation();
     }
 
-    fn drag(&self, pos: Point<Pixels>, cx: &mut App) {
+    fn drag(&self, pos: Point<Pixels>, window: &mut Window, cx: &mut App) {
         let Some(session) = self.current(cx) else {
             return;
         };
         let mut state = self.state.borrow_mut();
-        let Some(press) = &mut state.press else {
+        let Interaction { press, editor, .. } = &mut *state;
+        let Some(press) = press.as_mut() else {
             return;
         };
         if press.header.stamp != self.scene.header.stamp {
@@ -306,12 +353,30 @@ impl Target {
         if let Some((thumb, v)) = press.thumb {
             let (x, y) = thumb.drag(press.start, v, pos);
             session.update(cx, |s, cx| s.scroll_to(tab, x, y, cx));
+        } else if let Some(thumb) = &mut press.nested {
+            let delta = pos - press.start;
+            let pixels = if thumb.vertical { delta.y } else { delta.x };
+            let movement = drag_thumb(thumb, f32::from(pixels) / press.viewport.zoom);
+            press.start = pos;
+            if movement != 0. {
+                let (dx, dy) = if thumb.vertical {
+                    (0., movement)
+                } else {
+                    (movement, 0.)
+                };
+                session.update(cx, |s, cx| s.scroll_nested(tab, thumb.node, dx, dy, cx));
+            }
         } else {
             if (press.start.x - pos.x).abs() + (press.start.y - pos.y).abs() < px(3.) {
                 return;
             }
             press.dragged = true;
-            if let (Some(a), Some(b)) = (press.anchor, self.lines.offset(pos)) {
+            if let Some(editor) = editor {
+                if editor.mouse_drag(pos) {
+                    window.notify_text_selection_changed(&session.read(cx).focus_handle());
+                    session.update(cx, |_, cx| cx.notify());
+                }
+            } else if let (Some(a), Some(b)) = (press.anchor, self.lines.offset(pos)) {
                 let range = a.min(b)..a.max(b);
                 if self.scene.text.get(range.clone()).is_some() {
                     session.update(cx, |s, cx| {
@@ -323,12 +388,25 @@ impl Target {
         cx.stop_propagation();
     }
 
-    fn up(&self, pos: Point<Pixels>, window: &Window, cx: &mut App) {
+    fn up(&self, event: &MouseUpEvent, window: &Window, cx: &mut App) {
+        let pos = event.position;
         let Some(press) = self.state.borrow_mut().press.take() else {
             return;
         };
-        if press.header.stamp != self.scene.header.stamp
-            || press.header.scroll_epoch != self.scene.header.scroll_epoch
+        if let Some(editor) = self.state.borrow_mut().editor.as_mut() {
+            editor.mouse_up();
+        }
+        if let Some(session) = self.current(cx) {
+            let hovered = self.state.borrow().hovered.map(|n| (n, false));
+            session.update(cx, |s, cx| {
+                s.pointer_state(self.scene.header.stamp.tab, hovered);
+                cx.notify();
+            });
+        }
+        if press.nested.is_some()
+            || press.header.stamp != self.scene.header.stamp
+            || (!self.scene.pointer_styles
+                && press.header.scroll_epoch != self.scene.header.scroll_epoch)
             || press.viewport != self.viewport
             || press.thumb.is_some()
             || press.dragged
@@ -342,7 +420,27 @@ impl Target {
         {
             let header = self.scene.header;
             session.update(cx, |s, cx| {
-                s.click(header.stamp.tab, header, hit.clone(), cx)
+                let tab = header.stamp.tab;
+                if s.is_interactive(tab) && !hit.disabled && !hit.choices.is_empty() {
+                    self.open_select(hit, cx);
+                } else if s.is_interactive(tab) && hit.href.is_none() {
+                    let (x, y) = self.transform.inverse(pos);
+                    let mut meta = event_meta(event.modifiers);
+                    meta.client_x = x - self.viewport.scroll_x;
+                    meta.client_y = y - self.viewport.scroll_y;
+                    s.dispatch(
+                        tab,
+                        ScriptEvent {
+                            node: hit.node,
+                            kind: "click".into(),
+                            value: String::new(),
+                            meta: Some(meta),
+                        },
+                        cx,
+                    )
+                } else {
+                    s.click(tab, header, hit.clone(), cx)
+                }
             });
             cx.stop_propagation();
         }
@@ -360,8 +458,23 @@ impl Target {
         if event.modifiers.shift && dx == 0. {
             std::mem::swap(&mut dx, &mut dy);
         }
-        if !session.read(cx).is_interactive(tab)
-            && let Some(hit) = self.hit_at(event.position)
+        let focused = self.state.borrow().focused;
+        if self.popup_scroll(dy, cx) {
+            cx.stop_propagation();
+            return;
+        }
+        if let Some(hit) = self.hit_at(event.position)
+            && hit.edit.is_some()
+            && focused == Some(hit.node)
+            && self
+                .state
+                .borrow_mut()
+                .editor
+                .as_mut()
+                .is_some_and(|e| e.scroll(dx, dy))
+        {
+            session.update(cx, |_, cx| cx.notify());
+        } else if let Some(hit) = self.hit_at(event.position)
             && hit.nested_scroll
         {
             session.update(cx, |s, cx| s.scroll_nested(tab, hit.node, dx, dy, cx));
@@ -385,6 +498,9 @@ impl Target {
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
         let primary = modifiers.secondary(cx);
+        if self.popup_key(key, cx) {
+            return true;
+        }
         if modifiers.alt || event.prefer_character_input {
             return false;
         }
@@ -410,7 +526,20 @@ impl Target {
                     return true;
                 }
                 if s.is_interactive(tab) {
-                    s.input(tab, hit.node, "keydown".into(), key.to_owned(), cx);
+                    s.dispatch(
+                        tab,
+                        ScriptEvent {
+                            node: hit.node,
+                            kind: "keydown".into(),
+                            value: key.to_owned(),
+                            meta: Some(event_meta(modifiers)),
+                        },
+                        cx,
+                    );
+                    if !hit.choices.is_empty() && matches!(key, "enter" | "space" | "down" | "up") {
+                        self.open_select(hit, cx);
+                        return true;
+                    }
                     if let Some(editor) = &mut self.state.borrow_mut().editor {
                         return editor.key(&event.keystroke, hit.node, tab, s, window, cx);
                     }
@@ -458,8 +587,37 @@ impl Target {
     }
 }
 
+fn event_meta(m: Modifiers) -> EventContext {
+    EventContext {
+        ctrl_key: m.control,
+        shift_key: m.shift,
+        alt_key: m.alt,
+        meta_key: m.platform,
+        ..Default::default()
+    }
+}
+
+fn drag_thumb(thumb: &mut NestedThumb, delta: f32) -> f32 {
+    let old = thumb.offset;
+    thumb.offset = (old + delta * thumb.maximum / thumb.travel).clamp(0., thumb.maximum);
+    thumb.offset - old
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn nested_thumb_clamps_deltas_without_scrolling_its_parent() {
+        let mut thumb = super::NestedThumb {
+            maximum: 300.,
+            offset: 20.,
+            travel: 60.,
+            ..Default::default()
+        };
+        assert_eq!(super::drag_thumb(&mut thumb, 10.), 50.);
+        assert_eq!(super::drag_thumb(&mut thumb, 90.), 230.);
+        assert_eq!(super::drag_thumb(&mut thumb, 10.), 0.);
+        assert_eq!(super::drag_thumb(&mut thumb, -100.), -300.);
+    }
     use super::expand_click;
 
     #[test]

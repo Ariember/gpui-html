@@ -1,12 +1,15 @@
 //! Parley's UTF-8 text, including its own whitespace collapsing, is the source
 //! of truth for copy and search. Glyph ids never cross the rendering boundary.
 use super::font_match::resolve_font_stack;
+use super::paint_sink::transform::{self, Matrix};
+mod inline;
 use blitz_dom::{
     BaseDocument, Node,
     node::{ListItemLayoutPosition, Marker, TextBrush},
     util::ToColorColor,
 };
 use gpui_html_protocol::*;
+use inline::{Edge, InlineExtent, LineSpacing};
 use parley::{Layout, Line};
 use std::{
     collections::{HashMap, HashSet},
@@ -22,13 +25,8 @@ use style::properties::generated::longhands::{
 use style::values::computed::{
     CSSPixelLength, Length, Overflow, TextDecorationLine, font::FontStyle,
 };
-use style::values::generics::{color::GenericColor, image::GenericImage, position::GenericInset};
-use style::values::specified::{
-    BorderStyle,
-    box_::{DisplayInside, DisplayOutside},
-    text::TextOverflowSide,
-    ui::PointerEvents,
-};
+use style::values::generics::{color::GenericColor, position::GenericInset};
+use style::values::specified::{text::TextOverflowSide, ui::PointerEvents};
 use unicode_segmentation::UnicodeSegmentation;
 
 type Point = (f64, f64);
@@ -112,9 +110,32 @@ struct PositionedNode {
 #[derive(Clone, Copy)]
 struct ClipNode {
     parent: Option<usize>,
+    radii: [f32; 4],
+    transform: Option<usize>,
     rect: Rect,
     scroll_scope: Option<usize>,
     positioned_root: Option<usize>,
+}
+
+struct ResolvedClip {
+    bounds: Rect,
+    rounded: Vec<RoundedClip>,
+}
+
+fn project_corners(rect: Rect, radii: [f32; 4], matrix: Option<Matrix>) -> Option<RoundedClip> {
+    if radii == [0.; 4] {
+        return None;
+    }
+    let scale = match matrix {
+        None => 1.,
+        Some(m) if m.m12 == 0. && m.m21 == 0. && m.m11 > 0. && m.m22 > 0. => m.m11.min(m.m22),
+        // The paint traversal diagnoses non-axis-aligned clip envelopes.
+        Some(_) => return None,
+    };
+    Some(RoundedClip {
+        rect,
+        radii: radii.map(|r| r * scale),
+    })
 }
 
 #[derive(Clone, Copy, Default)]
@@ -150,6 +171,7 @@ struct AnchorPos {
 #[derive(Clone, Copy)]
 struct Block {
     node: usize,
+    transform: Option<usize>,
     origin: Point,
     clip: Option<usize>,
     scroll_scope: Option<usize>,
@@ -171,6 +193,7 @@ struct LineRef {
 
 struct BoxRef {
     node: usize,
+    transform: Option<usize>,
     rect: Rect,
     clip: Option<usize>,
     scroll_scope: Option<usize>,
@@ -185,11 +208,14 @@ pub(crate) struct LayoutIndex {
     positioned_lines: Vec<LineRef>,
     scroll_scopes: Vec<ScrollScope>,
     clips: Vec<ClipNode>,
+    pub(super) transforms: Vec<transform::Scope>,
     blocks: Vec<Block>,
     boxes: Vec<BoxRef>,
     positioned: Vec<PositionedNode>,
     offsets: Vec<(usize, f32, Option<usize>)>,
-    inline_line_ranges: HashMap<(usize, usize), (usize, usize)>,
+    inlines: HashMap<(usize, usize), InlineExtent>,
+    inline_spacing: HashMap<(usize, usize), LineSpacing>,
+    pub(super) inline_shifts: HashMap<usize, f32>,
     width: f32,
     height: f32,
     max_line_height: f32,
@@ -221,6 +247,7 @@ impl LayoutIndex {
             viewport_rect,
             None,
             None,
+            None,
             &mut text,
         )?;
         index.text = text.into();
@@ -245,16 +272,25 @@ impl LayoutIndex {
         &mut self,
         parent: Option<usize>,
         rect: Rect,
+        radii: [f32; 4],
         scroll_scope: Option<usize>,
         positioned_root: Option<usize>,
+        transform: Option<usize>,
     ) -> usize {
         if let Some(id) = parent {
             let prev = self.clips[id];
-            if prev.scroll_scope == scroll_scope && prev.positioned_root == positioned_root {
+            if prev.scroll_scope == scroll_scope
+                && prev.positioned_root == positioned_root
+                && prev.transform == transform
+                && prev.radii == [0.; 4]
+                && radii == [0.; 4]
+            {
                 let merged = intersect(prev.rect, rect).unwrap_or_default();
                 let idx = self.clips.len();
                 self.clips.push(ClipNode {
                     parent: prev.parent,
+                    radii,
+                    transform,
                     rect: merged,
                     scroll_scope,
                     positioned_root,
@@ -265,6 +301,8 @@ impl LayoutIndex {
         let idx = self.clips.len();
         self.clips.push(ClipNode {
             parent,
+            radii,
+            transform,
             rect,
             scroll_scope,
             positioned_root,
@@ -281,7 +319,10 @@ impl LayoutIndex {
         };
         while let Some(id) = clip_id {
             let c = self.clips[id];
-            match intersect(acc, c.rect) {
+            let rect = c.transform.map_or(c.rect, |i| {
+                transform::bounds(self.transforms[i].initial, c.rect)
+            });
+            match intersect(acc, rect) {
                 Some(next) => acc = next,
                 None => return Rect::default(),
             }
@@ -322,11 +363,13 @@ impl LayoutIndex {
         coverage: Rect,
         scroll_shifts: &[(f64, f64)],
         pos_offsets: &[(f32, f32)],
-    ) -> Option<Rect> {
+        transforms: &[Matrix],
+    ) -> Option<ResolvedClip> {
         if !coverage.valid() || coverage.width <= 0. || coverage.height <= 0. {
             return None;
         }
         let mut acc = coverage;
+        let mut rounded = Vec::new();
         while let Some(id) = clip_id {
             let c = self.clips[id];
             let (sx, sy) = c.scroll_scope.map_or((0., 0.), |s| scroll_shifts[s]);
@@ -336,10 +379,20 @@ impl LayoutIndex {
                 y: (f64::from(c.rect.y) + sy) as f32 + py,
                 ..c.rect
             };
-            acc = intersect(acc, shifted)?;
+            let world = c
+                .transform
+                .map_or(shifted, |i| transform::bounds(transforms[i], shifted));
+            acc = intersect(acc, world)?;
+            if let Some(shape) = project_corners(world, c.radii, c.transform.map(|i| transforms[i]))
+            {
+                rounded.push(shape);
+            }
             clip_id = c.parent;
         }
-        Some(acc)
+        Some(ResolvedClip {
+            bounds: acc,
+            rounded,
+        })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -353,6 +406,7 @@ impl LayoutIndex {
         cb_rect: Rect,
         cb_scroll_scope: Option<usize>,
         positioned_root: Option<usize>,
+        parent_transform: Option<usize>,
         text: &mut String,
     ) -> Result<(Option<Rect>, bool), HtmlError> {
         let Some(el) = node.element_data() else {
@@ -370,7 +424,9 @@ impl LayoutIndex {
         }
         let self_visible = style.get_inherited_box().visibility == Visibility::Visible;
         let l = node.unrounded_layout;
-        let x = parent.0 + f64::from(l.location.x);
+        let x = parent.0
+            + f64::from(l.location.x)
+            + f64::from(*self.inline_shifts.get(&node.id).unwrap_or(&0.));
         let y = parent.1 + f64::from(l.location.y);
         let rect = Rect {
             x: x as f32,
@@ -415,11 +471,43 @@ impl LayoutIndex {
             active_positioned = Some(idx);
             subtree_has_positioned = true;
         }
+        let transform = match transform::resolve(&style, rect) {
+            Ok(Some(local)) => {
+                // CSS non-invertible transforms suppress the entire subtree.
+                if local.inverse().is_none() {
+                    return Ok((None, false));
+                }
+                let id = self.transforms.len();
+                self.transforms.push(transform::Scope {
+                    local,
+                    parent: parent_transform,
+                    scroll_scope,
+                    positioned_root: active_positioned,
+                    initial: parent_transform
+                        .map_or(local, |p| local.then(&self.transforms[p].initial)),
+                });
+                // Ancestors cannot cull this subtree from its layout rect.
+                subtree_has_positioned = true;
+                Some(id)
+            }
+            Ok(None) => parent_transform,
+            Err(diagnostic) => {
+                self.diagnostic(diagnostic);
+                parent_transform
+            }
+        };
         let clip = self.clip_bounds_at_zero(clip_id);
 
         if self_visible {
-            let right = (rect.x + rect.width).min(clip.x + clip.width);
-            let bottom = (rect.y + rect.height).min(clip.y + clip.height);
+            let visual = transform.map_or(rect, |i| {
+                transform::bounds(self.transforms[i].initial, rect)
+            });
+            let right = (rect.x + rect.width)
+                .max(visual.x + visual.width)
+                .min(clip.x + clip.width);
+            let bottom = (rect.y + rect.height)
+                .max(visual.y + visual.height)
+                .min(clip.y + clip.height);
             if right.is_finite() {
                 self.width = self.width.max(right);
             }
@@ -428,7 +516,7 @@ impl LayoutIndex {
             }
             if let Some(id) = el.attr(blitz_dom::LocalName::from("id")) {
                 self.anchors.entry(id.into()).or_insert(AnchorPos {
-                    y: rect.y,
+                    y: visual.y,
                     scroll_scope,
                 });
             }
@@ -458,6 +546,7 @@ impl LayoutIndex {
             {
                 self.boxes.push(BoxRef {
                     node: node.id,
+                    transform,
                     rect,
                     clip: clip_id,
                     scroll_scope,
@@ -490,7 +579,18 @@ impl LayoutIndex {
                 width: (rect.width - border.left - border.right).max(0.),
                 height: (rect.height - border.top - border.bottom).max(0.),
             };
-            Some(self.push_clip_node(clip_id, inner, scroll_scope, active_positioned))
+            let radii = super::paint_sink::shrink_radii(
+                super::paint_sink::resolve_radii(&style, rect),
+                [border.top, border.right, border.bottom, border.left],
+            );
+            Some(self.push_clip_node(
+                clip_id,
+                inner,
+                radii,
+                scroll_scope,
+                active_positioned,
+                transform,
+            ))
         } else {
             clip_id
         };
@@ -558,6 +658,7 @@ impl LayoutIndex {
 
         let mut block = Block {
             node: node.id,
+            transform,
             origin: content,
             clip: child_clip,
             scroll_scope: child_scroll_scope,
@@ -649,7 +750,9 @@ impl LayoutIndex {
             }
             if let Some(input) = el.text_input_data()
                 && let Some(layout) = input.editor.try_layout()
-                && el.attr(blitz_dom::LocalName::from("type")) != Some("password")
+                && !el
+                    .attr(blitz_dom::LocalName::from("type"))
+                    .is_some_and(|ty| ty.eq_ignore_ascii_case("password"))
             {
                 block.kind = BlockKind::Control;
                 block.ellipsis_right = None;
@@ -672,6 +775,7 @@ impl LayoutIndex {
                     content_rect,
                     scroll_scope,
                     active_positioned,
+                    transform,
                     text,
                 )?;
                 subtree_has_positioned |= child_pos;
@@ -728,6 +832,13 @@ impl LayoutIndex {
         self.blocks.push(block);
         let mut bounds: Option<Rect> = None;
         let block_clip = self.clip_bounds_at_zero(block.clip);
+        let width = (node.unrounded_layout.size.width
+            - node.final_layout.padding.left
+            - node.final_layout.padding.right
+            - node.final_layout.border.left
+            - node.final_layout.border.right)
+            .max(0.);
+        let mut decorated = Vec::new();
         for (line_idx, line) in layout.lines().enumerate() {
             let m = line.metrics();
             let top = block.origin.1 as f32 + m.min_coord;
@@ -737,7 +848,15 @@ impl LayoutIndex {
             }
             if matches!(block.kind, BlockKind::Paragraph) {
                 let line_height = bottom - top;
+                let mut segment = 0;
+                let mut x = m.offset;
                 for run in line.runs() {
+                    if !layout.inline_boxes().is_empty()
+                        && let Some(v) =
+                            run.visual_clusters().next().and_then(|c| c.visual_offset())
+                    {
+                        x = v;
+                    }
                     let mut clusters = run.visual_clusters().peekable();
                     while let Some(first) = clusters.next() {
                         let id = first.first_style().brush.id;
@@ -781,17 +900,30 @@ impl LayoutIndex {
                                     },
                                 );
                             }
-                            if has_visible_text && inline_element_has_box_decoration(span) {
-                                self.inline_line_ranges
-                                    .entry((index, cid))
-                                    .and_modify(|(first_l, last_l)| {
-                                        *first_l = (*first_l).min(line_idx);
-                                        *last_l = (*last_l).max(line_idx);
-                                    })
-                                    .or_insert((line_idx, line_idx));
+                            if has_visible_text {
+                                let end = Edge {
+                                    line: line_idx,
+                                    segment,
+                                    x: x + advance,
+                                };
+                                if let Some(extent) = self.inlines.get_mut(&(index, cid)) {
+                                    extent.end = end;
+                                } else if let Some(insets) = inline::insets(span, width) {
+                                    decorated.push(cid);
+                                    self.inlines.insert(
+                                        (index, cid),
+                                        InlineExtent {
+                                            start: Edge { x, ..end },
+                                            end,
+                                            insets,
+                                        },
+                                    );
+                                }
                             }
                             cursor = span.parent;
                         }
+                        x += advance;
+                        segment += 1;
                     }
                 }
             }
@@ -823,7 +955,7 @@ impl LayoutIndex {
                 top,
                 bottom,
             };
-            if block.positioned_root.is_some() {
+            if block.positioned_root.is_some() || block.transform.is_some() {
                 self.positioned_lines.push(line_ref);
             } else if let Some(scope_idx) = block.scroll_scope {
                 let scope = &mut self.scroll_scopes[scope_idx];
@@ -832,6 +964,16 @@ impl LayoutIndex {
             } else {
                 self.max_line_height = self.max_line_height.max(bottom - top);
                 self.lines.push(line_ref);
+            }
+        }
+        if !decorated.is_empty() {
+            let extra = self.space_inlines(node, layout, index, &decorated);
+            let right = block.origin.0 as f32 + extra;
+            self.width = self.width.max(right.min(block_clip.x + block_clip.width));
+            if let Some(b) = &mut bounds {
+                let end = (b.x + b.width).max(right);
+                b.x = b.x.min(block.origin.0 as f32);
+                b.width = end - b.x;
             }
         }
         Ok(bounds)
@@ -919,6 +1061,7 @@ impl LayoutIndex {
         coverage: Rect,
         scroll_shifts: &[(f64, f64)],
         pos_offsets: &[(f32, f32)],
+        transforms: &[Matrix],
         item: LineRef,
         scene: &mut SceneSnapshot,
         groups: &mut HashMap<(usize, BlockKind), TextPaintGroup>,
@@ -937,7 +1080,7 @@ impl LayoutIndex {
         let line_bottom = (f64::from(item.bottom) + sy) as f32 + py;
         let y = coverage.y;
         let bottom = coverage.y + coverage.height;
-        if top >= bottom || line_bottom <= y {
+        if block.transform.is_none() && (top >= bottom || line_bottom <= y) {
             return Ok(());
         }
         block.origin.0 += sx + f64::from(px);
@@ -945,10 +1088,22 @@ impl LayoutIndex {
         if let Some(er) = &mut block.ellipsis_right {
             *er = (f64::from(*er) + esx) as f32 + px;
         }
-        let Some(clip) = self.resolve_clip(block.clip, coverage, scroll_shifts, pos_offsets) else {
+        let Some(clip) =
+            self.resolve_clip(block.clip, coverage, scroll_shifts, pos_offsets, transforms)
+        else {
             return Ok(());
         };
-        if clip.y >= line_bottom || clip.y + clip.height <= top {
+        let matrix = block.transform.map(|i| transforms[i]);
+        let local_clip = match matrix {
+            Some(m) => {
+                let Some(inverse) = m.inverse() else {
+                    return Ok(());
+                };
+                transform::bounds(inverse, clip.bounds)
+            }
+            None => clip.bounds,
+        };
+        if local_clip.y >= line_bottom || local_clip.y + local_clip.height <= top {
             return Ok(());
         }
         let node = &doc.tree()[block.node];
@@ -980,8 +1135,14 @@ impl LayoutIndex {
                     block,
                     block_index: item.block,
                     line_index: item.line,
-                    inline_line_ranges: &self.inline_line_ranges,
+                    inlines: &self.inlines,
+                    spacing: self
+                        .inline_spacing
+                        .get(&(item.block, item.line))
+                        .copied()
+                        .unwrap_or_default(),
                     epoch,
+                    matrix,
                     clip,
                     scene,
                     inline_boxes: &mut inline_boxes,
@@ -1035,6 +1196,7 @@ impl LayoutIndex {
 
         let scroll_shifts = self.compute_scroll_shifts(doc);
         let (pos_offsets, node_offsets) = self.compute_positioned_offsets(&view, &scroll_shifts);
+        let transforms = transform::project(&self.transforms, &scroll_shifts, &pos_offsets);
         let mut groups: HashMap<(usize, BlockKind), TextPaintGroup> = HashMap::new();
 
         for item in &self.boxes {
@@ -1047,14 +1209,19 @@ impl LayoutIndex {
                 y: (f64::from(item.rect.y) + sy) as f32 + py,
                 ..item.rect
             };
-            if let Some(clip) = self.resolve_clip(item.clip, coverage, &scroll_shifts, &pos_offsets)
-                && intersect(clip, shifted_rect).is_some()
-            {
+            if let Some(clip) = self.resolve_clip(
+                item.clip,
+                coverage,
+                &scroll_shifts,
+                &pos_offsets,
+                &transforms,
+            ) {
                 hit(
                     &mut scene,
                     &doc.tree()[item.node],
                     shifted_rect,
-                    clip,
+                    &clip,
+                    item.transform.map(|i| transforms[i]),
                     epoch,
                     "",
                 )?;
@@ -1076,6 +1243,7 @@ impl LayoutIndex {
                 coverage,
                 &scroll_shifts,
                 &pos_offsets,
+                &transforms,
                 item,
                 &mut scene,
                 &mut groups,
@@ -1104,6 +1272,7 @@ impl LayoutIndex {
                     coverage,
                     &scroll_shifts,
                     &pos_offsets,
+                    &transforms,
                     item,
                     &mut scene,
                     &mut groups,
@@ -1119,6 +1288,7 @@ impl LayoutIndex {
                 coverage,
                 &scroll_shifts,
                 &pos_offsets,
+                &transforms,
                 item,
                 &mut scene,
                 &mut groups,
@@ -1138,9 +1308,44 @@ fn is_target(node: &Node) -> bool {
     node.element_data().is_some_and(|el| {
         matches!(
             el.name.local.as_ref(),
-            "a" | "button" | "input" | "textarea" | "img" | "select"
+            "a" | "button" | "input" | "textarea" | "img" | "select" | "summary"
         )
     })
+}
+
+pub(super) fn select_options(node: &Node) -> Vec<Choice> {
+    use blitz_dom::LocalName;
+    let mut choices = Vec::new();
+    let mut add = |child: &Node, disabled| {
+        if let Some(el) = child.element_data()
+            && el.name.local.as_ref() == "option"
+        {
+            choices.push(Choice {
+                label: el
+                    .attr(LocalName::from("label"))
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| child.text_content().trim().to_owned()),
+                disabled: disabled || el.attr(LocalName::from("disabled")).is_some(),
+                selected: el.attr(LocalName::from("selected")).is_some(),
+            });
+        }
+    };
+    for &id in &node.children {
+        let child = node.with(id);
+        if let Some(el) = child.element_data()
+            && el.name.local.as_ref() == "optgroup"
+        {
+            for &id in &child.children {
+                add(
+                    node.with(id),
+                    el.attr(LocalName::from("disabled")).is_some(),
+                );
+            }
+        } else {
+            add(child, false);
+        }
+    }
+    choices
 }
 
 fn nested_scroll_target(mut node: &Node) -> bool {
@@ -1170,10 +1375,43 @@ fn hit(
     scene: &mut SceneSnapshot,
     node: &Node,
     rect: Rect,
-    clip: Rect,
+    clip: &ResolvedClip,
+    matrix: Option<Matrix>,
     epoch: u64,
     text: &str,
 ) -> Result<(), HtmlError> {
+    let (rect, inverse) = if let Some(m) = matrix {
+        let Some(inv) = m.inverse() else {
+            return Ok(());
+        };
+        let inv = inv.to_array();
+        if !inv.iter().all(|x| x.is_finite()) {
+            return Ok(());
+        }
+        (transform::bounds(m, rect), Some((inv, rect)))
+    } else {
+        (rect, None)
+    };
+    let Some(visible) = intersect(clip.bounds, rect) else {
+        return Ok(());
+    };
+    let mut rounded_clips: Vec<_> = clip
+        .rounded
+        .iter()
+        .copied()
+        .filter(|c| c.cuts(visible))
+        .collect();
+    if text.is_empty()
+        && let Some(style) = node.primary_styles()
+        && let Some(shape) = project_corners(
+            rect,
+            super::paint_sink::resolve_radii(&style, inverse.map_or(rect, |(_, r)| r)),
+            matrix,
+        )
+        && shape.cuts(visible)
+    {
+        rounded_clips.push(shape);
+    }
     if node
         .primary_styles()
         .is_some_and(|s| s.clone_pointer_events() == PointerEvents::None)
@@ -1193,16 +1431,57 @@ fn hit(
     };
     let kind = match el.name.local.as_ref() {
         "a" => SemanticKind::Link,
-        "button" => SemanticKind::Button,
+        "button" | "summary" => SemanticKind::Button,
         "img" => SemanticKind::Image,
         "input" | "textarea" | "select" => SemanticKind::Input,
         _ if !text.is_empty() => SemanticKind::Text,
         _ => SemanticKind::Other,
     };
+    let tag = el.name.local.as_ref();
+    let attr = |name: &str| el.attr(blitz_dom::LocalName::from(name));
+    let ty = attr("type").unwrap_or("text").to_ascii_lowercase();
+    let edit = (tag == "textarea"
+        || tag == "input"
+            && matches!(
+                ty.as_str(),
+                "text" | "password" | "email" | "url" | "search" | "tel" | "number"
+            ))
+    .then(|| {
+        let p = target.final_layout.padding;
+        let b = target.final_layout.border;
+        EditStyle {
+            multiline: tag == "textarea",
+            password: ty == "password",
+            font_size: target
+                .primary_styles()
+                .map_or(14., |s| s.get_font().font_size.used_size.0.px()),
+            padding: [
+                p.top + b.top,
+                p.right + b.right,
+                p.bottom + b.bottom,
+                p.left + b.left,
+            ],
+        }
+    });
+    let choices = if tag == "select" {
+        select_options(target)
+    } else {
+        Vec::new()
+    };
     let label = match kind {
-        SemanticKind::Input if el.attr(blitz_dom::LocalName::from("type")) == Some("password") => {
+        SemanticKind::Input if ty == "password" => String::new(),
+        SemanticKind::Input if tag == "textarea" => attr("value")
+            .map(str::to_owned)
+            .unwrap_or_else(|| target.text_content()),
+        SemanticKind::Input if tag == "select" && attr("data-gpui-no-selection").is_some() => {
             String::new()
         }
+        SemanticKind::Input if tag == "select" => choices
+            .iter()
+            .find(|c| c.selected)
+            .or_else(|| choices.first())
+            .map(|c| c.label.clone())
+            .unwrap_or_default(),
         SemanticKind::Input => el
             .attr(blitz_dom::LocalName::from("value"))
             .unwrap_or_default()
@@ -1227,8 +1506,11 @@ fn hit(
     let id = el
         .attr(blitz_dom::LocalName::from("id"))
         .unwrap_or_default();
-    scene.estimated_bytes +=
-        size_of::<HitRegion>() + id.len() + href.map_or(0, str::len) + label.capacity();
+    scene.estimated_bytes += size_of::<HitRegion>()
+        + id.len()
+        + href.map_or(0, str::len)
+        + label.capacity()
+        + rounded_clips.capacity() * size_of::<RoundedClip>();
     if scene.estimated_bytes > 4 * 1024 * 1024 {
         return Err(HtmlError::ResourceLimit(format!(
             "visible hit data: {} bytes",
@@ -1236,6 +1518,12 @@ fn hit(
         )));
     }
     scene.hits.push(HitRegion {
+        inverse,
+        rounded_clips,
+        edit,
+        disabled: attr("disabled").is_some() || attr("readonly").is_some(),
+        disclosure: tag == "summary" && super::summary_owner(target).is_some(),
+        choices,
         nested_scroll: nested_scroll_target(target),
         node: NodeKey {
             generation: scene.header.stamp.generation,
@@ -1243,7 +1531,7 @@ fn hit(
             epoch,
         },
         rect,
-        clip,
+        clip: clip.bounds,
         kind,
         href: href.map(str::to_owned),
         id: id.to_owned(),
@@ -1252,66 +1540,17 @@ fn hit(
     Ok(())
 }
 
-/// Returns true if a pure inline element (`display: inline`, NOT an inline-block
-/// or replaced element already painted by `paint_sink`) carries a visible box
-/// decoration (background, border, or shadow).
-fn inline_element_has_box_decoration(node: &Node) -> bool {
-    let Some(el) = node.element_data() else {
-        return false;
-    };
-    if matches!(
-        el.name.local.as_ref(),
-        "img" | "svg" | "input" | "textarea" | "button" | "select" | "br"
-    ) {
-        return false;
-    }
-    let Some(style) = node.primary_styles() else {
-        return false;
-    };
-    let display = style.clone_display();
-    if display.outside() != DisplayOutside::Inline || display.inside() != DisplayInside::Flow {
-        return false;
-    }
-    let current = style.clone_color();
-    let bg = style
-        .get_background()
-        .background_color
-        .resolve_to_absolute(&current)
-        .as_color_color();
-    if bg.components[3] > 0. {
-        return true;
-    }
-    if style
-        .get_background()
-        .background_image
-        .0
-        .iter()
-        .any(|img| !matches!(img, GenericImage::None))
-    {
-        return true;
-    }
-    let b = style.get_border();
-    let has_border =
-        |s: BorderStyle, w: f32| !matches!(s, BorderStyle::None | BorderStyle::Hidden) && w > 0.;
-    if has_border(b.border_top_style, b.border_top_width.to_f32_px())
-        || has_border(b.border_right_style, b.border_right_width.to_f32_px())
-        || has_border(b.border_bottom_style, b.border_bottom_width.to_f32_px())
-        || has_border(b.border_left_style, b.border_left_width.to_f32_px())
-    {
-        return true;
-    }
-    !style.get_effects().box_shadow.0.is_empty()
-}
-
 struct ExtractLine<'a> {
     doc: &'a BaseDocument,
     theme: &'a HtmlTheme,
     block: Block,
     block_index: usize,
     line_index: usize,
-    inline_line_ranges: &'a HashMap<(usize, usize), (usize, usize)>,
+    inlines: &'a HashMap<(usize, usize), InlineExtent>,
+    spacing: LineSpacing,
     epoch: u64,
-    clip: Rect,
+    matrix: Option<Matrix>,
+    clip: ResolvedClip,
     scene: &'a mut SceneSnapshot,
     inline_boxes: &'a mut Vec<InlineDecorationBox>,
     force_ellipsis: bool,
@@ -1320,6 +1559,8 @@ struct ExtractLine<'a> {
 struct ActiveInlineSpan {
     node_id: usize,
     depth: usize,
+    first: bool,
+    last: bool,
     left: f32,
     right: f32,
     top: f32,
@@ -1330,11 +1571,18 @@ impl ExtractLine<'_> {
     fn append(&mut self, line: Line<'_, TextBrush>) -> Result<(), HtmlError> {
         let m = line.metrics();
         let line_overflows_ellipsis = self.block.ellipsis_right.filter(|&limit| {
-            let line_end = self.block.origin.0 as f32 + m.offset + m.advance;
+            let line_end = self.block.origin.0 as f32
+                + m.offset
+                + m.advance
+                + self.spacing.advance
+                + self.spacing.offset;
             self.force_ellipsis || line_end > limit + 0.5
         });
 
         let line_first_run = self.scene.runs.len();
+        let line_first_hit = self.scene.hits.len();
+        let mut segment = 0;
+        let mut shift = self.spacing.offset;
         let mut ellipsis_emitted = false;
         let mut active_inlines: Vec<ActiveInlineSpan> = Vec::new();
         let mut finished_inlines: Vec<ActiveInlineSpan> = Vec::new();
@@ -1350,7 +1598,7 @@ impl ExtractLine<'_> {
             while let Some(first) = clusters.next() {
                 let id = first.first_style().brush.id;
                 let mut range = first.text_range();
-                let left = x;
+                let raw_left = x;
                 let mut stops = vec![(
                     range.start,
                     if run.is_rtl() { x + first.advance() } else { x },
@@ -1365,20 +1613,97 @@ impl ExtractLine<'_> {
                     }
                     x += c.advance();
                 }
-                let area = Rect {
-                    x: left,
-                    y: self.block.origin.1 as f32 + m.min_coord,
-                    width: x - left,
-                    height: m.max_coord - m.min_coord,
-                };
-                if intersect(area, self.clip).is_none() {
-                    continue;
-                }
+                let position = (self.line_index, segment);
+                segment += 1;
                 let range = (self.block.start + range.start)..(self.block.start + range.end);
                 let Some(source) = self.scene.text.get(range.clone()) else {
                     return Err(HtmlError::EngineError("Invalid Parley UTF-8 range".into()));
                 };
                 if source.is_empty() || source == "\n" {
+                    continue;
+                }
+                let node = self
+                    .doc
+                    .get_node(id)
+                    .unwrap_or_else(|| &self.doc.tree()[self.block.node]);
+                let Some(style) = node.primary_styles() else {
+                    continue;
+                };
+                let baseline = self.block.origin.1 as f32 + m.baseline;
+                let ascent = run_metrics.ascent.max(run.font_size() * 0.78);
+                let descent = run_metrics.descent.max(run.font_size() * 0.20);
+                let mut chain = Vec::new();
+                if matches!(self.block.kind, BlockKind::Paragraph) && !self.inlines.is_empty() {
+                    let mut cursor = Some(node.id);
+                    while let Some(cid) = cursor.filter(|&cid| cid != self.block.node) {
+                        let Some(parent) = self.doc.get_node(cid) else {
+                            break;
+                        };
+                        if let Some(extent) = self.inlines.get(&(self.block_index, cid)) {
+                            let first = position == (extent.start.line, extent.start.segment);
+                            let last = position == (extent.end.line, extent.end.segment);
+                            if first {
+                                shift += extent.insets[3];
+                            }
+                            chain.push((cid, first, last, extent.insets));
+                        }
+                        cursor = parent.parent;
+                    }
+                }
+                let left = raw_left + shift;
+                let right = x + shift;
+                let area = Rect {
+                    x: left,
+                    y: self.block.origin.1 as f32 + m.min_coord,
+                    width: x - raw_left,
+                    height: m.max_coord - m.min_coord,
+                };
+                let mut i = 0;
+                while i < active_inlines.len() {
+                    if !chain.iter().any(|item| item.0 == active_inlines[i].node_id) {
+                        finished_inlines.push(active_inlines.remove(i));
+                    } else {
+                        i += 1;
+                    }
+                }
+                // Grow inner boxes first so an outer span includes its children's caps.
+                let (mut start, mut end) = (left, right);
+                let depth = chain.len();
+                for (i, (cid, first, last, [t, r, b, l])) in chain.into_iter().enumerate() {
+                    if first {
+                        start -= l;
+                    }
+                    if last {
+                        end += r;
+                        shift += r;
+                    }
+                    let top = baseline - ascent - t;
+                    let bottom = baseline + descent + b;
+                    if let Some(span) = active_inlines.iter_mut().find(|s| s.node_id == cid) {
+                        span.left = span.left.min(start);
+                        span.right = span.right.max(end);
+                        span.top = span.top.min(top);
+                        span.bottom = span.bottom.max(bottom);
+                        span.last |= last;
+                    } else {
+                        active_inlines.push(ActiveInlineSpan {
+                            node_id: cid,
+                            depth: depth - i - 1,
+                            first,
+                            last,
+                            left: start,
+                            right: end,
+                            top,
+                            bottom,
+                        });
+                    }
+                }
+                if intersect(
+                    self.matrix.map_or(area, |m| transform::bounds(m, area)),
+                    self.clip.bounds,
+                )
+                .is_none()
+                {
                     continue;
                 }
                 let text = source.to_owned();
@@ -1391,66 +1716,10 @@ impl ExtractLine<'_> {
                     let offset = byte + self.block.start - range.start;
                     while graphemes.next_if(|i| *i < offset).is_some() {}
                     if graphemes.next_if_eq(&offset).is_some() {
-                        carets.push((offset, cx - left));
+                        carets.push((offset, cx - raw_left));
                     }
                 }
                 carets.push((text.len(), if run.is_rtl() { 0. } else { area.width }));
-                let node = self
-                    .doc
-                    .get_node(id)
-                    .unwrap_or_else(|| &self.doc.tree()[self.block.node]);
-                let Some(style) = node.primary_styles() else {
-                    continue;
-                };
-
-                let baseline = self.block.origin.1 as f32 + m.baseline;
-                let ascent = run_metrics.ascent.max(run.font_size() * 0.78);
-                let descent = run_metrics.descent.max(run.font_size() * 0.20);
-
-                // Track contiguous pure-inline decorated ancestor boxes on this line.
-                if matches!(self.block.kind, BlockKind::Paragraph) {
-                    let mut chain = Vec::new();
-                    let mut cursor = Some(node.id);
-                    while let Some(cid) = cursor.filter(|&cid| cid != self.block.node) {
-                        let Some(cnode) = self.doc.get_node(cid) else {
-                            break;
-                        };
-                        if inline_element_has_box_decoration(cnode) {
-                            chain.push(cid);
-                        }
-                        cursor = cnode.parent;
-                    }
-                    chain.reverse(); // outermost -> innermost
-
-                    // Close active spans no longer in the chain.
-                    let mut i = 0;
-                    while i < active_inlines.len() {
-                        if !chain.contains(&active_inlines[i].node_id) {
-                            finished_inlines.push(active_inlines.remove(i));
-                        } else {
-                            i += 1;
-                        }
-                    }
-                    let span_top = baseline - ascent;
-                    let span_bottom = baseline + descent;
-                    for (depth, cid) in chain.into_iter().enumerate() {
-                        if let Some(span) = active_inlines.iter_mut().find(|s| s.node_id == cid) {
-                            span.left = span.left.min(left);
-                            span.right = span.right.max(x);
-                            span.top = span.top.min(span_top);
-                            span.bottom = span.bottom.max(span_bottom);
-                        } else {
-                            active_inlines.push(ActiveInlineSpan {
-                                node_id: cid,
-                                depth,
-                                left,
-                                right: x,
-                                top: span_top,
-                                bottom: span_bottom,
-                            });
-                        }
-                    }
-                }
 
                 let font = style.get_font();
                 let (family, fallbacks) = resolve_font_stack(
@@ -1518,7 +1787,7 @@ impl ExtractLine<'_> {
                     if ellipsis_emitted || left >= limit {
                         continue;
                     }
-                    if x > limit - 0.5 {
+                    if right > limit - 0.5 {
                         ellipsis_emitted = true;
                         Some((limit - left).max(0.))
                     } else {
@@ -1528,7 +1797,15 @@ impl ExtractLine<'_> {
                     None
                 };
 
-                hit(self.scene, node, area, self.clip, self.epoch, &text)?;
+                hit(
+                    self.scene,
+                    node,
+                    area,
+                    &self.clip,
+                    self.matrix,
+                    self.epoch,
+                    &text,
+                )?;
                 self.scene.runs.push(TextRun {
                     rect: area,
                     baseline,
@@ -1575,100 +1852,49 @@ impl ExtractLine<'_> {
             return Ok(());
         }
         finished_inlines.sort_by_key(|span| span.depth);
-        let mut line_bounds: HashMap<usize, (usize, usize)> =
-            HashMap::with_capacity(finished_inlines.len());
-        for (idx, span) in finished_inlines.iter().enumerate() {
-            line_bounds
-                .entry(span.node_id)
-                .and_modify(|(_, last_idx)| *last_idx = idx)
-                .or_insert((idx, idx));
-        }
-        for (idx, span) in finished_inlines.iter().enumerate() {
-            let (first_idx, last_idx) = line_bounds[&span.node_id];
-            let (first_line, last_line) = self
-                .inline_line_ranges
-                .get(&(self.block_index, span.node_id))
-                .copied()
-                .unwrap_or((self.line_index, self.line_index));
-            let first_fragment = self.line_index == first_line && idx == first_idx;
-            let last_fragment = self.line_index == last_line && idx == last_idx;
-
-            let Some(node) = self.doc.get_node(span.node_id) else {
-                continue;
+        let hits_end = self.scene.hits.len();
+        for span in finished_inlines {
+            let rect = Rect {
+                x: span.left,
+                y: span.top,
+                width: span.right - span.left,
+                height: span.bottom - span.top,
             };
-            let Some(style) = node.primary_styles() else {
-                continue;
-            };
-            let pad = style.get_padding();
-            let b = style.get_border();
-            let resolve_pad = |p: &style::values::computed::NonNegativeLengthPercentage| -> f32 {
-                p.0.resolve(CSSPixelLength::new(self.clip.width))
-                    .px()
-                    .max(0.)
-            };
-            let pt = resolve_pad(&pad.padding_top).min(4.);
-            let pb = resolve_pad(&pad.padding_bottom).min(4.);
-            // Parley does not reserve horizontal advance for inline-element padding, so
-            // clamp visual expansion gently to prevent overlapping neighboring letters.
-            // Cross-line inline boxes only reserve horizontal padding/borders on end caps.
-            let pl = if first_fragment {
-                resolve_pad(&pad.padding_left).min(4.5)
-            } else {
-                0.
-            };
-            let pr = if last_fragment {
-                resolve_pad(&pad.padding_right).min(4.5)
-            } else {
-                0.
-            };
-            let bt = if matches!(b.border_top_style, BorderStyle::None | BorderStyle::Hidden) {
-                0.
-            } else {
-                b.border_top_width.to_f32_px()
-            };
-            let br = if !last_fragment
-                || matches!(
-                    b.border_right_style,
-                    BorderStyle::None | BorderStyle::Hidden
-                ) {
-                0.
-            } else {
-                b.border_right_width.to_f32_px()
-            };
-            let bb = if matches!(
-                b.border_bottom_style,
-                BorderStyle::None | BorderStyle::Hidden
-            ) {
-                0.
-            } else {
-                b.border_bottom_width.to_f32_px()
-            };
-            let bl = if !first_fragment
-                || matches!(b.border_left_style, BorderStyle::None | BorderStyle::Hidden)
+            if intersect(
+                self.matrix.map_or(rect, |m| transform::bounds(m, rect)),
+                self.clip.bounds,
+            )
+            .is_none()
             {
-                0.
-            } else {
-                b.border_left_width.to_f32_px()
-            };
-
-            let x = span.left - pl - bl;
-            let y = span.top - pt - bt;
-            let w = (span.right - span.left) + pl + pr + bl + br;
-            let h = (span.bottom - span.top) + pt + pb + bt + bb;
-            if w > 0. && h > 0. {
-                self.inline_boxes.push(InlineDecorationBox {
-                    node_id: span.node_id,
-                    rect: Rect {
-                        x,
-                        y,
-                        width: w,
-                        height: h,
-                    },
-                    first_fragment,
-                    last_fragment,
-                });
+                continue;
             }
+            if let Some(node) = self.doc.get_node(span.node_id)
+                && is_target(node)
+                && self.inlines[&(self.block_index, span.node_id)]
+                    .insets
+                    .iter()
+                    .any(|&v| v > 0.)
+            {
+                hit(
+                    self.scene,
+                    node,
+                    rect,
+                    &self.clip,
+                    self.matrix,
+                    self.epoch,
+                    "",
+                )?;
+            }
+            self.inline_boxes.push(InlineDecorationBox {
+                node_id: span.node_id,
+                rect,
+                first_fragment: span.first,
+                last_fragment: span.last,
+            });
         }
+        // Padding is clickable, but a more specific child keeps priority.
+        let new_hits = self.scene.hits.len() - hits_end;
+        self.scene.hits[line_first_hit..].rotate_right(new_hits);
         Ok(())
     }
 }

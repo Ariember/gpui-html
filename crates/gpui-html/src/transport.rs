@@ -3,7 +3,7 @@
 use HtmlError::{ProtocolMismatch, ScriptTimeout, ScriptUnavailable};
 use gpui_html_protocol::{
     HtmlConfig, HtmlError, HtmlTheme, MAX_HTML, SceneHeader, SceneSnapshot, Viewport,
-    ipc::{CHUNK, Envelope, Frame, Hello, Kind, Render, Rendered, ScriptEvent},
+    ipc::{CHUNK, Envelope, Frame, Hello, Kind, Render, Rendered},
 };
 use std::{
     hash::{BuildHasher, RandomState},
@@ -224,14 +224,8 @@ impl ScriptHost {
         Ok(reply)
     }
 
-    pub fn render(
-        &mut self,
-        header: SceneHeader,
-        view: &Viewport,
-        theme: &HtmlTheme,
-        event: Option<ScriptEvent>,
-        find: Option<(String, usize)>,
-    ) -> Result<SceneSnapshot> {
+    pub fn render(&mut self, mut request: Render) -> Result<SceneSnapshot> {
+        let header = request.header;
         self.check_alive()?;
         let mut stamp = self.envelope.stamp;
         if header.stamp.layout < stamp.layout {
@@ -242,17 +236,11 @@ impl ScriptHost {
             return Err(HtmlError::StaleReply);
         }
         self.envelope.stamp = stamp;
-        let edited = event
+        let edited = request
+            .event
             .as_ref()
-            .is_some_and(|e| matches!(e.kind.as_str(), "input" | "change"));
-        let request = Render {
-            header,
-            viewport: *view,
-            theme: theme.clone(),
-            event,
-            find,
-            ack: self.ack,
-        };
+            .is_some_and(|e| matches!(e.kind.as_str(), "input" | "change" | "select"));
+        request.ack = self.ack;
         let frame = Frame::json(self.envelope, Kind::Render, &request)?;
         let response = self.call(frame, Kind::Scene, WATCHDOG)?;
         self.failed = true;

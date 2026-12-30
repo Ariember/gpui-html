@@ -12,6 +12,7 @@ gpui-html-protocol.workspace = true
 blitz-html.workspace = true
 blitz-dom.workspace = true
 blitz-traits.workspace = true
+euclid = "0.22"
 parley.workspace = true
 style.workspace = true
 taffy.workspace = true

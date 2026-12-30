@@ -6,7 +6,7 @@
 use crate::sampler::{MachineInfo, SampleRecord};
 use crate::scenarios::{RunMode, ScheduledRun};
 use crate::stats::{
-    GroupSummary, RunSummary, SwitchEvent, bytes_to_decimal_mb, bytes_to_mib, u64_to_mib,
+    GroupSummary, Preview, RunSummary, SwitchEvent, bytes_to_decimal_mb, bytes_to_mib, u64_to_mib,
 };
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -111,8 +111,8 @@ pub fn verify_corpus_manifest(
 
                     let expected_len = entry.get("size_bytes").and_then(|v| v.as_u64());
                     let expected_sha = entry.get("sha256").and_then(|v| v.as_str());
-                    let len_ok = expected_len.is_none_or(|e| e == actual_len);
-                    let sha_ok = expected_sha.is_none_or(|e| e.eq_ignore_ascii_case(&actual_sha));
+                    let len_ok = expected_len == Some(actual_len);
+                    let sha_ok = expected_sha.is_some_and(|e| e.eq_ignore_ascii_case(&actual_sha));
                     if len_ok && sha_ok {
                         verified_files += 1;
                     } else {
@@ -291,7 +291,7 @@ pub fn write_all_artifacts(
     write_summary_json(&summary_json, report)?;
     write_anomalies_log(&anomalies_log, report)?;
 
-    let md = render_markdown_report(report, out_dir);
+    let md = render_markdown_report(report, out_dir, samples);
     fs::write(&report_md, md).with_context(|| format!("failed writing {}", report_md.display()))?;
 
     Ok(ExportedArtifacts {
@@ -321,6 +321,7 @@ fn write_samples_jsonl(
         "scenario_selector": report.scenario_selector,
         "runs_per_group": report.runs_per_group,
         "execution_order": report.execution_order,
+        "preview": Preview::common(report.runs.iter()),
         "machine": report.machine,
         "corpus": report.corpus,
     });
@@ -469,7 +470,7 @@ c0_bytes,delta1_bytes,delta6_warm_bytes,delta6_settled_bytes,incremental_per_tab
 peak_commit_bytes,peak_delta_bytes,pws_settled_bytes,gpu_dedicated_settled_bytes,\
 gpu_shared_settled_bytes,idle_passed,idle_cpu_single_core_pct,idle_cpu_machine_pct,\
 reclaim_drift_6_10_vs_2_5_bytes,reclaim_drift_short_bytes,max_pending_scenes,\
-max_full_viewport_readbacks,static_helper_starts,assertion_failures"
+max_full_viewport_readbacks,static_helper_starts,assertion_failures,preview_width_px,preview_height_px,device_scale_milli,image_scroll_duration_ms"
     )?;
     for r in &report.runs {
         let row = [
@@ -508,6 +509,10 @@ max_full_viewport_readbacks,static_helper_starts,assertion_failures"
             r.max_full_viewport_readbacks.to_string(),
             r.static_helper_starts.to_string(),
             r.assertion_failures.len().to_string(),
+            opt_u64_csv(r.preview.map(|p| u64::from(p.physical_px[0]))),
+            opt_u64_csv(r.preview.map(|p| u64::from(p.physical_px[1]))),
+            opt_u64_csv(r.preview.map(|p| u64::from(p.scale_milli))),
+            opt_u64_csv(r.image_scroll_duration_ms),
         ];
         writeln!(w, "{}", row.join(","))?;
     }
@@ -583,8 +588,53 @@ fn fmt_group_row(g: &GroupSummary) -> String {
     )
 }
 
+/// One fresh host sample per activation. OS-only samples repeat the previous
+/// host snapshot and would overweight long idle windows.
+fn stage_cells<'a>(samples: impl Iterator<Item = &'a SampleRecord>) -> (String, String) {
+    let mut seen = std::collections::HashSet::new();
+    let mut stages: [Vec<f64>; 7] = Default::default();
+    let mut longest = None;
+    for sample in samples.filter(|s| s.host_metrics_fresh) {
+        let m = &sample.snapshot;
+        longest = longest.max(m.longest_ui_task_ms);
+        let Some(frame) = m.activation_frame else {
+            continue;
+        };
+        if m.active_docs == 0 || !seen.insert((sample.run, frame)) {
+            continue;
+        }
+        let t = m.timings;
+        for (series, value) in stages.iter_mut().zip([
+            t.parse,
+            t.style_layout,
+            t.extract,
+            t.upload,
+            t.paint,
+            t.first_visible,
+            t.ready_for_input,
+        ]) {
+            if let Some(ms) = value {
+                series.push(ms as f64);
+            }
+        }
+    }
+    let medians = stages.map(|series| {
+        crate::stats::median_f64(&series)
+            .map(|ms| format!("{ms}"))
+            .unwrap_or_else(|| "待测".to_owned())
+    });
+    (
+        longest.map_or_else(|| "待测".to_owned(), |ms| ms.to_string()),
+        medians.join(" / "),
+    )
+}
+
 /// Renders the full Markdown benchmark report matching `docs/records/benchmark-report.md`.
-pub fn render_markdown_report(report: &BenchmarkReport, out_dir: &Path) -> String {
+pub fn render_markdown_report(
+    report: &BenchmarkReport,
+    out_dir: &Path,
+    samples: &[SampleRecord],
+) -> String {
     let mut md = String::with_capacity(8192);
     let by_code: BTreeMap<&str, &GroupSummary> = report
         .groups
@@ -593,7 +643,7 @@ pub fn render_markdown_report(report: &BenchmarkReport, out_dir: &Path) -> Strin
         .collect();
 
     let status_banner = if report.official_eligible {
-        "正式验收采样（formal，满足轮数与 Release 条件；若 A 组缺失则保持无旧路径对照声明）"
+        "符合正式采样条件。各项成绩及未覆盖的环境另行判定。"
     } else if report.run_mode == RunMode::Quick {
         "**快速验证模式（`--quick`，时长与轮次已压缩，严禁替代正式 5 轮验收成绩）**"
     } else {
@@ -622,7 +672,7 @@ pub fn render_markdown_report(report: &BenchmarkReport, out_dir: &Path) -> Strin
     );
     let _ = writeln!(
         md,
-        "**构建提交哈希 / 配置**：`{}` / `{}`（宿主：`{}`）\n",
+        "**采样时 Git HEAD / 宿主构建目录**：`{}` / `{}`（宿主：`{}`）\n",
         report.machine.git_commit,
         report.machine.host_build_profile,
         report.machine.host_binary_path
@@ -658,9 +708,35 @@ pub fn render_markdown_report(report: &BenchmarkReport, out_dir: &Path) -> Strin
     );
     let _ = writeln!(
         md,
-        "| 显示与主测试预览区说明 | {}（实际逻辑预览区尺寸与 DPI 由宿主窗口与系统缩放决定；4K 压测若未切换显示缩放则标为未测） |",
-        report.machine.display_info
+        "| 构建输入与 HEAD 一致 | {} |",
+        match report.machine.build_inputs_clean {
+            Some(true) => "是",
+            Some(false) => "否",
+            None => "未确认",
+        }
     );
+    let _ = writeln!(
+        md,
+        "| 宿主 / helper 文件 SHA-256 | `{}` / `{}` |",
+        report.machine.host_sha256.as_deref().unwrap_or("未采集"),
+        report
+            .machine
+            .script_host_sha256
+            .as_deref()
+            .unwrap_or("未采集")
+    );
+    let preview = Preview::common(report.runs.iter());
+    let remaining = match preview {
+        Some(Preview::MAIN) => "本批未测 4K / 200% DPI",
+        Some(Preview::STRESS) => "本批未测 1080p / 100% DPI",
+        _ => "两个规定档位均无一致样本",
+    };
+    let measured = preview.map_or_else(
+        || "尺寸缺失或不一致，详见 runs.csv".to_owned(),
+        |p| p.to_string(),
+    );
+    let _ = writeln!(md, "| 显示器 | {} |", report.machine.display_info);
+    let _ = writeln!(md, "| 实测物理预览区 | {measured}。{remaining} |");
     let corpus_str = format!(
         "corpus_id=`{}`, kind=`{}`, seed=`{}`, verified=`{}/{}`, manifest_sha256=`{}`, tree_sha256=`{}`",
         report.corpus.corpus_id,
@@ -705,7 +781,7 @@ pub fn render_markdown_report(report: &BenchmarkReport, out_dir: &Path) -> Strin
         "| 纳入内存统计的进程范围（按 PID + 创建时间去重，排除 `html-bench`） | {scope_str} |"
     );
 
-    let unattr: Vec<String> = report
+    let unattr: std::collections::BTreeSet<String> = report
         .runs
         .iter()
         .flat_map(|r| r.unattributed_processes.iter())
@@ -722,7 +798,7 @@ pub fn render_markdown_report(report: &BenchmarkReport, out_dir: &Path) -> Strin
         if unattr.is_empty() {
             "无".to_owned()
         } else {
-            unattr.join("；")
+            unattr.into_iter().collect::<Vec<_>>().join("；")
         }
     );
     let _ = writeln!(
@@ -852,9 +928,19 @@ pub fn render_markdown_report(report: &BenchmarkReport, out_dir: &Path) -> Strin
         idle_cell("C"),
         idle_cell("D")
     );
+    let [b, c, d] = ["B", "C", "D"].map(|group| {
+        stage_cells(samples.iter().filter(|s| {
+            s.group == group
+                && report
+                    .runs
+                    .iter()
+                    .any(|r| r.group == group && r.run == s.run && r.valid)
+        }))
+    });
     let _ = writeln!(
         md,
-        "| 主线程最长单次任务耗时（ms） | 待测 | 待测 | 待测 | 待测 | 当前 `HTMLBENCH` 协议未输出主线程热点栈，须结合采样器另测 |"
+        "| 组件主线程最长单次任务耗时（ms） | 待测 | {} | {} | {} | 统计场景接收、布局请求、绘制准备和绘制回调 |",
+        b.0, c.0, d.0
     );
     let cpu_cell = |code: &str| -> String {
         by_code
@@ -876,7 +962,8 @@ pub fn render_markdown_report(report: &BenchmarkReport, out_dir: &Path) -> Strin
     );
     let _ = writeln!(
         md,
-        "| 关键阶段中位耗时（`parse / style_layout / extract / upload / paint / first_visible / ready_for_input`） | 待测 | 待测 | 待测 | 待测 | 当前宿主 `HTMLBENCH` 仅回传总 `elapsed_ms`，不伪造拆分值 |"
+        "| 关键阶段中位耗时（ms，`parse / style_layout / extract / upload / paint / first_visible / ready_for_input`） | 待测 | {} | {} | {} | 每次激活取首个新鲜快照。复用文档保留上次解析和布局耗时。上传计 CPU 纹理准备，首屏截至 GPUI 绘制指令提交，未测阶段单独排除 |",
+        b.1, c.1, d.1
     );
     let d_cold = by_code
         .get("D")
@@ -1025,7 +1112,7 @@ pub fn render_markdown_report(report: &BenchmarkReport, out_dir: &Path) -> Strin
     }
     let _ = writeln!(
         md,
-        "- **未覆盖或需桌面手工复核项**：4K (`3840×2160 @ 200% DPI`) 压测、窗口拖拽分隔条响应断点、跨屏 DPI 迁移、系统剪贴板拖选与本地合成页截图、交互运行中换源与旧令牌复用拦截，需结合实机桌面操作与单元/集成测试共同验收。"
+        "- **未覆盖或需桌面手工复核项**：{remaining}。窗口拖拽分隔条响应断点、跨屏 DPI 迁移、系统剪贴板拖选与本地合成页截图、交互运行中换源与旧令牌复用拦截仍需另行验收。"
     );
     let _ = writeln!(md, "- **复现命令**：`{}`", report.command_line);
 
@@ -1042,9 +1129,9 @@ pub fn render_markdown_report(report: &BenchmarkReport, out_dir: &Path) -> Strin
                 })
         });
     let conclusion = if !report.official_eligible {
-        "本次为非正式/快速验证运行，**不可**作为默认后端切换依据；请使用 Release 构建去掉 `--quick` 执行至少 5 轮正式采集。"
+        "本次为非正式采样，请核对报告开头的原因。保持原默认路径。"
     } else if all_formal_pass {
-        "本次纳入测量的组别均已满足对应第一轮通过条件；请结合桌面手工项与 A 组基线（如有）最终决策默认后端切换。"
+        "本批纳入测量的组别通过对应自动化门槛。仍需核对另一显示档位、完整 B/C/D 对照、实机手工项与产品回退记录。"
     } else {
         "存在未通过、失败或未测门槛项，**保持 `preview_backend` 配置开关与原默认路径**，请先按异常日志与原始采样定位超标项。"
     };
@@ -1062,6 +1149,34 @@ pub fn format_schedule(schedule: &[ScheduledRun]) -> Vec<String> {
 mod tests {
     use super::*;
     use crate::stats::aggregate_group;
+
+    #[test]
+    fn stage_cells_exclude_idle_copies_and_count_each_activation_once() {
+        let mut first = SampleRecord::from_os_and_host(
+            ("quick", "C", "six-static", 1),
+            "active",
+            &Default::default(),
+            None,
+            true,
+        );
+        first.snapshot.active_docs = 1;
+        first.snapshot.activation_frame = Some(2);
+        first.snapshot.timings.parse = Some(1);
+        first.snapshot.timings.first_visible = Some(10);
+        first.snapshot.longest_ui_task_ms = Some(4);
+        let mut second = first.clone();
+        second.run = 2;
+        second.snapshot.timings.parse = Some(4);
+        second.snapshot.timings.first_visible = Some(30);
+        second.snapshot.longest_ui_task_ms = Some(5);
+        let mut stale = first.clone();
+        stale.host_metrics_fresh = false;
+        stale.run = 3;
+        stale.snapshot.longest_ui_task_ms = Some(99);
+        let (longest, stages) = stage_cells([&first, &first, &second, &stale].into_iter());
+        assert_eq!(longest, "5");
+        assert_eq!(stages, "2.5 / 待测 / 待测 / 待测 / 待测 / 20 / 待测");
+    }
 
     #[test]
     fn sha256_matches_known_vector() {
@@ -1113,7 +1228,7 @@ mod tests {
             anomalies: Vec::new(),
         };
 
-        let md = render_markdown_report(&report, Path::new("target/html-quick"));
+        let md = render_markdown_report(&report, Path::new("target/html-quick"), &[]);
         assert!(md.contains("--quick"));
         assert!(md.contains("official_eligible = false"));
         assert!(md.contains("缺少旧路径对照"));

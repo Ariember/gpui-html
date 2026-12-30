@@ -171,6 +171,9 @@ pub struct MachineInfo {
     pub gpu_info: String,
     pub rust_allocator: String,
     pub git_commit: String,
+    pub build_inputs_clean: Option<bool>,
+    pub host_sha256: Option<String>,
+    pub script_host_sha256: Option<String>,
     pub host_binary_path: String,
     pub host_build_profile: String,
     pub script_host_present: bool,
@@ -192,6 +195,9 @@ impl Default for MachineInfo {
             gpu_info: "unknown".to_owned(),
             rust_allocator: "system (default Rust allocator)".to_owned(),
             git_commit: "unknown".to_owned(),
+            build_inputs_clean: None,
+            host_sha256: None,
+            script_host_sha256: None,
             host_binary_path: String::new(),
             host_build_profile: "unknown".to_owned(),
             script_host_present: false,
@@ -251,13 +257,12 @@ pub fn collect_machine_info(host_binary: &std::path::Path) -> MachineInfo {
 /// Infers whether a host executable path came from a Release or Debug cargo build.
 pub fn infer_build_profile(path: &std::path::Path) -> String {
     let lower = path.to_string_lossy().to_ascii_lowercase();
-    if lower.contains("\\release\\") || lower.contains("/release/") {
-        "release".to_owned()
-    } else if lower.contains("\\debug\\") || lower.contains("/debug/") {
-        "debug".to_owned()
-    } else {
-        "custom (verify release optimization)".to_owned()
+    match lower.rsplit(['/', '\\']).nth(1) {
+        Some("release") => "release",
+        Some("debug") => "debug",
+        _ => "custom (verify release optimization)",
     }
+    .to_owned()
 }
 
 /// Classifies whether an executable name is the `gpui-html-script-host` helper.

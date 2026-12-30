@@ -2781,6 +2781,7 @@ dependencies = [
  "blitz-dom",
  "blitz-html",
  "blitz-traits",
+ "euclid",
  "gpui-html-protocol",
  "html5ever 0.35.0",
  "parley",

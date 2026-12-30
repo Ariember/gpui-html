@@ -7,7 +7,7 @@ use crate::protocol::{BenchCommand, BenchReply};
 use crate::runner::HostSession;
 use crate::sampler::{OsSample, ProcessSampler, SampleRecord, UnattributedProcess};
 use crate::stats::{
-    HelperKillRecoveryResult, IdleZeroCheck, InteractiveCycleResult, PageOpenStep,
+    HelperKillRecoveryResult, IdleZeroCheck, InteractiveCycleResult, PageOpenStep, Preview,
     ReclaimRoundResult, RunSummary, SwitchEvent, THRESHOLD_SCRIPT_CLEANUP_MS,
     compute_cpu_percentages, compute_reclaim_drift_6_10_vs_2_5, compute_reclaim_drift_short,
     median_u64, signed_delta,
@@ -611,6 +611,8 @@ pub fn execute_run(
         failure_reason,
         total_duration_ms,
         sample_count: ctx.samples.len(),
+        preview: Preview::measure(&ctx.samples),
+        image_scroll_duration_ms: fields.image_scroll_duration_ms,
         c0_bytes: fields.c0_bytes,
         delta1_bytes: fields.delta1_bytes,
         delta6_warm_bytes: fields.delta6_warm_bytes,
@@ -662,6 +664,7 @@ pub fn execute_run(
 
 #[derive(Default)]
 struct StepOutputs {
+    image_scroll_duration_ms: Option<u64>,
     c0_bytes: Option<u64>,
     delta1_bytes: Option<i64>,
     delta6_warm_bytes: Option<i64>,
@@ -1085,6 +1088,7 @@ fn execute_steps(ctx: &mut RunCtx<'_>) -> Result<StepOutputs> {
                 thread::sleep((scroll_step - spent).min(rem));
             }
         }
+        out.image_scroll_duration_ms = Some(scroll_start.elapsed().as_millis() as u64);
         let _ = ctx.record_os_sample("image_scroll_end", true)?;
 
         // Zoom & dark/light theme toggles.
@@ -1179,6 +1183,20 @@ fn execute_steps(ctx: &mut RunCtx<'_>) -> Result<StepOutputs> {
             .map(|s| s.live_helper_processes_os)
             .unwrap_or(0);
 
+        ctx.assert_cond(
+            end_m.total_tabs() == 0
+                && end_m.pending_scenes == 0
+                && end_m.js_runtimes == 0
+                && end_m.helper_processes == 0
+                && helper_os == 0
+                && end_m.decoded_live_bytes.is_none_or(|v| v == 0)
+                && end_m.scene_live_bytes.is_none_or(|v| v == 0),
+            format!(
+                "reclaim round {round} retained resources: tabs={} pending={} js={} helpers={}/{} decoded={:?} scene={:?}",
+                end_m.total_tabs(), end_m.pending_scenes, end_m.js_runtimes,
+                end_m.helper_processes, helper_os, end_m.decoded_live_bytes, end_m.scene_live_bytes
+            ),
+        );
         ctx.reclaim_rounds.push(ReclaimRoundResult {
             round,
             post_close_commit_bytes: plateau_commit,
@@ -1567,28 +1585,27 @@ mod tests {
                 scenario: "test".to_owned(),
                 phase: "active".to_owned(),
                 run: 1,
-                sample_ms: 0,
-                host_private_commit_bytes: None,
-                helper_private_commit_bytes: None,
-                private_working_set_bytes: None,
-                gpu_dedicated_bytes: None,
-                gpu_shared_bytes: None,
                 active_docs,
                 warm_docs,
                 cold_tabs,
                 js_runtimes: usize::from(helper_live),
                 pending_scenes: 0,
                 full_viewport_readbacks: 0,
-                decoded_live_bytes: Some(4 * 1_048_576),
-                scene_live_bytes: Some(1_048_576),
+                decoded_live_bytes: Some(if self.active.is_some() {
+                    4 * 1_048_576
+                } else {
+                    0
+                }),
+                scene_live_bytes: Some(if self.active.is_some() { 1_048_576 } else { 0 }),
                 stale_replies_dropped: self.stale_dropped,
                 helper_processes: usize::from(helper_live),
                 helper_starts: self.helper_starts,
                 layouts: self.layouts,
                 frames: self.frames,
                 paints: self.paints,
-                viewport_physical_px: None,
-                device_scale_milli: None,
+                viewport_physical_px: self.active.map(|_| [1920, 1080]),
+                device_scale_milli: self.active.map(|_| 1000),
+                ..HtmlMetricsSnapshot::default()
             }
         }
 
@@ -1922,6 +1939,19 @@ mod tests {
             artifacts.summary.assertion_failures
         );
         assert_eq!(artifacts.summary.page_open_steps.len(), 6);
+        assert_eq!(artifacts.summary.preview, Some(Preview::MAIN));
+        let mut samples = artifacts.samples.clone();
+        let active = samples
+            .iter()
+            .position(|s| s.host_metrics_fresh && s.snapshot.active_docs > 0)
+            .unwrap();
+        samples[active].snapshot.device_scale_milli = Some(1250);
+        assert_eq!(Preview::measure(&samples), None, "mixed DPI");
+        samples[active].snapshot.device_scale_milli = None;
+        assert_eq!(Preview::measure(&samples), None, "missing DPI");
+        assert!(
+            artifacts.summary.image_scroll_duration_ms.unwrap() >= timing.image_scroll_duration_ms
+        );
         assert_eq!(artifacts.summary.interactive_cycles.len(), 2);
         assert_eq!(artifacts.summary.reclaim_rounds.len(), 3);
         assert_eq!(artifacts.summary.static_helper_starts, 0);

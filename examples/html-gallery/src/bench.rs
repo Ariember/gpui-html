@@ -19,6 +19,7 @@ const ACTION_TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Debug, Clone, PartialEq)]
 pub enum BenchCmd {
     Status,
+    Split(bool),
     Open {
         tab: TabId,
         interactive: Option<bool>,
@@ -55,6 +56,15 @@ pub fn parse_command(line: &str) -> Result<BenchCmd, String> {
         .to_ascii_lowercase();
 
     match verb.as_str() {
+        "split" => {
+            let open = match parts.next() {
+                Some("on") => true,
+                Some("off") => false,
+                _ => return Err("expected split on/off".into()),
+            };
+            ensure_no_extra(&mut parts, "split")?;
+            Ok(BenchCmd::Split(open))
+        }
         "status" => {
             ensure_no_extra(&mut parts, "status")?;
             Ok(BenchCmd::Status)
@@ -336,6 +346,29 @@ async fn execute_command(
     bool,
 ) {
     match cmd {
+        BenchCmd::Split(open) => {
+            let mut result = view
+                .update(cx, |v, cx| v.bench_split(open, cx))
+                .map_err(|_| "gallery view unavailable".to_owned())
+                .and_then(|r| r.map_err(|e| e.to_string()));
+            if result.is_ok() && open {
+                result = wait_until(view, PAINT_TIMEOUT, cx, |v, cx| {
+                    if v.split_ready(cx) {
+                        WaitStep::Done
+                    } else {
+                        WaitStep::Pending
+                    }
+                })
+                .await;
+                if let Err(e) = &mut result
+                    && let Ok(detail) = view.read_with(cx, |v, cx| v.split_state(cx))
+                {
+                    e.push_str(&format!(" ({detail})"));
+                }
+            }
+            let (metrics, state) = snapshot_metrics_and_active_state(view, cx);
+            (metrics, result.err(), state, false)
+        }
         BenchCmd::Status => {
             let (metrics, state) = snapshot_metrics_and_active_state(view, cx);
             let err = metrics

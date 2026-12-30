@@ -37,6 +37,14 @@ pub struct HtmlMetricsSnapshot {
     pub paints: u64,
     pub viewport_physical_px: Option<[u32; 2]>,
     pub device_scale_milli: Option<u32>,
+    /// Last measured stages of the active document and its first visible frame.
+    pub timings: HtmlStageTimingsMs,
+    /// Frame counter at first submission after the most recent activation.
+    pub activation_frame: Option<u64>,
+    /// High-water mark of synchronous component callbacks on the GPUI thread.
+    pub longest_ui_task_ms: Option<u64>,
+    /// Missing when the producer did not collect pool accounting.
+    pub pools: Option<HtmlPoolSnapshot>,
 }
 
 impl HtmlMetricsSnapshot {
@@ -99,7 +107,7 @@ impl HtmlMetricsSnapshot {
 /// End-to-end rendering stage latencies in milliseconds.
 ///
 /// Unmeasured stages remain `None` (serialized as JSON `null`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct HtmlStageTimingsMs {
     pub parse: Option<u64>,
@@ -111,15 +119,50 @@ pub struct HtmlStageTimingsMs {
     pub ready_for_input: Option<u64>,
 }
 
+/// Global CPU pools. Window texture staging remains separate from GPU counters.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HtmlPoolSnapshot {
+    pub sources: HtmlPoolMetrics,
+    pub scenes: HtmlPoolMetrics,
+    pub decoded: HtmlPoolMetrics,
+    pub thumbnails: HtmlPoolMetrics,
+    /// Temporary decoder working space is reserved before decode. Its actual
+    /// allocator usage is unknown, so it is not counted as decoded bytes.
+    pub scratch_reserved_bytes: u64,
+}
+
 /// Accounting counters maintained per tracked memory pool.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct HtmlPoolMetrics {
+    /// Pending capacity, excluded from committed usage.
     pub reserved_bytes: u64,
     pub used_bytes: u64,
     pub peak_bytes: u64,
     pub evictable_bytes: u64,
     pub active_refs: usize,
+}
+
+/// Detailed attribution is requested separately, never serialized into the
+/// routine benchmark stream. Shared resources can have multiple owners.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum HtmlResource {
+    Source { domain: u64, digest: [u8; 32] },
+    Scene { sequence: u64 },
+    Thumbnail { sequence: u64 },
+    Decoded(crate::ResourceId),
+    Scratch(crate::ResourceId),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HtmlResourceUsage {
+    /// Session owner, tab, generation, revision and layout.
+    pub stamp: crate::Stamp,
+    pub resource: HtmlResource,
+    pub bytes: u64,
+    pub reserved: bool,
+    pub evictable: bool,
 }
 
 #[cfg(test)]
@@ -205,6 +248,10 @@ mod tests {
         assert_eq!(snapshot.layouts, 0);
         assert_eq!(snapshot.frames, 0);
         assert_eq!(snapshot.paints, 0);
+        assert_eq!(snapshot.timings, HtmlStageTimingsMs::default());
+        assert_eq!(snapshot.activation_frame, None);
+        assert_eq!(snapshot.longest_ui_task_ms, None);
+        assert_eq!(snapshot.pools, None);
 
         assert_eq!(snapshot.live_docs(), 1);
         assert_eq!(snapshot.total_tabs(), 6);
@@ -238,6 +285,16 @@ mod tests {
             paints: 25,
             viewport_physical_px: Some([1920, 1080]),
             device_scale_milli: Some(1000),
+            timings: HtmlStageTimingsMs {
+                extract: Some(2),
+                ..Default::default()
+            },
+            longest_ui_task_ms: Some(11),
+            activation_frame: Some(24),
+            pools: Some(HtmlPoolSnapshot {
+                scratch_reserved_bytes: 4096,
+                ..Default::default()
+            }),
         };
 
         let encoded = snapshot

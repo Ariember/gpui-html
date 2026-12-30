@@ -259,9 +259,56 @@ pub struct TextRun {
     pub clusters: Vec<(usize, f32)>,
 }
 
+/// Uncropped contour. Clipping the box to a viewport before rounding would
+/// move the corner centres every time the page scrolls.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RoundedClip {
+    pub rect: Rect,
+    pub radii: [f32; 4],
+}
+
+impl RoundedClip {
+    pub fn valid(&self) -> bool {
+        self.rect.valid() && self.radii.iter().all(|v| v.is_finite() && *v >= 0.)
+    }
+
+    /// Horizontal interior at y, shared by hit testing and GPUI mask bands.
+    pub fn span(&self, y: f32) -> (f32, f32) {
+        let [tl, tr, br, bl] = self.radii;
+        let top = y - self.rect.y;
+        let bottom = self.rect.height - top;
+        let inset = |r: f32, d: f32| {
+            if d >= r {
+                0.
+            } else {
+                let dy = (r - d.max(0.)) / r.max(f32::MIN_POSITIVE);
+                r * (1. - (1. - dy * dy).max(0.).sqrt())
+            }
+        };
+        (
+            self.rect.x + inset(tl, top).max(inset(bl, bottom)),
+            self.rect.x + self.rect.width - inset(tr, top).max(inset(br, bottom)),
+        )
+    }
+
+    pub fn contains(&self, x: f32, y: f32) -> bool {
+        let (l, r) = self.span(y);
+        self.rect.contains(x, y) && x >= l && x < r
+    }
+
+    /// For a rectangle already intersected with the rectangular clip.
+    pub fn cuts(&self, rect: Rect) -> bool {
+        [rect.y, rect.y + rect.height].into_iter().any(|y| {
+            let (l, r) = self.span(y);
+            l > rect.x || r < rect.x + rect.width
+        })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum DrawOp {
     PushClip(Rect),
+    PushRoundedClip(RoundedClip),
     PopClip,
     PushTransform([f32; 6]),
     PopTransform,
@@ -348,11 +395,51 @@ pub enum SemanticKind {
     Other,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct EditStyle {
+    pub multiline: bool,
+    pub password: bool,
+    pub font_size: f32,
+    pub padding: [f32; 4],
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Choice {
+    pub label: String,
+    pub selected: bool,
+    pub disabled: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct NestedThumb {
+    pub node: NodeKey,
+    pub rect: Rect,
+    pub clip: Rect,
+    pub vertical: bool,
+    pub travel: f32,
+    pub offset: f32,
+    pub maximum: f32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct HitRegion {
     pub node: NodeKey,
+    /// Document-to-local transform and original box for precise point testing.
+    /// The public rect remains the transformed envelope for focus and accessibility.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inverse: Option<([f32; 6], Rect)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rounded_clips: Vec<RoundedClip>,
     /// The node or one of its ancestors can consume wheel deltas.
-    #[serde(skip)]
+    #[serde(default)]
     pub nested_scroll: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edit: Option<EditStyle>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<Choice>,
+    #[serde(default)]
+    pub disclosure: bool,
+    #[serde(default)]
+    pub disabled: bool,
     pub rect: Rect,
     pub clip: Rect,
     pub kind: SemanticKind,
@@ -386,19 +473,37 @@ pub struct SceneSnapshot {
     pub ops: Vec<DrawOp>,
     pub runs: Vec<TextRun>,
     pub hits: Vec<HitRegion>,
+    #[serde(default)]
+    pub thumbs: Vec<NestedThumb>,
+    #[serde(default)]
+    pub pointer_styles: bool,
     pub text: Arc<str>,
     pub title: String,
     pub diagnostics: Vec<String>,
     pub estimated_bytes: usize,
+    /// Document-side measurements travel with the scene they describe.
+    #[serde(default)]
+    pub timings: HtmlStageTimingsMs,
     #[serde(skip)]
     pub images: HashMap<String, ImageData>,
 }
 impl SceneSnapshot {
     pub fn hit(&self, x: f32, y: f32) -> Option<&HitRegion> {
-        self.hits
-            .iter()
-            .rev()
-            .find(|h| h.rect.contains(x, y) && h.clip.contains(x, y))
+        self.hits.iter().rev().find(|h| h.contains(x, y))
+    }
+}
+
+impl HitRegion {
+    pub fn contains(&self, x: f32, y: f32) -> bool {
+        if !self.clip.contains(x, y) || self.rounded_clips.iter().any(|c| !c.contains(x, y)) {
+            return false;
+        }
+        match self.inverse {
+            Some(([a, b, c, d, e, f], local)) => {
+                local.contains(a * x + c * y + e, b * x + d * y + f)
+            }
+            None => self.rect.contains(x, y),
+        }
     }
 }
 

@@ -3,15 +3,18 @@ use crate::{
     worker::{Desired, Jump, Reply, Request, Worker},
     *,
 };
-use gpui_kit::{ClipboardItem, Context, EventEmitter, FocusHandle, Task};
+use gpui_kit::{
+    AppContext, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Task, WeakEntity,
+};
 use std::{
+    cell::Cell,
     collections::{HashMap, HashSet, VecDeque},
     ops::Range,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -25,6 +28,7 @@ pub trait BrowserDelegate: Send + Sync {
 pub trait PermissionBroker: Send + Sync {
     fn allows(&self, workspace: u64, stamp: Stamp, digest: [u8; 32]) -> bool;
 }
+#[derive(Clone)]
 pub struct HtmlServices {
     pub resolver: Arc<dyn ResourceResolver>,
     pub workspace: u64,
@@ -84,6 +88,8 @@ pub enum EventKind {
     Ready,
     Released,
     LinkRequested(String),
+    /// A validated link under the pointer, cleared on pointer exit.
+    LinkHovered(Option<String>),
     TitleChanged(String),
     ScriptStateChanged(bool),
     SelectionChanged,
@@ -123,7 +129,9 @@ struct Tab {
 }
 impl Tab {
     fn reset(&mut self) {
+        thumbnail::remove(self.req.stamp.session, Some(self.req.stamp.tab));
         self.req.stamp.generation = unique();
+        self.req.pointer = None;
         self.req.script = false;
         self.dirty_input = false;
         self.req.jump = None;
@@ -198,16 +206,20 @@ pub struct HtmlSession {
     active: Option<TabId>,
     warm: VecDeque<TabId>,
     closing: HashSet<Stamp>,
+    panels: Vec<WeakEntity<HtmlSession>>,
     worker: Option<Worker>,
     scene: Option<Arc<SceneSnapshot>>,
     matches: Option<Arc<find::Matches>>,
     painted: Option<SceneHeader>,
+    activated: Option<Instant>,
+    longest_ui_task_ms: Cell<Option<u64>>,
     metrics: HtmlMetricsSnapshot,
 }
 impl EventEmitter<HtmlEvent> for HtmlSession {}
 impl Drop for HtmlSession {
     fn drop(&mut self) {
-        budget::replace_scene(self.id, None, self.config.cache.scene_mib * MIB_BYTES);
+        thumbnail::remove(self.id, None);
+        budget::clear_scene(self.id, self.config.cache.scene_mib * MIB_BYTES);
     }
 }
 impl HtmlSession {
@@ -220,11 +232,14 @@ impl HtmlSession {
             tabs: Default::default(),
             warm: Default::default(),
             closing: Default::default(),
+            panels: Vec::new(),
             active: None,
             worker: None,
             scene: None,
             matches: None,
             painted: None,
+            activated: None,
+            longest_ui_task_ms: Cell::default(),
             metrics: Default::default(),
         }
     }
@@ -267,6 +282,18 @@ impl HtmlSession {
     pub fn reader(&self, id: TabId) -> bool {
         self.tabs.get(&id).is_some_and(|t| t.req.theme.reader)
     }
+    pub(crate) fn thumbnail(&self, id: TabId) -> Option<Arc<SceneSnapshot>> {
+        let tab = self.tabs.get(&id)?;
+        if self.active != Some(id)
+            || tab.req.script
+            || tab.state != TabState::Loading
+            || tab.error.is_some()
+        {
+            return None;
+        }
+        thumbnail::get(tab.req.stamp)
+    }
+
     pub fn gpu_budget(&self) -> usize {
         self.config.cache.gpu_mib * MIB_BYTES
     }
@@ -288,6 +315,40 @@ impl HtmlSession {
             self.metrics.paints += 1;
         }
     }
+    pub(crate) fn record_ui_task(&self, started: Instant) {
+        let elapsed = started.elapsed().as_millis() as u64;
+        self.longest_ui_task_ms
+            .set(self.longest_ui_task_ms.get().max(Some(elapsed)));
+    }
+    pub(crate) fn frame_submitted(
+        &mut self,
+        header: SceneHeader,
+        paint_started: Instant,
+        submitted: Instant,
+        upload: Option<Duration>,
+    ) {
+        self.record_ui_task(paint_started);
+        if self.scene.as_ref().is_none_or(|s| s.header != header) {
+            return;
+        }
+        let id = header.stamp.tab;
+        self.painted(id, header);
+        if !self.is_painted(id) {
+            return;
+        }
+        let timings = &mut self.metrics.timings;
+        timings.paint = Some(submitted.duration_since(paint_started).as_millis() as u64);
+        if let Some(upload) = upload {
+            timings.upload = Some(upload.as_millis() as u64);
+        }
+        // Timestamps denote GPUI command submission and installed input
+        // handlers. The GPU's physical presentation time is not available.
+        if let Some(start) = self.activated.take() {
+            self.metrics.activation_frame = Some(self.metrics.frames);
+            timings.first_visible = Some(submitted.duration_since(start).as_millis() as u64);
+            timings.ready_for_input = Some(start.elapsed().as_millis() as u64);
+        }
+    }
     pub fn metrics(&self) -> HtmlMetricsSnapshot {
         let mut m = self.metrics.clone();
         if let Some(scene) = &self.scene {
@@ -307,12 +368,50 @@ impl HtmlSession {
             .values()
             .filter(|t| t.state == TabState::Cold)
             .count();
-        m.decoded_live_bytes = Some(images::live_bytes() as u64);
+        let (sources, scenes) = self.global_pools();
+        let (decoded, scratch_reserved_bytes) = images::pool();
+        m.decoded_live_bytes = Some(decoded.used_bytes);
+        m.longest_ui_task_ms = self.longest_ui_task_ms.get();
+        m.pools = Some(HtmlPoolSnapshot {
+            sources,
+            scenes,
+            decoded,
+            thumbnails: thumbnail::pool(),
+            scratch_reserved_bytes,
+        });
         m.scene_live_bytes = Some(self.scene.as_ref().map_or(0, |s| s.estimated_bytes as u64));
         m
     }
     pub fn global_pools(&self) -> (HtmlPoolMetrics, HtmlPoolMetrics) {
         budget::pools()
+    }
+    /// On-demand owner references. Deduplicate shared source and image IDs
+    /// across tabs before summing. Pool totals already charge them once.
+    pub fn resource_usage(&self) -> Vec<HtmlResourceUsage> {
+        let mut rows: Vec<_> = self
+            .tabs
+            .values()
+            .map(|tab| HtmlResourceUsage {
+                stamp: tab.req.stamp,
+                resource: HtmlResource::Source {
+                    domain: self.services.workspace,
+                    digest: tab.digest,
+                },
+                bytes: tab.req.html.len() as u64,
+                reserved: false,
+                evictable: false,
+            })
+            .collect();
+        budget::scene_usage(self.id, &mut rows);
+        if let Some(scene) = &self.scene {
+            budget::image_usage(scene, &mut rows);
+        }
+        if let Some(worker) = &self.worker {
+            worker.pending_images(&mut rows);
+        }
+        images::cached_usage(self.id, &mut rows);
+        thumbnail::resource_usage(self.id, &mut rows);
+        rows
     }
     fn start(&mut self, cx: &mut Context<Self>) -> Result<(), HtmlError> {
         if self.worker.is_some() {
@@ -322,7 +421,14 @@ impl HtmlSession {
         self.worker = Some(worker);
         cx.spawn(async move |this, cx| {
             while rx.recv().await.is_ok() {
-                if this.update(cx, |s, cx| s.receive(cx)).is_err() {
+                if this
+                    .update(cx, |s, cx| {
+                        let started = Instant::now();
+                        s.receive(cx);
+                        s.record_ui_task(started);
+                    })
+                    .is_err()
+                {
                     return;
                 }
             }
@@ -355,7 +461,10 @@ impl HtmlSession {
         self.scene = None;
         self.matches = None;
         self.painted = None;
-        budget::replace_scene(self.id, None, self.config.cache.scene_mib * MIB_BYTES);
+        self.activated = self.active.map(|_| Instant::now());
+        self.metrics.timings = Default::default();
+        self.metrics.activation_frame = None;
+        budget::clear_scene(self.id, self.config.cache.scene_mib * MIB_BYTES);
     }
     fn sync(&self, release: Option<Stamp>) {
         if let Some(w) = &self.worker {
@@ -396,6 +505,7 @@ impl HtmlSession {
             stamp,
             epoch,
             scene,
+            charge,
             found,
         }) = reply
         else {
@@ -475,11 +585,19 @@ impl HtmlSession {
         {
             self.emit(id, EventKind::ResourceDenied, cx);
         }
-        let pressure = budget::replace_scene(
-            self.id,
-            Some((stamp, scene.estimated_bytes)),
-            self.config.cache.scene_mib * MIB_BYTES,
-        );
+        let pressure = charge
+            .expect("accepted worker scene has a reservation")
+            .publish();
+        self.metrics.timings = HtmlStageTimingsMs {
+            parse: scene.timings.parse,
+            style_layout: scene.timings.style_layout,
+            extract: scene.timings.extract,
+            upload: self.metrics.timings.upload,
+            first_visible: self.metrics.timings.first_visible,
+            ready_for_input: self.metrics.timings.ready_for_input,
+            ..Default::default()
+        };
+        thumbnail::remove(self.id, Some(id));
         self.scene = Some(Arc::new(scene));
         self.metrics.frames += 1;
         if pressure {
@@ -542,6 +660,7 @@ impl HtmlSession {
             view: Default::default(),
             theme: Default::default(),
             jump: None,
+            pointer: None,
             epoch: 0,
         };
         self.tabs.insert(
@@ -595,6 +714,9 @@ impl HtmlSession {
         let t = self.tabs.get_mut(&id).unwrap();
         if let Some(scene) = &self.scene {
             let v = projected_view(&t.req, scene).unwrap_or(scene.viewport);
+            if !t.req.script && !t.streaming && scene.header.stamp == t.req.stamp {
+                thumbnail::save(scene, v, self.config.cache.thumbnails_mib * MIB_BYTES);
+            }
             let ratio = v.scroll_y / (scene.doc_height - v.height).max(1.);
             let anchor = scene
                 .hits
@@ -607,6 +729,7 @@ impl HtmlSession {
                 ratio,
             ));
         }
+        t.req.pointer = None;
         if t.state == TabState::Active {
             let timeout = if t.req.script {
                 t.state = TabState::PausedScript;
@@ -647,6 +770,7 @@ impl HtmlSession {
         if self.active == Some(id) {
             return Ok(());
         }
+        let activated = Instant::now();
         self.start(cx)?;
         self.warm.retain(|&v| v != id);
         self.hide(cx);
@@ -658,10 +782,39 @@ impl HtmlSession {
         t.state = TabState::Loading;
         t.req.epoch += 1;
         self.active = Some(id);
+        self.activated = Some(activated);
         self.sync(None);
         cx.notify();
         Ok(())
     }
+    /// Open a static snapshot in an independent panel. The caller owns the
+    /// returned entity. Dropping it returns the visible slot. Neither a live
+    /// script authorization nor unsaved form data crosses the split.
+    pub fn split(&mut self, id: TabId, cx: &mut Context<Self>) -> Result<Entity<Self>, HtmlError> {
+        let tab = self.tabs.get(&id).ok_or(HtmlError::UnknownTab)?;
+        self.panels.retain(|p| p.upgrade().is_some());
+        if self.panels.len() + 1 >= self.config.max_visible_tabs {
+            return Err(HtmlError::ResourceLimit("visible panels".into()));
+        }
+        let mut cfg = self.config.clone();
+        cfg.max_visible_tabs = 1;
+        cfg.max_warm_tabs = 0;
+        let services = self.services.clone();
+        let panel = cx.new(|cx| Self::new(cfg, services, cx));
+        let options = OpenOptions {
+            base: tab.req.base.clone(),
+            revision: tab.req.stamp.revision,
+            streaming: tab.streaming,
+        };
+        let source = HtmlSource::Inline(tab.req.html.clone());
+        panel.update(cx, |s, cx| {
+            s.open(id, source, options, cx)?;
+            s.activate(id, cx)
+        })?;
+        self.panels.push(panel.downgrade());
+        Ok(panel)
+    }
+
     pub fn set_visible(
         &mut self,
         id: TabId,
@@ -685,6 +838,7 @@ impl HtmlSession {
         let Some(t) = self.tabs.remove(&id) else {
             return Ok(());
         };
+        thumbnail::remove(self.id, Some(id));
         self.warm.retain(|tab| *tab != id);
         if self.active == Some(id) {
             self.active = None;
@@ -855,6 +1009,8 @@ impl HtmlSession {
         Ok(())
     }
     pub fn trim(&mut self, cx: &mut Context<Self>) {
+        thumbnail::remove(self.id, None);
+        thumbnail::trim(self.config.cache.thumbnails_mib * MIB_BYTES);
         images::trim();
         self.trim_to(0);
         self.sync(None);
@@ -863,8 +1019,21 @@ impl HtmlSession {
     pub fn configure(&mut self, next: HtmlConfig, cx: &mut Context<Self>) -> Result<(), HtmlError> {
         next.validate()?;
         let impact = self.config.change_impact(&next);
+        self.panels.retain(|p| p.upgrade().is_some());
+        if self.panels.len() >= next.max_visible_tabs {
+            return Err(HtmlError::Busy);
+        }
+        for panel in self.panels.iter().filter_map(WeakEntity::upgrade) {
+            let mut child = next.clone();
+            child.max_visible_tabs = 1;
+            child.max_warm_tabs = 0;
+            panel.update(cx, |s, cx| s.configure(child, cx))?;
+        }
         let project_files_changed =
             self.config.resources.allows_project_files() != next.resources.allows_project_files();
+        if project_files_changed || next.cache.thumbnails_mib != self.config.cache.thumbnails_mib {
+            thumbnail::remove(self.id, None);
+        }
         self.config = next;
         if impact.revokes_scripts || impact.revokes_project_files || impact.revokes_remote_resources
         {
@@ -885,6 +1054,7 @@ impl HtmlSession {
             self.clear();
         }
         if impact.requires_trim {
+            thumbnail::trim(self.config.cache.thumbnails_mib * MIB_BYTES);
             images::trim();
         }
         self.trim_to(self.config.max_warm_tabs);
@@ -1063,6 +1233,25 @@ impl HtmlSession {
     pub(crate) fn find_matches(&self, id: TabId) -> Option<Arc<find::Matches>> {
         self.matches.clone().filter(|_| self.active == Some(id))
     }
+    pub(crate) fn pointer_state(&mut self, id: TabId, next: Option<(NodeKey, bool)>) {
+        if self.active != Some(id) || self.scene.as_ref().is_none_or(|s| !s.pointer_styles) {
+            return;
+        }
+        let req = &mut self.tabs.get_mut(&id).unwrap().req;
+        if req.pointer == next {
+            return;
+        }
+        req.pointer = next;
+        if req.jump.is_none() {
+            req.epoch += 1;
+            self.sync(None);
+        }
+    }
+
+    pub(crate) fn preview_link(&self, id: TabId, url: Option<String>, cx: &mut Context<Self>) {
+        self.emit(id, EventKind::LinkHovered(url), cx);
+    }
+
     pub fn request_find(&self, id: TabId, cx: &mut Context<Self>) {
         self.emit(id, EventKind::FindRequested, cx);
     }
@@ -1106,7 +1295,12 @@ impl HtmlSession {
         {
             return;
         }
-        if let Some(href) = hit.href {
+        if hit.disabled {
+            return;
+        }
+        if hit.disclosure && !self.is_interactive(id) {
+            self.jump(id, Some(Jump::Toggle(hit.node)), cx);
+        } else if let Some(href) = hit.href {
             match services::validate_link(&href) {
                 Ok(url) if url.starts_with('#') => self.jump(id, Some(Jump::Anchor(url)), cx),
                 Ok(url) => self.emit(id, EventKind::LinkRequested(url), cx),
@@ -1116,6 +1310,25 @@ impl HtmlSession {
             self.input(id, hit.node, "click".into(), String::new(), cx);
         }
     }
+    // The context menu is an explicit user click. A host without a direct
+    // browser delegate handles the same validated URL event as a link click.
+    pub(crate) fn open_menu_link(
+        &self,
+        id: TabId,
+        href: &str,
+        cx: &mut Context<Self>,
+    ) -> Result<(), HtmlError> {
+        if self.services.browser.is_some() {
+            return self.open_browser(id, href, cx);
+        }
+        let url = services::validate_link(href)?;
+        if url.starts_with('#') {
+            return Err(HtmlError::ResourceDenied);
+        }
+        self.emit(id, EventKind::LinkRequested(url), cx);
+        Ok(())
+    }
+
     pub fn open_browser(
         &self,
         id: TabId,
@@ -1142,20 +1355,33 @@ impl HtmlSession {
         value: String,
         cx: &mut Context<Self>,
     ) {
+        self.dispatch(
+            id,
+            ScriptEvent {
+                node,
+                kind,
+                value,
+                meta: None,
+            },
+            cx,
+        );
+    }
+    pub(crate) fn dispatch(&mut self, id: TabId, event: ScriptEvent, cx: &mut Context<Self>) {
         if !self.is_interactive(id)
             || self.scene(id).is_none_or(|s| {
-                s.header.stamp != self.tabs[&id].req.stamp || !s.hits.iter().any(|h| h.node == node)
+                s.header.stamp != self.tabs[&id].req.stamp
+                    || !s.hits.iter().any(|h| h.node == event.node && !h.disabled)
             })
         {
             return;
         }
         let t = self.tabs.get_mut(&id).unwrap();
-        let dirty = kind == "input";
+        let dirty = matches!(event.kind.as_str(), "input" | "select");
         let res = self
             .worker
             .as_ref()
             .ok_or(HtmlError::WorkerClosed)
-            .and_then(|w| w.event(t.req.stamp, ScriptEvent { node, kind, value }));
+            .and_then(|w| w.event(t.req.stamp, event));
         match res {
             Ok(()) => {
                 t.dirty_input |= dirty;
@@ -1180,6 +1406,7 @@ mod tests {
             base: String::new(),
             script: false,
             jump: None,
+            pointer: None,
             epoch: 0,
         };
         let scene = gpui_html_engine::Document::new(&req.html, &req.view, &req.theme)

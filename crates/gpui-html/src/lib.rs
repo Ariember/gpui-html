@@ -7,6 +7,7 @@ mod kit;
 mod resources;
 pub mod services;
 mod session;
+mod thumbnail;
 #[cfg(feature = "script-client")]
 mod transport;
 mod view;

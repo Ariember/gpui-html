@@ -28,6 +28,7 @@ impl RecordingBackend {
             + scene.title.capacity()
             + allocated(&scene.ops)
             + allocated(&scene.hits)
+            + allocated(&scene.thumbs)
             + allocated(&scene.runs)
             + allocated(&scene.diagnostics)
             + scene
@@ -39,9 +40,31 @@ impl RecordingBackend {
         {
             return Err(HtmlError::UnsupportedPaint);
         }
+        for thumb in &scene.thumbs {
+            if !thumb.rect.valid()
+                || !thumb.clip.valid()
+                || thumb.node.generation != scene.header.stamp.generation
+                || !thumb.travel.is_finite()
+                || thumb.travel <= 0.
+                || !thumb.maximum.is_finite()
+                || thumb.maximum <= 0.
+                || !(0.0..=thumb.maximum).contains(&thumb.offset)
+            {
+                return Err(HtmlError::UnsupportedPaint);
+            }
+        }
         for h in &scene.hits {
+            bytes += allocated(&h.rounded_clips);
+            bytes +=
+                allocated(&h.choices) + h.choices.iter().map(|c| c.label.capacity()).sum::<usize>();
             if !h.rect.valid()
+                || h.rounded_clips.iter().any(|clip| !clip.valid())
                 || !h.clip.valid()
+                || h.inverse
+                    .is_some_and(|(m, r)| !r.valid() || m.iter().any(|v| !v.is_finite()))
+                || h.edit.as_ref().is_some_and(|e| {
+                    !e.font_size.is_finite() || e.font_size < 0. || !non_neg_quad(&e.padding)
+                })
                 || h.node.generation != scene.header.stamp.generation
             {
                 return Err(HtmlError::UnsupportedPaint);
@@ -85,6 +108,10 @@ impl RecordingBackend {
                 DrawOp::PushClip(rect) => {
                     stack.push(false);
                     rect.valid()
+                }
+                DrawOp::PushRoundedClip(clip) => {
+                    stack.push(false);
+                    clip.valid()
                 }
                 DrawOp::PopClip => stack.pop() == Some(false),
                 DrawOp::PushTransform(m) => {

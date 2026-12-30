@@ -29,10 +29,31 @@ function Invoke-GalleryStep([string]$Command, [switch]$AllowFailure) {
     if ($reply.error -and !$AllowFailure) { throw "$Command failed ($($reply.error))" }
     return $reply
 }
+function Assert-GalleryMetrics($Metrics) {
+    foreach ($stage in 'parse','style_layout','extract','paint','first_visible','ready_for_input') {
+        if ($null -eq $Metrics.timings.$stage -or $Metrics.timings.$stage -lt 0) {
+            throw "Missing or invalid $stage timing"
+        }
+    }
+    if ($null -eq $Metrics.longest_ui_task_ms -or $null -eq $Metrics.activation_frame -or
+        $Metrics.activation_frame -gt $Metrics.frames -or
+        $Metrics.timings.first_visible -gt $Metrics.timings.ready_for_input) {
+        throw 'Invalid first-frame or UI callback timings'
+    }
+    if ($Metrics.pools.sources.used_bytes -le 0 -or
+        $Metrics.pools.scenes.used_bytes -ne $Metrics.scene_live_bytes -or
+        $Metrics.pools.decoded.used_bytes -ne $Metrics.decoded_live_bytes) {
+        throw 'Pool accounting does not match the single visible gallery'
+    }
+}
 try {
     foreach ($index in 1..6) {
         $reply = Invoke-GalleryStep "open $index"
         $m = $reply.metrics
+        Assert-GalleryMetrics $m
+        if ($index -eq 4 -and ($m.decoded_live_bytes -le 0 -or $null -eq $m.timings.upload)) {
+            throw 'Image fixture did not record texture preparation'
+        }
         if ($m.active_docs -ne 1 -or $m.helper_starts -ne 0 -or $m.warm_docs -gt 1 -or $m.full_viewport_readbacks -ne 0) { throw "Unexpected static ownership on $index" }
         if ($index -eq 1) {
             # A small scroll in the plain report must repaint from coverage.
@@ -64,12 +85,23 @@ try {
         if ($reply.metrics.active_docs -ne 1 -or $reply.metrics.js_runtimes -ne 0) { throw 'Static recovery failed' }
     } else {
         $reply = Invoke-GalleryStep interactive
+        Assert-GalleryMetrics $reply.metrics
         if ($reply.metrics.js_runtimes -ne 1) { throw 'Expected one runtime' }
         foreach ($command in @('click','click','click','input','switch 1','switch 6')) { $reply = Invoke-GalleryStep $command }
         $reply = Invoke-GalleryStep stop
         if ($reply.metrics.helper_processes -ne 0 -or $reply.metrics.js_runtimes -ne 0) { throw 'Script still alive after stop' }
     }
+    $null = Invoke-GalleryStep 'split on'
+    $null = Invoke-GalleryStep 'split off'
     $reply = Invoke-GalleryStep close-all
+    if ($reply.metrics.pools.scenes.used_bytes -ne 0 -or
+        $reply.metrics.pools.thumbnails.used_bytes -ne 0 -or
+        $reply.metrics.pools.scenes.reserved_bytes -ne 0 -or
+        $reply.metrics.pools.decoded.reserved_bytes -ne 0 -or
+        $reply.metrics.pools.scratch_reserved_bytes -ne 0 -or
+        $null -ne $reply.metrics.timings.first_visible) {
+        throw 'Scene charges, reservations or stale first-frame timings survived close-all'
+    }
     if ($reply.metrics.active_docs -ne 0 -or $reply.metrics.warm_docs -ne 0 -or $reply.metrics.pending_scenes -ne 0) { throw 'Documents pending after release' }
     $reply = Invoke-GalleryStep 'quit'
     $proc.StandardInput.Close()

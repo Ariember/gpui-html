@@ -3,8 +3,9 @@
 > [实测与锁定记录目录](README.md) · [系统架构与依赖策略](../architecture/system-architecture.md#3-依赖选择策略) · [M0 / M5 里程碑](../delivery/milestones.md)  
 > 宿主 Monorepo 嵌入路径为 `docs/gpui-html/dependencies.md`。
 
-**2026-12-30** · Windows x64 MSVC · 独立工作区。构建与依赖隔离核验通过。分发前仍须核实第 5 节的内嵌字体许可。  
-[Cargo.lock](../../Cargo.lock) 的 SHA-256 为 `3350F1325E03C4019560FD76AF76408F5A74C3AD0E59A4073A386BA32A6B98DB`。
+**2026-12-30** · Windows x64 MSVC · 独立工作区。构建与依赖隔离核验通过。对外打包采用第 6 节的替代字体构建。
+
+[Cargo.lock](../../Cargo.lock) 的 SHA-256 为 `B606778A83FA0A569AE94D86601C401E2B7D692525255ACD01949BC13403F04E`。
 
 ## 1. 核心依赖锁定清单
 
@@ -16,6 +17,7 @@
 | `gpui`、`gpui_platform` | 均为 0.3.0 | crates.io | Kit 传递引入 | `gpui-pre` 特性解析到唯一的 GPUI，主包特性树未启用 `gpui-fast` | Apache-2.0 |
 | `blitz-html`、`blitz-dom`、`blitz-traits` | 0.2.0、0.2.4、0.2.0 | crates.io | gpui-html-engine，helper 共用 HTML 与 DOM | `HtmlDocument::from_html`、`BaseDocument::resolve` 和原生绘制适配器使用同一套 DOM 类型 | MIT OR Apache-2.0 |
 | `peniko` | 0.5.0 | crates.io | gpui-html-engine | [绘制适配器](../../crates/gpui-html-engine/src/blitz_adapter/paint_sink.rs) 直读 Blitz 布局和样式，输出协议场景 | MIT OR Apache-2.0 |
+| `euclid` | 0.22.14 | crates.io | gpui-html-engine | 变换矩阵与几何运算，复用已锁定的传递依赖 | MIT OR Apache-2.0 |
 | `stylo`、`taffy` | 0.8.0、0.9.2 | crates.io | gpui-html-engine，helper 也使用 Stylo | 样式计算、元素匹配与 Blitz 布局 | 分别为 MPL-2.0、MIT |
 | `parley`、`fontique` | 均为 0.6.0 | crates.io | gpui-html-engine 及传递依赖 | 排版与字体选择，`blitz-dom` 启用 `system_fonts` | Apache-2.0 OR MIT |
 | `html5ever`、`unicode-segmentation` | 0.35.0、1.14.0 | crates.io | 引擎、组件 | 输入预检与 Unicode 字素边界 | MIT OR Apache-2.0 |
@@ -40,7 +42,7 @@
 cargo build --locked --release -p gpui-html-script-host -p html-gallery -p html-bench --features html-gallery/script-client
 ```
 
-本机 Release 文件大小约为 html-gallery 35.5 MiB、gpui-html-script-host 16.9 MiB、html-bench 1.1 MiB。以上为完整 EXE 大小，未拆分单个库贡献。静态部署可省去 helper，基准工具仅供测量。
+本机 Release 文件大小约为 html-gallery 35.8 MiB、gpui-html-script-host 17.2 MiB、html-bench 1.2 MiB。以上为完整 EXE 大小，未拆分单个库贡献。静态部署可省去 helper，基准工具仅供测量。
 
 ## 3. 依赖图隔离核验记录
 
@@ -72,4 +74,22 @@ cargo build --locked --release -p gpui-html-script-host -p html-gallery -p html-
 | `fixtures/html/04-images/assets/` | 离线 PNG 和损坏图片样本 | 同一生成器 | 本地生成，无第三方图片文件 |
 | Windows 系统字体 | 正文与代码字体 | 系统安装的 Segoe UI、Consolas、Microsoft YaHei UI 等 | 运行时匹配，项目未复制系统字体文件 |
 | `gpui-kit-assets-1.2.0` | 随包图标 | Lucide 与源自 Feather 的图标 | 包内 `LICENSE-LUCIDE` 列明 ISC 及 MIT，分发时保留相应声明 |
-| `blitz-dom-0.2.4/assets/moz-bullet-font.otf` | 内嵌列表标记字体 | Mozilla Bullet 1.0，Blitz 在 `src/lib.rs` 中以 `include_bytes!` 引入 | 发布包未列出该字体单独许可，字体元数据亦无许可字段。分发前需向上游确认适用许可及随包声明。 |
+| `blitz-dom-0.2.4/assets/moz-bullet-font.otf` | 内嵌列表标记字体 | Mozilla Bullet 1.0，Blitz 在 `src/lib.rs` 中以 `include_bytes!` 引入 | 发布包未列出该字体单独许可，字体元数据亦无许可字段。未确认前不分发含该字体的普通构建。 |
+| `tools/distribution.py` 的列表标记 | 构建时生成的 OTF | 项目代码用几何轮廓绘制圆点、方块、空心圆和方向标记 | 生成时不读取系统字体或上游字形，分发构建仅嵌入替代字体。 |
+
+## 6. 分发构建
+
+从仓库根目录运行以下命令。构建工具使用 Python 3.11 及以上版本，本轮验证使用 fontTools 4.62.1。该工具仅在构建机生成字体。
+
+```powershell
+cargo fetch --locked
+python -m pip install fonttools==4.62.1
+python -B -m unittest discover -s tools -p test_distribution.py
+python -B tools/distribution.py build
+python -B tools/distribution.py verify
+./tools/gallery-smoke.ps1 -Bin target/distribution/release
+```
+
+[构建脚本](../../tools/distribution.py) 按锁文件校验本地 `blitz-dom` 包，在 `target/distribution/overrides` 中生成隔离副本。Cargo 以离线锁定模式加载副本，并用元数据检查实际依赖路径。注册表和工作区锁文件保持不变。
+
+打包时从 `target/distribution/release` 选取通过校验的程序，随附语料和适用的版权、许可文本。校验会扫描三个 EXE，拒绝仍含上游字体的产物，并检查 Gallery 和脚本宿主均含替代字体。本轮生成的 OTF 的 SHA-256 为 `4138e95bb0f51e6bfebb6ac508f8cda335a42c67ffbdbdbd0abe5dfde6e6ffdc`。普通 `target/release` 构建仅用于开发和测试。

@@ -71,6 +71,8 @@ fn ready_render_and_stop_on_real_pipes() {
         theme: Default::default(),
         event: None,
         find: None,
+        scroll: None,
+        pointer: None,
         ack: None,
     };
     Frame::json(envelope(4), Kind::Render, &request)

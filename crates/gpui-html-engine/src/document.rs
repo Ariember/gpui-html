@@ -4,7 +4,9 @@ use crate::{
     recorder::RecordingBackend,
 };
 use blitz_html::HtmlDocument;
-use gpui_html_protocol::{HtmlError, HtmlTheme, SceneHeader, SceneSnapshot, Viewport};
+use gpui_html_protocol::{
+    HtmlError, HtmlStageTimingsMs, HtmlTheme, SceneHeader, SceneSnapshot, Viewport,
+};
 use std::{
     ops::Range,
     sync::{Arc, atomic::Ordering},
@@ -20,7 +22,9 @@ pub struct Document {
     generation: Option<u64>,
     policy: Arc<Policy>,
     started: Instant,
+    timings: HtmlStageTimingsMs,
     layout: Option<LayoutIndex>,
+    pointer: Option<(gpui_html_protocol::NodeKey, bool)>,
 }
 
 fn validate_view(v: &Viewport) -> Result<(), HtmlError> {
@@ -62,8 +66,33 @@ impl Document {
         validate_html(html)?;
         let started = Instant::now();
         let policy = Arc::new(Policy::default());
+        policy.pointer_styles.store(
+            html.contains(":hover") || html.contains(":active"),
+            Ordering::Relaxed,
+        );
         let config = blitz_adapter::config(view, theme, policy.clone());
         let mut html = HtmlDocument::from_html(html, config);
+        // A raw text child has no element to which the closed-state CSS can
+        // apply. Give it a transparent inline wrapper, without parsing markup.
+        let direct_text: Vec<_> = html
+            .tree()
+            .iter()
+            .filter_map(|(id, node)| {
+                node.text_data()?;
+                let parent = node.with(node.parent?);
+                (parent.element_data()?.name.local.as_ref() == "details").then_some(id)
+            })
+            .collect();
+        if !direct_text.is_empty() {
+            use blitz_dom::{QualName, ns};
+            let mut m = html.mutate();
+            for id in direct_text {
+                let span = m.create_element(QualName::new(None, ns!(html), "span".into()), vec![]);
+                m.insert_nodes_before(id, &[span]);
+                m.remove_node(id);
+                m.append_children(span, &[id]);
+            }
+        }
         blitz_adapter::svg_dimensions(&mut html)?;
         blitz_adapter::resolve_resources(&mut html, &policy, stylesheet, image_size)?;
         let mut doc = Self {
@@ -74,7 +103,12 @@ impl Document {
             generation: None,
             policy,
             started,
+            timings: HtmlStageTimingsMs {
+                parse: Some(started.elapsed().as_millis() as u64),
+                ..Default::default()
+            },
             layout: None,
+            pointer: None,
         };
         doc.resolve(view, theme)?;
         Ok(doc)
@@ -100,6 +134,79 @@ impl Document {
 
     pub fn anchor(&self, id: &str) -> Option<f32> {
         self.layout.as_ref()?.anchor(&self.html, id)
+    }
+
+    /// Restyle only on a change of target or button state. A style update
+    /// keeps DOM identity intact so mouse-up can still match mouse-down.
+    pub fn pointer_state(&mut self, next: Option<(gpui_html_protocol::NodeKey, bool)>) {
+        if !self.policy.pointer_styles.load(Ordering::Relaxed) {
+            return;
+        }
+        let next = next.filter(|(key, _)| {
+            self.generation == Some(key.generation)
+                && self
+                    .html
+                    .get_node(key.id)
+                    .is_some_and(|n| n.flags.is_in_document())
+        });
+        if self.pointer == next {
+            return;
+        }
+        for (state, enabled) in [(self.pointer, false), (next, true)] {
+            let Some((key, pressed)) = state else {
+                continue;
+            };
+            let mut cursor = Some(key.id);
+            while let Some(id) = cursor {
+                let Some(n) = self.html.get_node(id) else {
+                    break;
+                };
+                cursor = n.parent;
+                if n.element_data().is_none() {
+                    continue;
+                }
+                self.html.snapshot_node_and(id, |n| {
+                    if enabled {
+                        n.hover();
+                        if pressed {
+                            n.active();
+                        }
+                    } else {
+                        n.unhover();
+                        n.unactive();
+                    }
+                });
+            }
+        }
+        self.pointer = next;
+        self.layout = None;
+    }
+
+    pub fn toggle_details(&mut self, key: gpui_html_protocol::NodeKey) -> Result<(), HtmlError> {
+        use blitz_dom::{LocalName, QualName, ns};
+        if self.generation != Some(key.generation) || key.epoch != self.epoch {
+            return Err(HtmlError::StaleReply);
+        }
+        let owner = self
+            .html
+            .get_node(key.id)
+            .and_then(blitz_adapter::summary_owner)
+            .ok_or(HtmlError::StaleReply)?;
+        let open = self.html.tree()[owner]
+            .element_data()
+            .is_some_and(|el| el.attr(LocalName::from("open")).is_some());
+        let attr = QualName::new(None, ns!(), "open".into());
+        if open {
+            self.html.mutate().clear_attribute(owner, attr);
+        } else {
+            self.html.mutate().set_attribute(owner, attr, "");
+        }
+        self.invalidate();
+        Ok(())
+    }
+
+    pub fn layout_epoch(&self) -> u64 {
+        self.epoch
     }
 
     /// Consume positive CSS scroll deltas inside overflow containers. Only
@@ -178,6 +285,7 @@ impl Document {
     /// Refresh the geometry before a semantic jump or search, without painting.
     pub fn resolve(&mut self, view: &Viewport, theme: &HtmlTheme) -> Result<(), HtmlError> {
         validate_view(view)?;
+        let started = Instant::now();
         let device = (view.width, view.height);
         if self.theme != *theme || self.device != device {
             if self.theme != *theme {
@@ -196,6 +304,7 @@ impl Document {
             blitz_adapter::route_images(&mut self.html);
             self.html.resolve(self.started.elapsed().as_secs_f64());
             self.layout = Some(LayoutIndex::new(&self.html, view)?);
+            self.timings.style_layout = Some(started.elapsed().as_millis() as u64);
         }
         Ok(())
     }
@@ -219,9 +328,11 @@ impl Document {
         sizes: &mut dyn FnMut(&str) -> Option<(u32, u32)>,
     ) -> Result<SceneSnapshot, HtmlError> {
         self.resolve(view, theme)?;
+        let extract = Instant::now();
         let layout = self.layout.as_ref().expect("resolved layout");
         let (mut scene, paint_state) =
             layout.extract(&self.html, header, self.epoch, *view, theme)?;
+        scene.pointer_styles = self.policy.pointer_styles.load(Ordering::Relaxed);
         if self.policy.denied.load(Ordering::Relaxed) {
             scene
                 .diagnostics
@@ -229,6 +340,9 @@ impl Document {
         }
         blitz_adapter::paint(&self.html, &mut scene, layout, paint_state, theme, sizes)?;
         scene.estimated_bytes = RecordingBackend::validate(&scene)?;
+        // Reusing a document keeps its latest measured parse and layout costs.
+        scene.timings = self.timings;
+        scene.timings.extract = Some(extract.elapsed().as_millis() as u64);
         self.generation = Some(header.stamp.generation);
         Ok(scene)
     }
@@ -240,6 +354,23 @@ mod tests {
     use crate::RecordingBackend;
     use gpui_html_protocol::{DrawOp, HtmlTheme, SceneHeader, Viewport};
     use std::sync::Arc;
+
+    #[test]
+    fn scene_carries_document_timings_without_claiming_host_work() {
+        let view = Viewport::default();
+        let theme = HtmlTheme::default();
+        let mut doc = Document::new("<p>sample</p>", &view, &theme).unwrap();
+        for _ in 0..2 {
+            let scene = doc.render(SceneHeader::default(), &view, &theme).unwrap();
+            assert!(scene.timings.parse.is_some());
+            assert!(scene.timings.style_layout.is_some());
+            assert!(scene.timings.extract.is_some());
+            assert_eq!(scene.timings.upload, None);
+            assert_eq!(scene.timings.paint, None);
+            assert_eq!(scene.timings.first_visible, None);
+            assert_eq!(scene.timings.ready_for_input, None);
+        }
+    }
 
     #[test]
     fn nested_scroll_reuses_layout_index_and_updates_clip_hit_and_paint() {

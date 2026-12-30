@@ -27,6 +27,7 @@ pub(crate) const DOCUMENT_BASE: &str = "gpui-html://preview/document/";
 #[derive(Default)]
 pub(crate) struct Policy {
     pub denied: AtomicBool,
+    pub pointer_styles: AtomicBool,
 }
 impl NetProvider<Resource> for Policy {
     fn fetch(&self, _doc_id: usize, request: Request, _handler: BoxedHandler<Resource>) {
@@ -120,6 +121,8 @@ pub(crate) fn css(t: &HtmlTheme) -> String {
             padding: 4px 24px 4px 8px;
         }}
         select option, select optgroup {{ display: none }}
+        details:not([open]) > :not(summary:first-of-type) {{ display: none !important }}
+        details > summary:first-of-type {{ display: block; cursor: pointer }}
         button, input[type="submit"], input[type="reset"], input[type="button"] {{
             background-color: var(--gpui-surface);
             color: var(--gpui-foreground);
@@ -267,4 +270,18 @@ pub(crate) fn route_images(doc: &mut blitz_dom::BaseDocument) {
             }
         }
     }
+}
+
+/// Only the first direct summary child is the disclosure control.
+pub(crate) fn summary_owner(node: &blitz_dom::Node) -> Option<usize> {
+    let parent = node.with(node.parent?);
+    if parent.element_data()?.name.local.as_ref() != "details" {
+        return None;
+    }
+    let first = parent.children.iter().copied().find(|id| {
+        node.with(*id)
+            .element_data()
+            .is_some_and(|e| e.name.local.as_ref() == "summary")
+    })?;
+    (first == node.id).then_some(parent.id)
 }

@@ -11,7 +11,7 @@
 //! - `回收` = median post-close commit of rounds 6–10 minus median of rounds 2–5 (`<= 16 MiB`)
 
 use crate::protocol::TargetTabState;
-use crate::sampler::{ProcessKey, UnattributedProcess};
+use crate::sampler::{ProcessKey, SampleRecord, UnattributedProcess};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -24,6 +24,7 @@ pub const BYTES_PER_MIB: f64 = 1_048_576.0;
 pub const THRESHOLD_DELTA1_TARGET_BYTES: i64 = 50_000_000;
 pub const THRESHOLD_DELTA1_LIMIT_BYTES: i64 = 100_000_000;
 pub const THRESHOLD_DELTA6_1080P_BYTES: i64 = 200 * 1_048_576;
+pub const THRESHOLD_DELTA6_4K_BYTES: i64 = 300 * 1_048_576;
 pub const THRESHOLD_WARM_SWITCH_P95_MS: f64 = 100.0;
 pub const THRESHOLD_COLD_SWITCH_P95_MS: f64 = 500.0;
 pub const THRESHOLD_RECLAIM_DRIFT_BYTES: i64 = 16 * 1_048_576;
@@ -312,6 +313,56 @@ pub struct ReclaimRoundResult {
     pub scene_live_bytes: Option<u64>,
 }
 
+/// Physical client area reported by the component, independent of desktop resolution.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Preview {
+    pub physical_px: [u32; 2],
+    pub scale_milli: u32,
+}
+
+impl Preview {
+    pub const MAIN: Self = Self {
+        physical_px: [1920, 1080],
+        scale_milli: 1000,
+    };
+    pub const STRESS: Self = Self {
+        physical_px: [3840, 2160],
+        scale_milli: 2000,
+    };
+
+    /// An absent viewport is normal before opening pages and after close-all.
+    /// Never infer the DPI from a cached snapshot or the size of the monitor.
+    pub fn measure(samples: &[SampleRecord]) -> Option<Self> {
+        let mut measured = None;
+        for s in samples
+            .iter()
+            .filter(|s| s.host_metrics_fresh && s.snapshot.active_docs > 0)
+        {
+            let current = Self {
+                physical_px: s.snapshot.viewport_physical_px?,
+                scale_milli: s.snapshot.device_scale_milli?,
+            };
+            if measured.is_some_and(|previous| previous != current) {
+                return None;
+            }
+            measured = Some(current);
+        }
+        measured
+    }
+
+    pub fn common<'a>(mut runs: impl Iterator<Item = &'a RunSummary>) -> Option<Self> {
+        let first = runs.next()?.preview?;
+        runs.all(|r| r.preview == Some(first)).then_some(first)
+    }
+}
+
+impl std::fmt::Display for Preview {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let [w, h] = self.physical_px;
+        write!(f, "{w}×{h} @ {}% DPI", f64::from(self.scale_milli) / 10.)
+    }
+}
+
 /// Complete telemetry and computed metrics for a single independent run.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunSummary {
@@ -325,6 +376,8 @@ pub struct RunSummary {
     pub failure_reason: Option<String>,
     pub total_duration_ms: u64,
     pub sample_count: usize,
+    pub preview: Option<Preview>,
+    pub image_scroll_duration_ms: Option<u64>,
 
     // Core memory formulas (PrivateUsage)
     pub c0_bytes: Option<u64>,
@@ -386,24 +439,19 @@ pub struct RunSummary {
 /// Computes `median(rounds 6..=10) - median(rounds 2..=5)` if all 10 rounds exist and have
 /// measured post-close private commit bytes.
 pub fn compute_reclaim_drift_6_10_vs_2_5(rounds: &[ReclaimRoundResult]) -> Option<i64> {
-    if rounds.len() < 10 {
+    if rounds.len() != 10
+        || rounds.iter().enumerate().any(|(index, round)| {
+            round.round != index + 1 || round.post_close_commit_bytes.is_none()
+        })
+    {
         return None;
     }
-    let early: Vec<u64> = rounds
+    let commits: Vec<_> = rounds
         .iter()
-        .filter(|r| (2..=5).contains(&r.round))
         .filter_map(|r| r.post_close_commit_bytes)
         .collect();
-    let late: Vec<u64> = rounds
-        .iter()
-        .filter(|r| (6..=10).contains(&r.round))
-        .filter_map(|r| r.post_close_commit_bytes)
-        .collect();
-    if early.is_empty() || late.is_empty() {
-        return None;
-    }
-    let early_med = median_u64(&early)?;
-    let late_med = median_u64(&late)?;
+    let early_med = median_u64(&commits[1..5])?;
+    let late_med = median_u64(&commits[5..10])?;
     Some(signed_delta(late_med, early_med))
 }
 
@@ -435,7 +483,7 @@ impl GateStatus {
         match self {
             Self::Pass => "PASS",
             Self::Fail => "FAIL",
-            Self::QuickOnly => "QUICK-ONLY (非正式成绩)",
+            Self::QuickOnly => "NON-OFFICIAL (非正式成绩)",
             Self::NotApplicable => "N/A",
             Self::Unmeasured => "UNMEASURED (待测)",
         }
@@ -768,7 +816,11 @@ pub fn aggregate_group(
         unattributed_process_count,
         gates: Vec::new(),
     };
-    summary.gates = evaluate_gates(&summary, official_eligible);
+    summary.gates = evaluate_gates(
+        &summary,
+        official_eligible,
+        Preview::common(valid.into_iter()),
+    );
     summary
 }
 
@@ -782,7 +834,11 @@ fn qualify_status(raw_pass: bool, official_eligible: bool) -> GateStatus {
     }
 }
 
-fn evaluate_gates(s: &GroupSummary, official_eligible: bool) -> Vec<GateEvaluation> {
+fn evaluate_gates(
+    s: &GroupSummary,
+    official_eligible: bool,
+    preview: Option<Preview>,
+) -> Vec<GateEvaluation> {
     let mut gates = Vec::new();
 
     // 1. Δ1 single-page static delta
@@ -819,30 +875,38 @@ fn evaluate_gates(s: &GroupSummary, official_eligible: bool) -> Vec<GateEvaluati
     };
     gates.push(d1_gate);
 
-    // 2. Δ6 six-tab settled (strictly evaluated against 200 MiB for Group C; B is recorded separately)
-    let d6_gate = if s.group_code == "C" || s.group_code == "D" {
-        match s.delta6_settled.median {
-            Some(med) => {
-                let pass = med <= THRESHOLD_DELTA6_1080P_BYTES;
-                let diff_mib = bytes_to_mib(med - THRESHOLD_DELTA6_1080P_BYTES);
+    // 2. Δ6 depends on the measured viewport, not the GPU mode or a command-line hint.
+    let limit = match preview {
+        Some(Preview::MAIN) => Some(("1080p", THRESHOLD_DELTA6_1080P_BYTES)),
+        Some(Preview::STRESS) => Some(("4K", THRESHOLD_DELTA6_4K_BYTES)),
+        _ => None,
+    };
+    let d6_gate = if s.group_code == "C" {
+        match (s.delta6_settled.median, limit) {
+            (Some(med), Some((label, threshold))) => {
+                let pass = med <= threshold;
+                let diff_mib = bytes_to_mib(med - threshold);
                 GateEvaluation {
                     name: "六页静态日常策略稳定增量 (Δ6)".to_owned(),
-                    threshold: "1080p <= 200 MiB (4K <= 300 MiB)".to_owned(),
+                    threshold: format!("{label} <= {:.0} MiB", bytes_to_mib(threshold)),
                     observed: format!("{:.2} MiB ({} B)", bytes_to_mib(med), med),
                     status: qualify_status(pass, official_eligible),
                     note: if pass {
-                        format!("低于 1080p 门槛 {:.2} MiB", -diff_mib)
+                        format!("距 {label} 上限 {:.2} MiB", -diff_mib)
                     } else {
-                        format!("超出 1080p 门槛 +{diff_mib:.2} MiB")
+                        format!("超出 {label} 门槛 +{diff_mib:.2} MiB")
                     },
                 }
             }
-            None => GateEvaluation {
+            (measured, _) => GateEvaluation {
                 name: "六页静态日常策略稳定增量 (Δ6)".to_owned(),
                 threshold: "1080p <= 200 MiB (4K <= 300 MiB)".to_owned(),
-                observed: "待测".to_owned(),
+                observed: measured.map_or_else(
+                    || "待测".to_owned(),
+                    |m| format!("{:.2} MiB", bytes_to_mib(m)),
+                ),
                 status: GateStatus::Unmeasured,
-                note: "无有效 Δ6 稳定窗口样本".to_owned(),
+                note: "缺少指定物理预览区与 DPI 下的有效 Δ6 稳定窗口样本".to_owned(),
             },
         }
     } else {
@@ -852,8 +916,8 @@ fn evaluate_gates(s: &GroupSummary, official_eligible: bool) -> Vec<GateEvaluati
             .map(|med| format!("{:.2} MiB ({} B)", bytes_to_mib(med), med))
             .unwrap_or_else(|| "待测".to_owned());
         GateEvaluation {
-            name: "六份 DOM 常驻/控制组 Δ6 记录".to_owned(),
-            threshold: "完整记录并独立对照（不可拿 C 组替代 B 组）".to_owned(),
+            name: "六标签稳定增量 Δ6 记录".to_owned(),
+            threshold: "完整记录并独立对照，仅 C 组判定静态日常策略门槛".to_owned(),
             observed: obs,
             status: if s.delta6_settled.median.is_some() {
                 if official_eligible {
@@ -864,7 +928,7 @@ fn evaluate_gates(s: &GroupSummary, official_eligible: bool) -> Vec<GateEvaluati
             } else {
                 GateStatus::Unmeasured
             },
-            note: "B 组 / 控制组独立汇报".to_owned(),
+            note: "常驻、交互和控制组独立汇报".to_owned(),
         }
     };
     gates.push(d6_gate);
@@ -969,7 +1033,6 @@ fn evaluate_gates(s: &GroupSummary, official_eligible: bool) -> Vec<GateEvaluati
             note: "无 Warm 态切回事件".to_owned(),
         },
     };
-    gates.push(warm_gate);
 
     let cold_gate = if s.retain_all {
         GateEvaluation {
@@ -1001,7 +1064,17 @@ fn evaluate_gates(s: &GroupSummary, official_eligible: bool) -> Vec<GateEvaluati
             },
         }
     };
-    gates.push(cold_gate);
+    for mut gate in [warm_gate, cold_gate] {
+        if preview != Some(Preview::MAIN) && gate.status != GateStatus::NotApplicable {
+            gate.status = if preview == Some(Preview::STRESS) {
+                GateStatus::NotApplicable
+            } else {
+                GateStatus::Unmeasured
+            };
+            gate.note = "仅在 1080p / 100% DPI 下判定响应门槛".to_owned();
+        }
+        gates.push(gate);
+    }
 
     // 6. 10-round close reclaim drift
     let reclaim_gate = match s.reclaim_drift_6_10_vs_2_5.median {
@@ -1131,6 +1204,12 @@ mod tests {
 
         // Fewer than 10 rounds must return None for the formal 6-10 vs 2-5 metric.
         assert_eq!(compute_reclaim_drift_6_10_vs_2_5(&rounds[..3]), None);
+        let mut partial = rounds.clone();
+        partial[2].post_close_commit_bytes = None;
+        assert_eq!(compute_reclaim_drift_6_10_vs_2_5(&partial), None);
+        let mut duplicate = rounds.clone();
+        duplicate[8].round = 10;
+        assert_eq!(compute_reclaim_drift_6_10_vs_2_5(&duplicate), None);
         assert_eq!(
             compute_reclaim_drift_short(&rounds[..3]),
             Some(2 * 1_048_576)

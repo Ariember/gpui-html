@@ -206,11 +206,20 @@ impl Page {
         if !self.targets.contains(&event.node) {
             return Err(HtmlError::StaleReply);
         }
+        let meta = event.meta.unwrap_or_default();
         self.invoke(|hooks| {
+            let detail = Object::new(hooks.ctx().clone())?;
+            detail.set("clientX", meta.client_x)?;
+            detail.set("clientY", meta.client_y)?;
+            detail.set("ctrlKey", meta.ctrl_key)?;
+            detail.set("shiftKey", meta.shift_key)?;
+            detail.set("altKey", meta.alt_key)?;
+            detail.set("metaKey", meta.meta_key)?;
             hooks.get::<_, Function>("dispatch")?.call::<_, bool>((
                 event.node.id,
                 event.kind,
                 event.value,
+                detail,
             ))
         })?;
         Ok(())
@@ -220,6 +229,14 @@ impl Page {
         if self.paused {
             return Err(HtmlError::ScriptDenied);
         }
+        {
+            let mut dom = self.dom.borrow_mut();
+            dom.set_viewport(request.viewport, &request.theme)?;
+            let pointer = request
+                .pointer
+                .filter(|(node, _)| self.targets.contains(node));
+            dom.document.pointer_state(pointer);
+        }
         if let Some(event) = request.event {
             self.dispatch(event)?;
         }
@@ -228,6 +245,23 @@ impl Page {
         let mut dom = self.dom.borrow_mut();
         dom.flush();
         let mut viewport = request.viewport;
+        if let Some(scroll) = request.scroll {
+            if !self.targets.contains(&scroll.node)
+                || dom.epochs.get(&scroll.node.id).copied().unwrap_or(1) != scroll.node.epoch
+            {
+                return Err(HtmlError::StaleReply);
+            }
+            dom.document.resolve(&viewport, &request.theme)?;
+            // Script event keys survive ordinary reflows. Translate the validated
+            // live handle into this document's current layout epoch.
+            let key = NodeKey {
+                epoch: dom.document.layout_epoch(),
+                ..scroll.node
+            };
+            let (x, y) = dom.document.scroll_nested(key, scroll.dx, scroll.dy)?;
+            viewport.scroll_x = (viewport.scroll_x + x).max(0.);
+            viewport.scroll_y = (viewport.scroll_y + y).max(0.);
+        }
         if let Some((literal, start)) = request.find {
             dom.document.resolve(&viewport, &request.theme)?;
             if let Some((range, y)) = dom.document.find(&literal, start)
@@ -243,6 +277,9 @@ impl Page {
         // control. Only detachment invalidates its queued events and focus.
         for hit in &mut scene.hits {
             hit.node.epoch = dom.epochs.get(&hit.node.id).copied().unwrap_or(1);
+        }
+        for thumb in &mut scene.thumbs {
+            thumb.node.epoch = dom.epochs.get(&thumb.node.id).copied().unwrap_or(1);
         }
         self.targets = scene.hits.iter().map(|hit| hit.node).collect();
         drop(dom);

@@ -27,12 +27,22 @@ pub(crate) fn resolve_resources(
 ) -> Result<(), HtmlError> {
     let mut links = Vec::new();
     let mut images = Vec::new();
+    let mut controls = Vec::new();
     for (id, node) in doc.tree() {
         let Some(el) = node.element_data() else {
             continue;
         };
         let attr = |name: &str| el.attr(LocalName::from(name));
         match el.name.local.as_ref() {
+            // Blitz 0.2 switches on the literal type string when assigning
+            // intrinsic input dimensions. HTML type keywords ignore ASCII case.
+            "input" if el.name.ns == blitz_dom::ns!(html) => {
+                if let Some(ty) = attr("type")
+                    && ty.as_bytes().iter().any(u8::is_ascii_uppercase)
+                {
+                    controls.push((id, ty.to_ascii_lowercase()));
+                }
+            }
             "img" if attr("width").is_none() || attr("height").is_none() => {
                 if let Some(src) = attr("src")
                     && let Some((width, height)) = image_size(src)
@@ -54,6 +64,13 @@ pub(crate) fn resolve_resources(
                 }
             }
             _ => {}
+        }
+    }
+    if !controls.is_empty() {
+        let mut dom = doc.mutate();
+        for (id, ty) in controls {
+            let attr = blitz_dom::QualName::new(None, blitz_dom::ns!(), "type".into());
+            dom.set_attribute(id, attr, &ty);
         }
     }
     for (id, width, height) in images {
@@ -91,6 +108,9 @@ pub(crate) fn resolve_resources(
             HtmlError::ResourceLimit(format!("CSS bytes: {} > remaining {remaining}", css.len()))
         })?;
 
+        if css.contains(":hover") || css.contains(":active") {
+            policy.pointer_styles.store(true, Ordering::Relaxed);
+        }
         // Keep author cascade order and resolve url(...) against the linked
         // stylesheet's own directory. Never parse CSS bytes as HTML.
         doc.set_base_url(&format!("{DOCUMENT_BASE}{href}"));
