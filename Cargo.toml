@@ -6,12 +6,14 @@ default-members = ["crates/gpui-html-protocol","crates/gpui-html-engine","crates
 [workspace.package]
 edition = "2024"
 version = "0.1.0"
-publish = false
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/Ariember/gpui-html"
 
 [workspace.dependencies]
-gpui-html-protocol = { path = "crates/gpui-html-protocol" }
-gpui-html-engine = { path = "crates/gpui-html-engine" }
-gpui-html = { path = "crates/gpui-html" }
+gpui-html-protocol = { version = "0.1.0", path = "crates/gpui-html-protocol" }
+gpui-html-engine = { version = "0.1.0", path = "crates/gpui-html-engine" }
+gpui-html = { version = "0.1.0", path = "crates/gpui-html" }
 gpui-kit = "=1.2.0"
 accesskit = "0.24"
 blitz-html = "=0.2.0"

@@ -101,6 +101,9 @@ fn static_corpus() {
         .as_ref()
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/html"));
+    if external.is_none() && !root.is_dir() {
+        return;
+    }
     let mut docs = Vec::new();
     pages(&root, &mut docs).expect("read local corpus");
     assert!(!docs.is_empty());

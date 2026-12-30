@@ -4,9 +4,13 @@ use gpui_html_protocol::{
     ipc::{Envelope, Frame, Hello, Kind, Render, Rendered},
 };
 use std::{
+    fs,
     io::{Cursor, Write},
+    path::Path,
     process::{Command, Output, Stdio},
 };
+
+const SMOKE_INTERACTIVE: &str = include_str!("smoke_interactive.html");
 
 fn envelope(sequence: u64) -> Envelope {
     Envelope {
@@ -58,9 +62,16 @@ fn execute(bytes: &[u8]) -> Output {
 
 #[test]
 fn ready_render_and_stop_on_real_pipes() {
-    let mut input = start(include_str!(
-        "../../../fixtures/html/06-interactive/index.html"
-    ));
+    let workspace_fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/html/06-interactive/index.html");
+    if let Ok(expected) = fs::read_to_string(&workspace_fixture) {
+        assert_eq!(
+            SMOKE_INTERACTIVE.replace("\r\n", "\n").trim_end(),
+            expected.replace("\r\n", "\n").trim_end(),
+            "packaged smoke_interactive.html diverged from workspace fixture"
+        );
+    }
+    let mut input = start(SMOKE_INTERACTIVE);
     let request = Render {
         header: SceneHeader {
             stamp: envelope(4).stamp,

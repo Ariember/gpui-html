@@ -2,7 +2,13 @@
 name = "gpui-html-engine"
 version.workspace = true
 edition.workspace = true
-publish.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+description = "Blitz-backed HTML/CSS layout and display-list extraction engine for gpui-html"
+keywords = ["gpui", "html", "css", "blitz", "layout"]
+categories = ["gui", "rendering", "web-programming"]
+exclude = ["tests/fixtures.rs"]
 
 [lib]
 path = "src/lib.rs"

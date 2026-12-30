@@ -2,7 +2,12 @@
 name = "gpui-html-protocol"
 version.workspace = true
 edition.workspace = true
-publish.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+description = "Serializable scene, config, metrics, and IPC protocol types for gpui-html"
+keywords = ["gpui", "html", "protocol", "ipc", "rendering"]
+categories = ["gui", "rendering", "data-structures"]
 
 [lib]
 path = "src/lib.rs"

@@ -2,7 +2,8 @@
 name = "html-bench"
 version.workspace = true
 edition.workspace = true
-publish.workspace = true
+license.workspace = true
+publish = false
 
 [[bin]]
 name = "html-bench"

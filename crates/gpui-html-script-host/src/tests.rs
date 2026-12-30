@@ -1,7 +1,7 @@
 use super::*;
 use gpui_html_protocol::{HtmlConfig, SceneHeader, Stamp, ipc::ScriptEvent};
 
-const SMOKE: &str = include_str!("../../../fixtures/html/06-interactive/index.html");
+const SMOKE: &str = include_str!("../tests/smoke_interactive.html");
 
 fn hello(html: &str) -> Hello {
     let cfg = HtmlConfig::default().javascript;
