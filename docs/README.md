@@ -34,6 +34,7 @@
 | **验证与交付** | [Windows 六标签验收方案](verification/windows-benchmark.md) | 6 页固定语料与 06 冒烟样例、`PrivateUsage` 采样公式、A–E 对照分组、首轮通过门槛 |
 | | [测试矩阵、命令与 CI](verification/testing-and-ci.md) | 8 类测试矩阵、交付命令契约、依赖图防回归校验 |
 | | [分阶段实现与交付清单](delivery/milestones.md) | M0–M5 里程碑清单、回退约束、给执行智能体的完成判据 |
+| | [优化路线与未完成项清单](delivery/optimization-and-gaps.md) | 基于 `fc406c4` 的渲染/性能/交互短板盘点、M0–M5 遗留项与 P0–P3 推进计划 |
 | **活文档记录** | [实测与锁定记录目录](records/README.md) | [宿主接入调研](records/integration.md) · [依赖与许可清单](records/dependencies.md) · [Windows 实测报告](records/benchmark-report.md) |
 
 ---
