@@ -1,0 +1,19 @@
+name: Windows MSVC
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use pinned Rust toolchain
+        run: rustup show active-toolchain
+      - run: cargo fmt --all -- --check
+      - run: ./tools/check-dependencies.ps1
+      - run: cargo check --locked -p gpui-html --no-default-features
+      - run: cargo test --locked -p gpui-html-protocol -p gpui-html-engine -p gpui-html
+      - run: cargo test --locked -p gpui-html --features script-client
+      - run: cargo test --locked -p gpui-html-script-host -p html-bench -p html-gallery
+      - run: cargo clippy --workspace --locked --all-features --all-targets -- -D warnings
+      - run: cargo build --locked --release -p gpui-html-script-host -p html-gallery -p html-bench --features html-gallery/script-client

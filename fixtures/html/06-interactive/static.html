@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>06 静态公平对照页 — 无脚本基线（A/B/C 组对照）</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="interactive-shell" id="interactive-root">
+    <section class="panel-card">
+      <div class="status-row">
+        <h1>06 静态公平对照页（无脚本，用于 A/B/C 组基线）</h1>
+        <p id="status">静态预览</p>
+      </div>
+      <p class="hint-text">本页为 A 组与 B/C 组静态对比提供的等价无脚本快照：保留与 benchmark.html 一致的 DOM 结构与样式，不含任何 &lt;script&gt; 或内联事件处理器。</p>
+    </section>
+
+    <section class="panel-card" aria-label="计数器测试">
+      <h2>1. 计数器与样式切换（沿用 #inc / #n / #status）</h2>
+      <div class="control-row">
+        <button id="inc" type="button">增加一次</button>
+        <button id="reset" type="button">重置交互状态</button>
+        <span>当前计数：</span>
+        <span id="n" class="metric-value">0</span>
+      </div>
+    </section>
+
+    <section class="panel-card" aria-label="中文文本输入测试">
+      <h2>2. 文本框输入与回显（input#name）</h2>
+      <div class="control-row">
+        <label for="name">备注输入：</label>
+        <input id="name" type="text" value="" placeholder="输入中文或标签备注，例如：窗口验收测试">
+        <span id="name-mirror" class="hint-text">未输入</span>
+      </div>
+    </section>
+
+    <section class="panel-card" aria-label="显示隐藏切换测试">
+      <h2>3. 显示 / 隐藏详情按钮</h2>
+      <div class="control-row">
+        <button id="toggle-details" type="button" aria-expanded="false">显示详情面板</button>
+        <span id="details-state" class="hint-text">已折叠</span>
+      </div>
+      <div id="details-panel" class="details-panel is-hidden">
+        <p>本详情区由最小 DOM 子集的 <code>classList.toggle</code> 与 <code>setAttribute</code> 控制显隐，不使用 <code>innerHTML</code> 或外部脚本。</p>
+      </div>
+    </section>
+
+    <section class="panel-card" aria-label="Promise 微任务测试">
+      <h2>4. Promise 微任务队列校验</h2>
+      <div class="control-row">
+        <button id="trigger-promise" type="button">触发 Promise 微任务</button>
+        <span>完成次数：</span>
+        <span id="promise-count" class="metric-value">0</span>
+      </div>
+      <p id="promise-status" class="hint-text">尚未触发 Promise</p>
+    </section>
+
+    <section class="panel-card" aria-label="受控定时器测试">
+      <h2>5. 定时器调度与后台暂停 / 停止归零（setTimeout / clearTimeout）</h2>
+      <div class="control-row">
+        <button id="timer-toggle" type="button">启动定时器</button>
+        <button id="timer-once" type="button">单次延时 (120ms)</button>
+        <span>定时器状态：</span>
+        <span id="timer-state" class="metric-value">已停止</span>
+        <span>跳动计数：</span>
+        <span id="timer-ticks" class="metric-value">0</span>
+      </div>
+    </section>
+
+    <section class="panel-card" aria-label="有界事件日志">
+      <h2>6. 最小 DOM 节点增删日志（最多保留 8 条）</h2>
+      <ul id="event-log" class="log-list">
+        <li id="log-initial">等待用户交互（静态模式不产生脚本日志）</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

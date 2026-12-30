@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "corpus_id": "gpui-html-win-6tab-v1",
+  "corpus_kind": "synthetic",
+  "seed": 20260401,
+  "generator": "generate.py",
+  "generator_version": "1.0.0",
+  "limits": {
+    "max_html_bytes": 2097152,
+    "max_css_bytes": 1048576,
+    "max_single_resource_bytes": 8388608,
+    "max_image_pixels": 16000000,
+    "max_dom_nodes": 50000,
+    "max_dom_depth": 128
+  }
+}

@@ -1,0 +1,2057 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>02 表格 — 200 行 × 8 列宽表与横向滚动命中语料</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="table-shell" id="top">
+    <header class="table-header">
+      <h1>GPUI HTML 宽表格与横向滚动链接命中测试（200 行 × 8 列）</h1>
+      <div class="notice-bar">说明：本页全部数值均为固定种子生成的合成表格压测样本（非实测报告数据）。表格固定总宽 2560px，在 1920×1080 视口下必然触发横向溢出，用于验证横向滚动后的列位置对齐与第 8 列链接点击命中。</div>
+    </header>
+    <div class="table-scroll" id="table-scroll-container">
+      <table id="metrics-table" data-rows="200" data-cols="8">
+        <colgroup>
+          <col id="col-1" style="width: 220px;">
+          <col id="col-2" style="width: 420px;">
+          <col id="col-3" style="width: 320px;">
+          <col id="col-4" style="width: 300px;">
+          <col id="col-5" style="width: 280px;">
+          <col id="col-6" style="width: 280px;">
+          <col id="col-7" style="width: 360px;">
+          <col id="col-8" style="width: 380px;">
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">序号与任务标识 (Row ID / Task Key)</th>
+            <th scope="col">模块与场景完整路径名称 (Module &amp; Scenario Canonical Identifier)</th>
+            <th scope="col">私有提交增量采样值 (PrivateUsage Commit Delta, Bytes)</th>
+            <th scope="col">私有工作集驻留字节 (PrivateWorkingSetSize, MiB)</th>
+            <th scope="col">温恢复 P95 切换耗时 (Warm Restore P95 Latency, ms)</th>
+            <th scope="col">冷恢复重建 P95 耗时 (Cold Rebuild P95 Latency, ms)</th>
+            <th scope="col">纹理缓存与场景预算状态 (GPU Texture &amp; Scene Budget Classification)</th>
+            <th scope="col">关联离线详情与锚点定位链接 (Offline Relative Detail &amp; Anchor Target)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr id="row-001" data-row="1">
+            <td class="mono"><a id="row-anchor-001" href="#row-001">R-001</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-01</td>
+            <td class="num">19,223,174</td>
+            <td class="num">14.54</td>
+            <td class="num">29.15</td>
+            <td class="num">277.39</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-001" class="row-link" href="../01-report/index.html?row=001#sec-01">查看离线目标 R-001 →</a></td>
+          </tr>
+          <tr id="row-002" data-row="2">
+            <td class="mono"><a id="row-anchor-002" href="#row-002">R-002</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-01</td>
+            <td class="num">44,474,631</td>
+            <td class="num">37.88</td>
+            <td class="num">53.74</td>
+            <td class="num">404.69</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-002" class="row-link" href="../03-layout/index.html?row=002#card-02">查看离线目标 R-002 →</a></td>
+          </tr>
+          <tr id="row-003" data-row="3">
+            <td class="mono"><a id="row-anchor-003" href="#row-003">R-003</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-01</td>
+            <td class="num">28,283,584</td>
+            <td class="num">21.30</td>
+            <td class="num">65.62</td>
+            <td class="num">184.83</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-003" class="row-link" href="../04-images/index.html?row=003#fig-03-a">查看离线目标 R-003 →</a></td>
+          </tr>
+          <tr id="row-004" data-row="4">
+            <td class="mono"><a id="row-anchor-004" href="#row-004">R-004</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-01</td>
+            <td class="num">46,591,316</td>
+            <td class="num">36.59</td>
+            <td class="num">26.89</td>
+            <td class="num">128.33</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-004" class="row-link" href="../05-code/index.html?row=004#line-0028">查看离线目标 R-004 →</a></td>
+          </tr>
+          <tr id="row-005" data-row="5">
+            <td class="mono"><a id="row-anchor-005" href="#row-005">R-005</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-01</td>
+            <td class="num">64,342,121</td>
+            <td class="num">55.87</td>
+            <td class="num">20.00</td>
+            <td class="num">291.08</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-005" class="row-link" href="../06-interactive/static.html?row=005#status">查看离线目标 R-005 →</a></td>
+          </tr>
+          <tr id="row-006" data-row="6">
+            <td class="mono"><a id="row-anchor-006" href="#row-006">R-006</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-01</td>
+            <td class="num">17,093,658</td>
+            <td class="num">14.03</td>
+            <td class="num">50.55</td>
+            <td class="num">203.39</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-006" class="row-link" href="../01-report/index.html?row=006#sec-06">查看离线目标 R-006 →</a></td>
+          </tr>
+          <tr id="row-007" data-row="7">
+            <td class="mono"><a id="row-anchor-007" href="#row-007">R-007</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-01</td>
+            <td class="num">49,685,015</td>
+            <td class="num">37.20</td>
+            <td class="num">16.82</td>
+            <td class="num">119.89</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-007" class="row-link" href="../03-layout/index.html?row=007#card-07">查看离线目标 R-007 →</a></td>
+          </tr>
+          <tr id="row-008" data-row="8">
+            <td class="mono"><a id="row-anchor-008" href="#row-008">R-008</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-01</td>
+            <td class="num">27,566,754</td>
+            <td class="num">19.42</td>
+            <td class="num">57.73</td>
+            <td class="num">322.54</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-008" class="row-link" href="../04-images/index.html?row=008#fig-02-a">查看离线目标 R-008 →</a></td>
+          </tr>
+          <tr id="row-009" data-row="9">
+            <td class="mono"><a id="row-anchor-009" href="#row-009">R-009</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-02</td>
+            <td class="num">57,023,676</td>
+            <td class="num">47.93</td>
+            <td class="num">41.13</td>
+            <td class="num">200.95</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-009" class="row-link" href="../05-code/index.html?row=009#line-0063">查看离线目标 R-009 →</a></td>
+          </tr>
+          <tr id="row-010" data-row="10">
+            <td class="mono"><a id="row-anchor-010" href="#row-010">R-010</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-02</td>
+            <td class="num">62,563,634</td>
+            <td class="num">50.37</td>
+            <td class="num">68.87</td>
+            <td class="num">154.55</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-010" class="row-link" href="../06-interactive/static.html?row=010#status">查看离线目标 R-010 →</a></td>
+          </tr>
+          <tr id="row-011" data-row="11">
+            <td class="mono"><a id="row-anchor-011" href="#row-011">R-011</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-02</td>
+            <td class="num">34,957,730</td>
+            <td class="num">30.81</td>
+            <td class="num">54.65</td>
+            <td class="num">139.68</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-011" class="row-link" href="../01-report/index.html?row=011#sec-01">查看离线目标 R-011 →</a></td>
+          </tr>
+          <tr id="row-012" data-row="12">
+            <td class="mono"><a id="row-anchor-012" href="#row-012">R-012</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-02</td>
+            <td class="num">40,512,288</td>
+            <td class="num">31.40</td>
+            <td class="num">50.73</td>
+            <td class="num">299.27</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-012" class="row-link" href="../03-layout/index.html?row=012#card-12">查看离线目标 R-012 →</a></td>
+          </tr>
+          <tr id="row-013" data-row="13">
+            <td class="mono"><a id="row-anchor-013" href="#row-013">R-013</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-02</td>
+            <td class="num">79,687,360</td>
+            <td class="num">57.62</td>
+            <td class="num">72.61</td>
+            <td class="num">219.91</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-013" class="row-link" href="../04-images/index.html?row=013#fig-01-a">查看离线目标 R-013 →</a></td>
+          </tr>
+          <tr id="row-014" data-row="14">
+            <td class="mono"><a id="row-anchor-014" href="#row-014">R-014</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-02</td>
+            <td class="num">49,028,366</td>
+            <td class="num">34.90</td>
+            <td class="num">56.74</td>
+            <td class="num">183.41</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-014" class="row-link" href="../05-code/index.html?row=014#line-0098">查看离线目标 R-014 →</a></td>
+          </tr>
+          <tr id="row-015" data-row="15">
+            <td class="mono"><a id="row-anchor-015" href="#row-015">R-015</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-02</td>
+            <td class="num">53,701,755</td>
+            <td class="num">48.88</td>
+            <td class="num">35.07</td>
+            <td class="num">325.33</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-015" class="row-link" href="../06-interactive/static.html?row=015#status">查看离线目标 R-015 →</a></td>
+          </tr>
+          <tr id="row-016" data-row="16">
+            <td class="mono"><a id="row-anchor-016" href="#row-016">R-016</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-02</td>
+            <td class="num">67,434,138</td>
+            <td class="num">53.56</td>
+            <td class="num">61.79</td>
+            <td class="num">334.83</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-016" class="row-link" href="../01-report/index.html?row=016#sec-06">查看离线目标 R-016 →</a></td>
+          </tr>
+          <tr id="row-017" data-row="17">
+            <td class="mono"><a id="row-anchor-017" href="#row-017">R-017</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-03</td>
+            <td class="num">68,204,231</td>
+            <td class="num">57.04</td>
+            <td class="num">57.71</td>
+            <td class="num">244.05</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-017" class="row-link" href="../03-layout/index.html?row=017#card-17">查看离线目标 R-017 →</a></td>
+          </tr>
+          <tr id="row-018" data-row="18">
+            <td class="mono"><a id="row-anchor-018" href="#row-018">R-018</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-03</td>
+            <td class="num">68,052,699</td>
+            <td class="num">54.90</td>
+            <td class="num">21.27</td>
+            <td class="num">306.47</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-018" class="row-link" href="../04-images/index.html?row=018#fig-06-a">查看离线目标 R-018 →</a></td>
+          </tr>
+          <tr id="row-019" data-row="19">
+            <td class="mono"><a id="row-anchor-019" href="#row-019">R-019</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-03</td>
+            <td class="num">30,539,778</td>
+            <td class="num">23.68</td>
+            <td class="num">53.34</td>
+            <td class="num">258.69</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-019" class="row-link" href="../05-code/index.html?row=019#line-0133">查看离线目标 R-019 →</a></td>
+          </tr>
+          <tr id="row-020" data-row="20">
+            <td class="mono"><a id="row-anchor-020" href="#row-020">R-020</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-03</td>
+            <td class="num">72,763,678</td>
+            <td class="num">61.44</td>
+            <td class="num">47.44</td>
+            <td class="num">292.43</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-020" class="row-link" href="../06-interactive/static.html?row=020#status">查看离线目标 R-020 →</a></td>
+          </tr>
+          <tr id="row-021" data-row="21">
+            <td class="mono"><a id="row-anchor-021" href="#row-021">R-021</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-03</td>
+            <td class="num">29,405,965</td>
+            <td class="num">24.04</td>
+            <td class="num">23.81</td>
+            <td class="num">161.36</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-021" class="row-link" href="../01-report/index.html?row=021#sec-01">查看离线目标 R-021 →</a></td>
+          </tr>
+          <tr id="row-022" data-row="22">
+            <td class="mono"><a id="row-anchor-022" href="#row-022">R-022</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-03</td>
+            <td class="num">58,370,184</td>
+            <td class="num">45.07</td>
+            <td class="num">53.06</td>
+            <td class="num">168.29</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-022" class="row-link" href="../03-layout/index.html?row=022#card-22">查看离线目标 R-022 →</a></td>
+          </tr>
+          <tr id="row-023" data-row="23">
+            <td class="mono"><a id="row-anchor-023" href="#row-023">R-023</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-03</td>
+            <td class="num">72,338,269</td>
+            <td class="num">66.15</td>
+            <td class="num">18.84</td>
+            <td class="num">403.51</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-023" class="row-link" href="../04-images/index.html?row=023#fig-05-a">查看离线目标 R-023 →</a></td>
+          </tr>
+          <tr id="row-024" data-row="24">
+            <td class="mono"><a id="row-anchor-024" href="#row-024">R-024</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-03</td>
+            <td class="num">75,938,415</td>
+            <td class="num">69.10</td>
+            <td class="num">58.43</td>
+            <td class="num">303.04</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-024" class="row-link" href="../05-code/index.html?row=024#line-0168">查看离线目标 R-024 →</a></td>
+          </tr>
+          <tr id="row-025" data-row="25">
+            <td class="mono"><a id="row-anchor-025" href="#row-025">R-025</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-04</td>
+            <td class="num">80,125,677</td>
+            <td class="num">70.28</td>
+            <td class="num">42.05</td>
+            <td class="num">370.56</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-025" class="row-link" href="../06-interactive/static.html?row=025#status">查看离线目标 R-025 →</a></td>
+          </tr>
+          <tr id="row-026" data-row="26">
+            <td class="mono"><a id="row-anchor-026" href="#row-026">R-026</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-04</td>
+            <td class="num">45,727,071</td>
+            <td class="num">35.46</td>
+            <td class="num">45.67</td>
+            <td class="num">248.93</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-026" class="row-link" href="../01-report/index.html?row=026#sec-06">查看离线目标 R-026 →</a></td>
+          </tr>
+          <tr id="row-027" data-row="27">
+            <td class="mono"><a id="row-anchor-027" href="#row-027">R-027</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-04</td>
+            <td class="num">58,465,964</td>
+            <td class="num">53.35</td>
+            <td class="num">50.12</td>
+            <td class="num">275.89</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-027" class="row-link" href="../03-layout/index.html?row=027#card-27">查看离线目标 R-027 →</a></td>
+          </tr>
+          <tr id="row-028" data-row="28">
+            <td class="mono"><a id="row-anchor-028" href="#row-028">R-028</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-04</td>
+            <td class="num">51,804,551</td>
+            <td class="num">36.38</td>
+            <td class="num">46.10</td>
+            <td class="num">304.48</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-028" class="row-link" href="../04-images/index.html?row=028#fig-04-a">查看离线目标 R-028 →</a></td>
+          </tr>
+          <tr id="row-029" data-row="29">
+            <td class="mono"><a id="row-anchor-029" href="#row-029">R-029</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-04</td>
+            <td class="num">54,108,639</td>
+            <td class="num">38.61</td>
+            <td class="num">35.98</td>
+            <td class="num">304.11</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-029" class="row-link" href="../05-code/index.html?row=029#line-0203">查看离线目标 R-029 →</a></td>
+          </tr>
+          <tr id="row-030" data-row="30">
+            <td class="mono"><a id="row-anchor-030" href="#row-030">R-030</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-04</td>
+            <td class="num">38,823,145</td>
+            <td class="num">31.56</td>
+            <td class="num">21.38</td>
+            <td class="num">385.97</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-030" class="row-link" href="../06-interactive/static.html?row=030#status">查看离线目标 R-030 →</a></td>
+          </tr>
+          <tr id="row-031" data-row="31">
+            <td class="mono"><a id="row-anchor-031" href="#row-031">R-031</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-04</td>
+            <td class="num">46,329,924</td>
+            <td class="num">42.31</td>
+            <td class="num">16.75</td>
+            <td class="num">243.47</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-031" class="row-link" href="../01-report/index.html?row=031#sec-01">查看离线目标 R-031 →</a></td>
+          </tr>
+          <tr id="row-032" data-row="32">
+            <td class="mono"><a id="row-anchor-032" href="#row-032">R-032</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-04</td>
+            <td class="num">78,661,418</td>
+            <td class="num">59.72</td>
+            <td class="num">50.41</td>
+            <td class="num">304.09</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-032" class="row-link" href="../03-layout/index.html?row=032#card-32">查看离线目标 R-032 →</a></td>
+          </tr>
+          <tr id="row-033" data-row="33">
+            <td class="mono"><a id="row-anchor-033" href="#row-033">R-033</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-05</td>
+            <td class="num">78,202,900</td>
+            <td class="num">67.23</td>
+            <td class="num">52.18</td>
+            <td class="num">365.02</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-033" class="row-link" href="../04-images/index.html?row=033#fig-03-a">查看离线目标 R-033 →</a></td>
+          </tr>
+          <tr id="row-034" data-row="34">
+            <td class="mono"><a id="row-anchor-034" href="#row-034">R-034</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-05</td>
+            <td class="num">78,078,688</td>
+            <td class="num">57.98</td>
+            <td class="num">25.19</td>
+            <td class="num">377.45</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-034" class="row-link" href="../05-code/index.html?row=034#line-0238">查看离线目标 R-034 →</a></td>
+          </tr>
+          <tr id="row-035" data-row="35">
+            <td class="mono"><a id="row-anchor-035" href="#row-035">R-035</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-05</td>
+            <td class="num">79,554,797</td>
+            <td class="num">56.27</td>
+            <td class="num">40.22</td>
+            <td class="num">336.85</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-035" class="row-link" href="../06-interactive/static.html?row=035#status">查看离线目标 R-035 →</a></td>
+          </tr>
+          <tr id="row-036" data-row="36">
+            <td class="mono"><a id="row-anchor-036" href="#row-036">R-036</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-05</td>
+            <td class="num">78,708,759</td>
+            <td class="num">59.47</td>
+            <td class="num">65.51</td>
+            <td class="num">155.55</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-036" class="row-link" href="../01-report/index.html?row=036#sec-06">查看离线目标 R-036 →</a></td>
+          </tr>
+          <tr id="row-037" data-row="37">
+            <td class="mono"><a id="row-anchor-037" href="#row-037">R-037</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-05</td>
+            <td class="num">31,007,842</td>
+            <td class="num">23.42</td>
+            <td class="num">19.69</td>
+            <td class="num">328.92</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-037" class="row-link" href="../03-layout/index.html?row=037#card-37">查看离线目标 R-037 →</a></td>
+          </tr>
+          <tr id="row-038" data-row="38">
+            <td class="mono"><a id="row-anchor-038" href="#row-038">R-038</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-05</td>
+            <td class="num">59,055,977</td>
+            <td class="num">53.68</td>
+            <td class="num">55.39</td>
+            <td class="num">334.77</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-038" class="row-link" href="../04-images/index.html?row=038#fig-02-a">查看离线目标 R-038 →</a></td>
+          </tr>
+          <tr id="row-039" data-row="39">
+            <td class="mono"><a id="row-anchor-039" href="#row-039">R-039</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-05</td>
+            <td class="num">35,401,008</td>
+            <td class="num">24.96</td>
+            <td class="num">71.07</td>
+            <td class="num">139.47</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-039" class="row-link" href="../05-code/index.html?row=039#line-0273">查看离线目标 R-039 →</a></td>
+          </tr>
+          <tr id="row-040" data-row="40">
+            <td class="mono"><a id="row-anchor-040" href="#row-040">R-040</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-05</td>
+            <td class="num">58,624,528</td>
+            <td class="num">46.25</td>
+            <td class="num">50.24</td>
+            <td class="num">357.07</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-040" class="row-link" href="../06-interactive/static.html?row=040#status">查看离线目标 R-040 →</a></td>
+          </tr>
+          <tr id="row-041" data-row="41">
+            <td class="mono"><a id="row-anchor-041" href="#row-041">R-041</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-06</td>
+            <td class="num">22,276,617</td>
+            <td class="num">15.33</td>
+            <td class="num">63.72</td>
+            <td class="num">193.56</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-041" class="row-link" href="../01-report/index.html?row=041#sec-01">查看离线目标 R-041 →</a></td>
+          </tr>
+          <tr id="row-042" data-row="42">
+            <td class="mono"><a id="row-anchor-042" href="#row-042">R-042</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-06</td>
+            <td class="num">77,390,556</td>
+            <td class="num">53.94</td>
+            <td class="num">64.10</td>
+            <td class="num">137.26</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-042" class="row-link" href="../03-layout/index.html?row=042#card-02">查看离线目标 R-042 →</a></td>
+          </tr>
+          <tr id="row-043" data-row="43">
+            <td class="mono"><a id="row-anchor-043" href="#row-043">R-043</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-06</td>
+            <td class="num">21,249,022</td>
+            <td class="num">18.20</td>
+            <td class="num">72.06</td>
+            <td class="num">383.52</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-043" class="row-link" href="../04-images/index.html?row=043#fig-01-a">查看离线目标 R-043 →</a></td>
+          </tr>
+          <tr id="row-044" data-row="44">
+            <td class="mono"><a id="row-anchor-044" href="#row-044">R-044</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-06</td>
+            <td class="num">61,539,790</td>
+            <td class="num">45.27</td>
+            <td class="num">62.77</td>
+            <td class="num">339.88</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-044" class="row-link" href="../05-code/index.html?row=044#line-0308">查看离线目标 R-044 →</a></td>
+          </tr>
+          <tr id="row-045" data-row="45">
+            <td class="mono"><a id="row-anchor-045" href="#row-045">R-045</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-06</td>
+            <td class="num">33,204,857</td>
+            <td class="num">28.87</td>
+            <td class="num">50.44</td>
+            <td class="num">160.47</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-045" class="row-link" href="../06-interactive/static.html?row=045#status">查看离线目标 R-045 →</a></td>
+          </tr>
+          <tr id="row-046" data-row="46">
+            <td class="mono"><a id="row-anchor-046" href="#row-046">R-046</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-06</td>
+            <td class="num">55,203,642</td>
+            <td class="num">43.76</td>
+            <td class="num">63.32</td>
+            <td class="num">175.32</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-046" class="row-link" href="../01-report/index.html?row=046#sec-06">查看离线目标 R-046 →</a></td>
+          </tr>
+          <tr id="row-047" data-row="47">
+            <td class="mono"><a id="row-anchor-047" href="#row-047">R-047</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-06</td>
+            <td class="num">63,225,388</td>
+            <td class="num">46.11</td>
+            <td class="num">34.61</td>
+            <td class="num">335.57</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-047" class="row-link" href="../03-layout/index.html?row=047#card-07">查看离线目标 R-047 →</a></td>
+          </tr>
+          <tr id="row-048" data-row="48">
+            <td class="mono"><a id="row-anchor-048" href="#row-048">R-048</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-06</td>
+            <td class="num">53,512,978</td>
+            <td class="num">43.99</td>
+            <td class="num">35.99</td>
+            <td class="num">131.72</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-048" class="row-link" href="../04-images/index.html?row=048#fig-06-a">查看离线目标 R-048 →</a></td>
+          </tr>
+          <tr id="row-049" data-row="49">
+            <td class="mono"><a id="row-anchor-049" href="#row-049">R-049</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-07</td>
+            <td class="num">51,635,103</td>
+            <td class="num">44.91</td>
+            <td class="num">53.58</td>
+            <td class="num">286.64</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-049" class="row-link" href="../05-code/index.html?row=049#line-0343">查看离线目标 R-049 →</a></td>
+          </tr>
+          <tr id="row-050" data-row="50">
+            <td class="mono"><a id="row-anchor-050" href="#row-050">R-050</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-07</td>
+            <td class="num">69,953,369</td>
+            <td class="num">54.16</td>
+            <td class="num">15.88</td>
+            <td class="num">275.89</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-050" class="row-link" href="../06-interactive/static.html?row=050#status">查看离线目标 R-050 →</a></td>
+          </tr>
+          <tr id="row-051" data-row="51">
+            <td class="mono"><a id="row-anchor-051" href="#row-051">R-051</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-07</td>
+            <td class="num">54,851,567</td>
+            <td class="num">49.53</td>
+            <td class="num">34.98</td>
+            <td class="num">166.61</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-051" class="row-link" href="../01-report/index.html?row=051#sec-01">查看离线目标 R-051 →</a></td>
+          </tr>
+          <tr id="row-052" data-row="52">
+            <td class="mono"><a id="row-anchor-052" href="#row-052">R-052</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-07</td>
+            <td class="num">43,645,800</td>
+            <td class="num">30.99</td>
+            <td class="num">68.81</td>
+            <td class="num">157.11</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-052" class="row-link" href="../03-layout/index.html?row=052#card-12">查看离线目标 R-052 →</a></td>
+          </tr>
+          <tr id="row-053" data-row="53">
+            <td class="mono"><a id="row-anchor-053" href="#row-053">R-053</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-07</td>
+            <td class="num">19,273,950</td>
+            <td class="num">13.63</td>
+            <td class="num">71.60</td>
+            <td class="num">183.13</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-053" class="row-link" href="../04-images/index.html?row=053#fig-05-a">查看离线目标 R-053 →</a></td>
+          </tr>
+          <tr id="row-054" data-row="54">
+            <td class="mono"><a id="row-anchor-054" href="#row-054">R-054</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-07</td>
+            <td class="num">26,486,244</td>
+            <td class="num">23.49</td>
+            <td class="num">17.10</td>
+            <td class="num">402.66</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-054" class="row-link" href="../05-code/index.html?row=054#line-0378">查看离线目标 R-054 →</a></td>
+          </tr>
+          <tr id="row-055" data-row="55">
+            <td class="mono"><a id="row-anchor-055" href="#row-055">R-055</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-07</td>
+            <td class="num">59,212,154</td>
+            <td class="num">50.28</td>
+            <td class="num">73.53</td>
+            <td class="num">336.54</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-055" class="row-link" href="../06-interactive/static.html?row=055#status">查看离线目标 R-055 →</a></td>
+          </tr>
+          <tr id="row-056" data-row="56">
+            <td class="mono"><a id="row-anchor-056" href="#row-056">R-056</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-07</td>
+            <td class="num">33,762,509</td>
+            <td class="num">30.17</td>
+            <td class="num">53.32</td>
+            <td class="num">397.40</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-056" class="row-link" href="../01-report/index.html?row=056#sec-06">查看离线目标 R-056 →</a></td>
+          </tr>
+          <tr id="row-057" data-row="57">
+            <td class="mono"><a id="row-anchor-057" href="#row-057">R-057</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-08</td>
+            <td class="num">47,510,129</td>
+            <td class="num">33.59</td>
+            <td class="num">20.48</td>
+            <td class="num">160.32</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-057" class="row-link" href="../03-layout/index.html?row=057#card-17">查看离线目标 R-057 →</a></td>
+          </tr>
+          <tr id="row-058" data-row="58">
+            <td class="mono"><a id="row-anchor-058" href="#row-058">R-058</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-08</td>
+            <td class="num">46,878,676</td>
+            <td class="num">35.60</td>
+            <td class="num">17.48</td>
+            <td class="num">232.04</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-058" class="row-link" href="../04-images/index.html?row=058#fig-04-a">查看离线目标 R-058 →</a></td>
+          </tr>
+          <tr id="row-059" data-row="59">
+            <td class="mono"><a id="row-anchor-059" href="#row-059">R-059</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-08</td>
+            <td class="num">16,734,181</td>
+            <td class="num">11.98</td>
+            <td class="num">50.73</td>
+            <td class="num">246.96</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-059" class="row-link" href="../05-code/index.html?row=059#line-0413">查看离线目标 R-059 →</a></td>
+          </tr>
+          <tr id="row-060" data-row="60">
+            <td class="mono"><a id="row-anchor-060" href="#row-060">R-060</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-08</td>
+            <td class="num">21,897,230</td>
+            <td class="num">15.48</td>
+            <td class="num">53.51</td>
+            <td class="num">165.88</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-060" class="row-link" href="../06-interactive/static.html?row=060#status">查看离线目标 R-060 →</a></td>
+          </tr>
+          <tr id="row-061" data-row="61">
+            <td class="mono"><a id="row-anchor-061" href="#row-061">R-061</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-08</td>
+            <td class="num">78,768,606</td>
+            <td class="num">58.86</td>
+            <td class="num">75.45</td>
+            <td class="num">161.56</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-061" class="row-link" href="../01-report/index.html?row=061#sec-01">查看离线目标 R-061 →</a></td>
+          </tr>
+          <tr id="row-062" data-row="62">
+            <td class="mono"><a id="row-anchor-062" href="#row-062">R-062</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-08</td>
+            <td class="num">47,622,875</td>
+            <td class="num">39.33</td>
+            <td class="num">46.19</td>
+            <td class="num">408.95</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-062" class="row-link" href="../03-layout/index.html?row=062#card-22">查看离线目标 R-062 →</a></td>
+          </tr>
+          <tr id="row-063" data-row="63">
+            <td class="mono"><a id="row-anchor-063" href="#row-063">R-063</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-08</td>
+            <td class="num">66,231,057</td>
+            <td class="num">50.45</td>
+            <td class="num">64.35</td>
+            <td class="num">300.05</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-063" class="row-link" href="../04-images/index.html?row=063#fig-03-a">查看离线目标 R-063 →</a></td>
+          </tr>
+          <tr id="row-064" data-row="64">
+            <td class="mono"><a id="row-anchor-064" href="#row-064">R-064</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-08</td>
+            <td class="num">33,896,437</td>
+            <td class="num">23.54</td>
+            <td class="num">77.35</td>
+            <td class="num">347.26</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-064" class="row-link" href="../05-code/index.html?row=064#line-0448">查看离线目标 R-064 →</a></td>
+          </tr>
+          <tr id="row-065" data-row="65">
+            <td class="mono"><a id="row-anchor-065" href="#row-065">R-065</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-09</td>
+            <td class="num">78,080,350</td>
+            <td class="num">63.54</td>
+            <td class="num">17.01</td>
+            <td class="num">345.05</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-065" class="row-link" href="../06-interactive/static.html?row=065#status">查看离线目标 R-065 →</a></td>
+          </tr>
+          <tr id="row-066" data-row="66">
+            <td class="mono"><a id="row-anchor-066" href="#row-066">R-066</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-09</td>
+            <td class="num">80,392,613</td>
+            <td class="num">57.53</td>
+            <td class="num">17.85</td>
+            <td class="num">394.77</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-066" class="row-link" href="../01-report/index.html?row=066#sec-06">查看离线目标 R-066 →</a></td>
+          </tr>
+          <tr id="row-067" data-row="67">
+            <td class="mono"><a id="row-anchor-067" href="#row-067">R-067</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-09</td>
+            <td class="num">28,826,861</td>
+            <td class="num">20.24</td>
+            <td class="num">67.75</td>
+            <td class="num">154.64</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-067" class="row-link" href="../03-layout/index.html?row=067#card-27">查看离线目标 R-067 →</a></td>
+          </tr>
+          <tr id="row-068" data-row="68">
+            <td class="mono"><a id="row-anchor-068" href="#row-068">R-068</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-09</td>
+            <td class="num">50,245,839</td>
+            <td class="num">40.08</td>
+            <td class="num">51.16</td>
+            <td class="num">351.35</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-068" class="row-link" href="../04-images/index.html?row=068#fig-02-a">查看离线目标 R-068 →</a></td>
+          </tr>
+          <tr id="row-069" data-row="69">
+            <td class="mono"><a id="row-anchor-069" href="#row-069">R-069</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-09</td>
+            <td class="num">56,414,320</td>
+            <td class="num">45.59</td>
+            <td class="num">60.74</td>
+            <td class="num">341.14</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-069" class="row-link" href="../05-code/index.html?row=069#line-0483">查看离线目标 R-069 →</a></td>
+          </tr>
+          <tr id="row-070" data-row="70">
+            <td class="mono"><a id="row-anchor-070" href="#row-070">R-070</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-09</td>
+            <td class="num">71,706,893</td>
+            <td class="num">55.31</td>
+            <td class="num">62.15</td>
+            <td class="num">268.76</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-070" class="row-link" href="../06-interactive/static.html?row=070#status">查看离线目标 R-070 →</a></td>
+          </tr>
+          <tr id="row-071" data-row="71">
+            <td class="mono"><a id="row-anchor-071" href="#row-071">R-071</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-09</td>
+            <td class="num">56,396,864</td>
+            <td class="num">47.63</td>
+            <td class="num">66.74</td>
+            <td class="num">172.42</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-071" class="row-link" href="../01-report/index.html?row=071#sec-01">查看离线目标 R-071 →</a></td>
+          </tr>
+          <tr id="row-072" data-row="72">
+            <td class="mono"><a id="row-anchor-072" href="#row-072">R-072</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-09</td>
+            <td class="num">66,117,713</td>
+            <td class="num">48.69</td>
+            <td class="num">69.37</td>
+            <td class="num">397.15</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-072" class="row-link" href="../03-layout/index.html?row=072#card-32">查看离线目标 R-072 →</a></td>
+          </tr>
+          <tr id="row-073" data-row="73">
+            <td class="mono"><a id="row-anchor-073" href="#row-073">R-073</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-10</td>
+            <td class="num">58,042,773</td>
+            <td class="num">47.01</td>
+            <td class="num">24.73</td>
+            <td class="num">239.94</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-073" class="row-link" href="../04-images/index.html?row=073#fig-01-a">查看离线目标 R-073 →</a></td>
+          </tr>
+          <tr id="row-074" data-row="74">
+            <td class="mono"><a id="row-anchor-074" href="#row-074">R-074</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-10</td>
+            <td class="num">21,949,886</td>
+            <td class="num">18.21</td>
+            <td class="num">26.01</td>
+            <td class="num">199.71</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-074" class="row-link" href="../05-code/index.html?row=074#line-0518">查看离线目标 R-074 →</a></td>
+          </tr>
+          <tr id="row-075" data-row="75">
+            <td class="mono"><a id="row-anchor-075" href="#row-075">R-075</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-10</td>
+            <td class="num">42,543,006</td>
+            <td class="num">31.26</td>
+            <td class="num">45.51</td>
+            <td class="num">287.56</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-075" class="row-link" href="../06-interactive/static.html?row=075#status">查看离线目标 R-075 →</a></td>
+          </tr>
+          <tr id="row-076" data-row="76">
+            <td class="mono"><a id="row-anchor-076" href="#row-076">R-076</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-10</td>
+            <td class="num">16,820,892</td>
+            <td class="num">12.97</td>
+            <td class="num">45.14</td>
+            <td class="num">272.12</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-076" class="row-link" href="../01-report/index.html?row=076#sec-06">查看离线目标 R-076 →</a></td>
+          </tr>
+          <tr id="row-077" data-row="77">
+            <td class="mono"><a id="row-anchor-077" href="#row-077">R-077</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-10</td>
+            <td class="num">46,122,119</td>
+            <td class="num">37.81</td>
+            <td class="num">78.09</td>
+            <td class="num">380.64</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-077" class="row-link" href="../03-layout/index.html?row=077#card-37">查看离线目标 R-077 →</a></td>
+          </tr>
+          <tr id="row-078" data-row="78">
+            <td class="mono"><a id="row-anchor-078" href="#row-078">R-078</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-10</td>
+            <td class="num">50,191,453</td>
+            <td class="num">43.36</td>
+            <td class="num">48.59</td>
+            <td class="num">303.93</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-078" class="row-link" href="../04-images/index.html?row=078#fig-06-a">查看离线目标 R-078 →</a></td>
+          </tr>
+          <tr id="row-079" data-row="79">
+            <td class="mono"><a id="row-anchor-079" href="#row-079">R-079</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-10</td>
+            <td class="num">31,339,341</td>
+            <td class="num">27.81</td>
+            <td class="num">39.29</td>
+            <td class="num">243.84</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-079" class="row-link" href="../05-code/index.html?row=079#line-0553">查看离线目标 R-079 →</a></td>
+          </tr>
+          <tr id="row-080" data-row="80">
+            <td class="mono"><a id="row-anchor-080" href="#row-080">R-080</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-10</td>
+            <td class="num">46,689,739</td>
+            <td class="num">41.28</td>
+            <td class="num">77.68</td>
+            <td class="num">327.96</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-080" class="row-link" href="../06-interactive/static.html?row=080#status">查看离线目标 R-080 →</a></td>
+          </tr>
+          <tr id="row-081" data-row="81">
+            <td class="mono"><a id="row-anchor-081" href="#row-081">R-081</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-11</td>
+            <td class="num">22,785,647</td>
+            <td class="num">17.48</td>
+            <td class="num">74.14</td>
+            <td class="num">318.14</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-081" class="row-link" href="../01-report/index.html?row=081#sec-01">查看离线目标 R-081 →</a></td>
+          </tr>
+          <tr id="row-082" data-row="82">
+            <td class="mono"><a id="row-anchor-082" href="#row-082">R-082</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-11</td>
+            <td class="num">46,266,553</td>
+            <td class="num">40.37</td>
+            <td class="num">57.30</td>
+            <td class="num">142.93</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-082" class="row-link" href="../03-layout/index.html?row=082#card-02">查看离线目标 R-082 →</a></td>
+          </tr>
+          <tr id="row-083" data-row="83">
+            <td class="mono"><a id="row-anchor-083" href="#row-083">R-083</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-11</td>
+            <td class="num">42,199,056</td>
+            <td class="num">32.96</td>
+            <td class="num">77.19</td>
+            <td class="num">219.76</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-083" class="row-link" href="../04-images/index.html?row=083#fig-05-a">查看离线目标 R-083 →</a></td>
+          </tr>
+          <tr id="row-084" data-row="84">
+            <td class="mono"><a id="row-anchor-084" href="#row-084">R-084</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-11</td>
+            <td class="num">75,460,014</td>
+            <td class="num">65.39</td>
+            <td class="num">29.74</td>
+            <td class="num">296.75</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-084" class="row-link" href="../05-code/index.html?row=084#line-0588">查看离线目标 R-084 →</a></td>
+          </tr>
+          <tr id="row-085" data-row="85">
+            <td class="mono"><a id="row-anchor-085" href="#row-085">R-085</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-11</td>
+            <td class="num">69,018,078</td>
+            <td class="num">54.38</td>
+            <td class="num">55.88</td>
+            <td class="num">248.69</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-085" class="row-link" href="../06-interactive/static.html?row=085#status">查看离线目标 R-085 →</a></td>
+          </tr>
+          <tr id="row-086" data-row="86">
+            <td class="mono"><a id="row-anchor-086" href="#row-086">R-086</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-11</td>
+            <td class="num">40,147,938</td>
+            <td class="num">28.62</td>
+            <td class="num">60.21</td>
+            <td class="num">192.43</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-086" class="row-link" href="../01-report/index.html?row=086#sec-06">查看离线目标 R-086 →</a></td>
+          </tr>
+          <tr id="row-087" data-row="87">
+            <td class="mono"><a id="row-anchor-087" href="#row-087">R-087</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-11</td>
+            <td class="num">20,576,480</td>
+            <td class="num">16.12</td>
+            <td class="num">64.40</td>
+            <td class="num">235.56</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-087" class="row-link" href="../03-layout/index.html?row=087#card-07">查看离线目标 R-087 →</a></td>
+          </tr>
+          <tr id="row-088" data-row="88">
+            <td class="mono"><a id="row-anchor-088" href="#row-088">R-088</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-11</td>
+            <td class="num">53,503,977</td>
+            <td class="num">45.45</td>
+            <td class="num">49.16</td>
+            <td class="num">199.53</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-088" class="row-link" href="../04-images/index.html?row=088#fig-04-a">查看离线目标 R-088 →</a></td>
+          </tr>
+          <tr id="row-089" data-row="89">
+            <td class="mono"><a id="row-anchor-089" href="#row-089">R-089</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-12</td>
+            <td class="num">46,953,336</td>
+            <td class="num">37.04</td>
+            <td class="num">74.58</td>
+            <td class="num">268.16</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-089" class="row-link" href="../05-code/index.html?row=089#line-0623">查看离线目标 R-089 →</a></td>
+          </tr>
+          <tr id="row-090" data-row="90">
+            <td class="mono"><a id="row-anchor-090" href="#row-090">R-090</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-12</td>
+            <td class="num">74,924,396</td>
+            <td class="num">58.88</td>
+            <td class="num">35.86</td>
+            <td class="num">285.28</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-090" class="row-link" href="../06-interactive/static.html?row=090#status">查看离线目标 R-090 →</a></td>
+          </tr>
+          <tr id="row-091" data-row="91">
+            <td class="mono"><a id="row-anchor-091" href="#row-091">R-091</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-12</td>
+            <td class="num">67,065,217</td>
+            <td class="num">59.52</td>
+            <td class="num">48.68</td>
+            <td class="num">242.66</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-091" class="row-link" href="../01-report/index.html?row=091#sec-01">查看离线目标 R-091 →</a></td>
+          </tr>
+          <tr id="row-092" data-row="92">
+            <td class="mono"><a id="row-anchor-092" href="#row-092">R-092</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-12</td>
+            <td class="num">76,828,926</td>
+            <td class="num">65.87</td>
+            <td class="num">19.23</td>
+            <td class="num">172.50</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-092" class="row-link" href="../03-layout/index.html?row=092#card-12">查看离线目标 R-092 →</a></td>
+          </tr>
+          <tr id="row-093" data-row="93">
+            <td class="mono"><a id="row-anchor-093" href="#row-093">R-093</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-12</td>
+            <td class="num">45,096,077</td>
+            <td class="num">31.66</td>
+            <td class="num">22.15</td>
+            <td class="num">299.18</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-093" class="row-link" href="../04-images/index.html?row=093#fig-03-a">查看离线目标 R-093 →</a></td>
+          </tr>
+          <tr id="row-094" data-row="94">
+            <td class="mono"><a id="row-anchor-094" href="#row-094">R-094</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-12</td>
+            <td class="num">68,374,569</td>
+            <td class="num">61.66</td>
+            <td class="num">28.12</td>
+            <td class="num">219.39</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-094" class="row-link" href="../05-code/index.html?row=094#line-0658">查看离线目标 R-094 →</a></td>
+          </tr>
+          <tr id="row-095" data-row="95">
+            <td class="mono"><a id="row-anchor-095" href="#row-095">R-095</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-12</td>
+            <td class="num">29,299,893</td>
+            <td class="num">22.99</td>
+            <td class="num">58.20</td>
+            <td class="num">178.89</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-095" class="row-link" href="../06-interactive/static.html?row=095#status">查看离线目标 R-095 →</a></td>
+          </tr>
+          <tr id="row-096" data-row="96">
+            <td class="mono"><a id="row-anchor-096" href="#row-096">R-096</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-12</td>
+            <td class="num">12,681,522</td>
+            <td class="num">10.19</td>
+            <td class="num">29.23</td>
+            <td class="num">156.06</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-096" class="row-link" href="../01-report/index.html?row=096#sec-06">查看离线目标 R-096 →</a></td>
+          </tr>
+          <tr id="row-097" data-row="97">
+            <td class="mono"><a id="row-anchor-097" href="#row-097">R-097</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-13</td>
+            <td class="num">51,092,252</td>
+            <td class="num">39.95</td>
+            <td class="num">23.49</td>
+            <td class="num">316.28</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-097" class="row-link" href="../03-layout/index.html?row=097#card-17">查看离线目标 R-097 →</a></td>
+          </tr>
+          <tr id="row-098" data-row="98">
+            <td class="mono"><a id="row-anchor-098" href="#row-098">R-098</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-13</td>
+            <td class="num">42,257,145</td>
+            <td class="num">38.21</td>
+            <td class="num">58.14</td>
+            <td class="num">351.29</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-098" class="row-link" href="../04-images/index.html?row=098#fig-02-a">查看离线目标 R-098 →</a></td>
+          </tr>
+          <tr id="row-099" data-row="99">
+            <td class="mono"><a id="row-anchor-099" href="#row-099">R-099</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-13</td>
+            <td class="num">41,276,759</td>
+            <td class="num">36.77</td>
+            <td class="num">60.31</td>
+            <td class="num">127.69</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-099" class="row-link" href="../05-code/index.html?row=099#line-0693">查看离线目标 R-099 →</a></td>
+          </tr>
+          <tr id="row-100" data-row="100">
+            <td class="mono"><a id="row-anchor-100" href="#row-100">R-100</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-13</td>
+            <td class="num">34,603,002</td>
+            <td class="num">29.73</td>
+            <td class="num">25.31</td>
+            <td class="num">393.99</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-100" class="row-link" href="../06-interactive/static.html?row=100#status">查看离线目标 R-100 →</a></td>
+          </tr>
+          <tr id="row-101" data-row="101">
+            <td class="mono"><a id="row-anchor-101" href="#row-101">R-101</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-13</td>
+            <td class="num">54,894,291</td>
+            <td class="num">41.76</td>
+            <td class="num">43.68</td>
+            <td class="num">198.42</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-101" class="row-link" href="../01-report/index.html?row=101#sec-01">查看离线目标 R-101 →</a></td>
+          </tr>
+          <tr id="row-102" data-row="102">
+            <td class="mono"><a id="row-anchor-102" href="#row-102">R-102</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-13</td>
+            <td class="num">48,932,595</td>
+            <td class="num">43.93</td>
+            <td class="num">20.22</td>
+            <td class="num">124.96</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-102" class="row-link" href="../03-layout/index.html?row=102#card-22">查看离线目标 R-102 →</a></td>
+          </tr>
+          <tr id="row-103" data-row="103">
+            <td class="mono"><a id="row-anchor-103" href="#row-103">R-103</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-13</td>
+            <td class="num">78,696,057</td>
+            <td class="num">64.48</td>
+            <td class="num">43.39</td>
+            <td class="num">197.26</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-103" class="row-link" href="../04-images/index.html?row=103#fig-01-a">查看离线目标 R-103 →</a></td>
+          </tr>
+          <tr id="row-104" data-row="104">
+            <td class="mono"><a id="row-anchor-104" href="#row-104">R-104</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-13</td>
+            <td class="num">55,925,084</td>
+            <td class="num">50.80</td>
+            <td class="num">61.54</td>
+            <td class="num">123.03</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-104" class="row-link" href="../05-code/index.html?row=104#line-0728">查看离线目标 R-104 →</a></td>
+          </tr>
+          <tr id="row-105" data-row="105">
+            <td class="mono"><a id="row-anchor-105" href="#row-105">R-105</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-14</td>
+            <td class="num">35,873,777</td>
+            <td class="num">32.27</td>
+            <td class="num">74.39</td>
+            <td class="num">364.82</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-105" class="row-link" href="../06-interactive/static.html?row=105#status">查看离线目标 R-105 →</a></td>
+          </tr>
+          <tr id="row-106" data-row="106">
+            <td class="mono"><a id="row-anchor-106" href="#row-106">R-106</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-14</td>
+            <td class="num">14,981,915</td>
+            <td class="num">13.51</td>
+            <td class="num">72.54</td>
+            <td class="num">208.78</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-106" class="row-link" href="../01-report/index.html?row=106#sec-06">查看离线目标 R-106 →</a></td>
+          </tr>
+          <tr id="row-107" data-row="107">
+            <td class="mono"><a id="row-anchor-107" href="#row-107">R-107</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-14</td>
+            <td class="num">58,307,259</td>
+            <td class="num">46.88</td>
+            <td class="num">18.71</td>
+            <td class="num">398.08</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-107" class="row-link" href="../03-layout/index.html?row=107#card-27">查看离线目标 R-107 →</a></td>
+          </tr>
+          <tr id="row-108" data-row="108">
+            <td class="mono"><a id="row-anchor-108" href="#row-108">R-108</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-14</td>
+            <td class="num">58,992,194</td>
+            <td class="num">52.46</td>
+            <td class="num">69.43</td>
+            <td class="num">123.22</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-108" class="row-link" href="../04-images/index.html?row=108#fig-06-a">查看离线目标 R-108 →</a></td>
+          </tr>
+          <tr id="row-109" data-row="109">
+            <td class="mono"><a id="row-anchor-109" href="#row-109">R-109</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-14</td>
+            <td class="num">69,240,076</td>
+            <td class="num">58.14</td>
+            <td class="num">57.11</td>
+            <td class="num">179.47</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-109" class="row-link" href="../05-code/index.html?row=109#line-0763">查看离线目标 R-109 →</a></td>
+          </tr>
+          <tr id="row-110" data-row="110">
+            <td class="mono"><a id="row-anchor-110" href="#row-110">R-110</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-14</td>
+            <td class="num">13,214,398</td>
+            <td class="num">9.56</td>
+            <td class="num">73.21</td>
+            <td class="num">222.75</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-110" class="row-link" href="../06-interactive/static.html?row=110#status">查看离线目标 R-110 →</a></td>
+          </tr>
+          <tr id="row-111" data-row="111">
+            <td class="mono"><a id="row-anchor-111" href="#row-111">R-111</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-14</td>
+            <td class="num">79,747,941</td>
+            <td class="num">57.77</td>
+            <td class="num">53.15</td>
+            <td class="num">301.70</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-111" class="row-link" href="../01-report/index.html?row=111#sec-01">查看离线目标 R-111 →</a></td>
+          </tr>
+          <tr id="row-112" data-row="112">
+            <td class="mono"><a id="row-anchor-112" href="#row-112">R-112</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-14</td>
+            <td class="num">31,219,851</td>
+            <td class="num">25.06</td>
+            <td class="num">53.42</td>
+            <td class="num">261.41</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-112" class="row-link" href="../03-layout/index.html?row=112#card-32">查看离线目标 R-112 →</a></td>
+          </tr>
+          <tr id="row-113" data-row="113">
+            <td class="mono"><a id="row-anchor-113" href="#row-113">R-113</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-15</td>
+            <td class="num">46,735,683</td>
+            <td class="num">33.63</td>
+            <td class="num">56.62</td>
+            <td class="num">348.06</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-113" class="row-link" href="../04-images/index.html?row=113#fig-05-a">查看离线目标 R-113 →</a></td>
+          </tr>
+          <tr id="row-114" data-row="114">
+            <td class="mono"><a id="row-anchor-114" href="#row-114">R-114</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-15</td>
+            <td class="num">64,912,341</td>
+            <td class="num">51.29</td>
+            <td class="num">42.13</td>
+            <td class="num">183.87</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-114" class="row-link" href="../05-code/index.html?row=114#line-0798">查看离线目标 R-114 →</a></td>
+          </tr>
+          <tr id="row-115" data-row="115">
+            <td class="mono"><a id="row-anchor-115" href="#row-115">R-115</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-15</td>
+            <td class="num">31,987,592</td>
+            <td class="num">22.38</td>
+            <td class="num">52.09</td>
+            <td class="num">147.04</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-115" class="row-link" href="../06-interactive/static.html?row=115#status">查看离线目标 R-115 →</a></td>
+          </tr>
+          <tr id="row-116" data-row="116">
+            <td class="mono"><a id="row-anchor-116" href="#row-116">R-116</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-15</td>
+            <td class="num">44,825,847</td>
+            <td class="num">31.25</td>
+            <td class="num">18.75</td>
+            <td class="num">365.35</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-116" class="row-link" href="../01-report/index.html?row=116#sec-06">查看离线目标 R-116 →</a></td>
+          </tr>
+          <tr id="row-117" data-row="117">
+            <td class="mono"><a id="row-anchor-117" href="#row-117">R-117</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-15</td>
+            <td class="num">12,543,236</td>
+            <td class="num">9.84</td>
+            <td class="num">44.09</td>
+            <td class="num">139.14</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-117" class="row-link" href="../03-layout/index.html?row=117#card-37">查看离线目标 R-117 →</a></td>
+          </tr>
+          <tr id="row-118" data-row="118">
+            <td class="mono"><a id="row-anchor-118" href="#row-118">R-118</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-15</td>
+            <td class="num">20,073,858</td>
+            <td class="num">16.99</td>
+            <td class="num">15.56</td>
+            <td class="num">331.27</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-118" class="row-link" href="../04-images/index.html?row=118#fig-04-a">查看离线目标 R-118 →</a></td>
+          </tr>
+          <tr id="row-119" data-row="119">
+            <td class="mono"><a id="row-anchor-119" href="#row-119">R-119</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-15</td>
+            <td class="num">40,103,045</td>
+            <td class="num">28.19</td>
+            <td class="num">17.91</td>
+            <td class="num">143.29</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-119" class="row-link" href="../05-code/index.html?row=119#line-0833">查看离线目标 R-119 →</a></td>
+          </tr>
+          <tr id="row-120" data-row="120">
+            <td class="mono"><a id="row-anchor-120" href="#row-120">R-120</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-15</td>
+            <td class="num">75,973,941</td>
+            <td class="num">55.89</td>
+            <td class="num">17.23</td>
+            <td class="num">271.00</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-120" class="row-link" href="../06-interactive/static.html?row=120#status">查看离线目标 R-120 →</a></td>
+          </tr>
+          <tr id="row-121" data-row="121">
+            <td class="mono"><a id="row-anchor-121" href="#row-121">R-121</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-16</td>
+            <td class="num">26,093,178</td>
+            <td class="num">21.03</td>
+            <td class="num">59.83</td>
+            <td class="num">342.06</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-121" class="row-link" href="../01-report/index.html?row=121#sec-01">查看离线目标 R-121 →</a></td>
+          </tr>
+          <tr id="row-122" data-row="122">
+            <td class="mono"><a id="row-anchor-122" href="#row-122">R-122</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-16</td>
+            <td class="num">60,898,116</td>
+            <td class="num">45.19</td>
+            <td class="num">65.10</td>
+            <td class="num">164.30</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-122" class="row-link" href="../03-layout/index.html?row=122#card-02">查看离线目标 R-122 →</a></td>
+          </tr>
+          <tr id="row-123" data-row="123">
+            <td class="mono"><a id="row-anchor-123" href="#row-123">R-123</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-16</td>
+            <td class="num">31,786,926</td>
+            <td class="num">25.70</td>
+            <td class="num">33.94</td>
+            <td class="num">378.64</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-123" class="row-link" href="../04-images/index.html?row=123#fig-03-a">查看离线目标 R-123 →</a></td>
+          </tr>
+          <tr id="row-124" data-row="124">
+            <td class="mono"><a id="row-anchor-124" href="#row-124">R-124</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-16</td>
+            <td class="num">28,515,317</td>
+            <td class="num">21.37</td>
+            <td class="num">67.74</td>
+            <td class="num">339.42</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-124" class="row-link" href="../05-code/index.html?row=124#line-0868">查看离线目标 R-124 →</a></td>
+          </tr>
+          <tr id="row-125" data-row="125">
+            <td class="mono"><a id="row-anchor-125" href="#row-125">R-125</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-16</td>
+            <td class="num">38,483,239</td>
+            <td class="num">26.53</td>
+            <td class="num">73.38</td>
+            <td class="num">358.74</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-125" class="row-link" href="../06-interactive/static.html?row=125#status">查看离线目标 R-125 →</a></td>
+          </tr>
+          <tr id="row-126" data-row="126">
+            <td class="mono"><a id="row-anchor-126" href="#row-126">R-126</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-16</td>
+            <td class="num">44,237,333</td>
+            <td class="num">30.54</td>
+            <td class="num">66.82</td>
+            <td class="num">392.80</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-126" class="row-link" href="../01-report/index.html?row=126#sec-06">查看离线目标 R-126 →</a></td>
+          </tr>
+          <tr id="row-127" data-row="127">
+            <td class="mono"><a id="row-anchor-127" href="#row-127">R-127</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-16</td>
+            <td class="num">73,458,907</td>
+            <td class="num">60.10</td>
+            <td class="num">45.62</td>
+            <td class="num">185.50</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-127" class="row-link" href="../03-layout/index.html?row=127#card-07">查看离线目标 R-127 →</a></td>
+          </tr>
+          <tr id="row-128" data-row="128">
+            <td class="mono"><a id="row-anchor-128" href="#row-128">R-128</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-16</td>
+            <td class="num">61,680,341</td>
+            <td class="num">54.50</td>
+            <td class="num">23.78</td>
+            <td class="num">318.44</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-128" class="row-link" href="../04-images/index.html?row=128#fig-02-a">查看离线目标 R-128 →</a></td>
+          </tr>
+          <tr id="row-129" data-row="129">
+            <td class="mono"><a id="row-anchor-129" href="#row-129">R-129</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-17</td>
+            <td class="num">25,566,209</td>
+            <td class="num">19.30</td>
+            <td class="num">69.05</td>
+            <td class="num">243.17</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-129" class="row-link" href="../05-code/index.html?row=129#line-0903">查看离线目标 R-129 →</a></td>
+          </tr>
+          <tr id="row-130" data-row="130">
+            <td class="mono"><a id="row-anchor-130" href="#row-130">R-130</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-17</td>
+            <td class="num">43,428,374</td>
+            <td class="num">35.74</td>
+            <td class="num">48.48</td>
+            <td class="num">192.60</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-130" class="row-link" href="../06-interactive/static.html?row=130#status">查看离线目标 R-130 →</a></td>
+          </tr>
+          <tr id="row-131" data-row="131">
+            <td class="mono"><a id="row-anchor-131" href="#row-131">R-131</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-17</td>
+            <td class="num">13,463,726</td>
+            <td class="num">10.02</td>
+            <td class="num">56.52</td>
+            <td class="num">182.55</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-131" class="row-link" href="../01-report/index.html?row=131#sec-01">查看离线目标 R-131 →</a></td>
+          </tr>
+          <tr id="row-132" data-row="132">
+            <td class="mono"><a id="row-anchor-132" href="#row-132">R-132</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-17</td>
+            <td class="num">34,300,745</td>
+            <td class="num">25.33</td>
+            <td class="num">30.87</td>
+            <td class="num">213.82</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-132" class="row-link" href="../03-layout/index.html?row=132#card-12">查看离线目标 R-132 →</a></td>
+          </tr>
+          <tr id="row-133" data-row="133">
+            <td class="mono"><a id="row-anchor-133" href="#row-133">R-133</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-17</td>
+            <td class="num">20,675,392</td>
+            <td class="num">16.21</td>
+            <td class="num">60.04</td>
+            <td class="num">180.15</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-133" class="row-link" href="../04-images/index.html?row=133#fig-01-a">查看离线目标 R-133 →</a></td>
+          </tr>
+          <tr id="row-134" data-row="134">
+            <td class="mono"><a id="row-anchor-134" href="#row-134">R-134</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-17</td>
+            <td class="num">40,557,953</td>
+            <td class="num">34.20</td>
+            <td class="num">57.32</td>
+            <td class="num">348.09</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-134" class="row-link" href="../05-code/index.html?row=134#line-0938">查看离线目标 R-134 →</a></td>
+          </tr>
+          <tr id="row-135" data-row="135">
+            <td class="mono"><a id="row-anchor-135" href="#row-135">R-135</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-17</td>
+            <td class="num">39,629,465</td>
+            <td class="num">34.43</td>
+            <td class="num">63.53</td>
+            <td class="num">284.35</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-135" class="row-link" href="../06-interactive/static.html?row=135#status">查看离线目标 R-135 →</a></td>
+          </tr>
+          <tr id="row-136" data-row="136">
+            <td class="mono"><a id="row-anchor-136" href="#row-136">R-136</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-17</td>
+            <td class="num">43,352,709</td>
+            <td class="num">29.79</td>
+            <td class="num">69.36</td>
+            <td class="num">258.86</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-136" class="row-link" href="../01-report/index.html?row=136#sec-06">查看离线目标 R-136 →</a></td>
+          </tr>
+          <tr id="row-137" data-row="137">
+            <td class="mono"><a id="row-anchor-137" href="#row-137">R-137</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-18</td>
+            <td class="num">16,443,023</td>
+            <td class="num">13.37</td>
+            <td class="num">59.94</td>
+            <td class="num">304.94</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-137" class="row-link" href="../03-layout/index.html?row=137#card-17">查看离线目标 R-137 →</a></td>
+          </tr>
+          <tr id="row-138" data-row="138">
+            <td class="mono"><a id="row-anchor-138" href="#row-138">R-138</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-18</td>
+            <td class="num">13,975,177</td>
+            <td class="num">11.07</td>
+            <td class="num">46.21</td>
+            <td class="num">278.37</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-138" class="row-link" href="../04-images/index.html?row=138#fig-06-a">查看离线目标 R-138 →</a></td>
+          </tr>
+          <tr id="row-139" data-row="139">
+            <td class="mono"><a id="row-anchor-139" href="#row-139">R-139</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-18</td>
+            <td class="num">25,128,824</td>
+            <td class="num">20.64</td>
+            <td class="num">74.89</td>
+            <td class="num">185.78</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-139" class="row-link" href="../05-code/index.html?row=139#line-0973">查看离线目标 R-139 →</a></td>
+          </tr>
+          <tr id="row-140" data-row="140">
+            <td class="mono"><a id="row-anchor-140" href="#row-140">R-140</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-18</td>
+            <td class="num">51,460,512</td>
+            <td class="num">37.05</td>
+            <td class="num">54.01</td>
+            <td class="num">368.56</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-140" class="row-link" href="../06-interactive/static.html?row=140#status">查看离线目标 R-140 →</a></td>
+          </tr>
+          <tr id="row-141" data-row="141">
+            <td class="mono"><a id="row-anchor-141" href="#row-141">R-141</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-18</td>
+            <td class="num">23,007,505</td>
+            <td class="num">20.40</td>
+            <td class="num">40.59</td>
+            <td class="num">367.34</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-141" class="row-link" href="../01-report/index.html?row=141#sec-01">查看离线目标 R-141 →</a></td>
+          </tr>
+          <tr id="row-142" data-row="142">
+            <td class="mono"><a id="row-anchor-142" href="#row-142">R-142</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-18</td>
+            <td class="num">12,918,036</td>
+            <td class="num">11.27</td>
+            <td class="num">49.30</td>
+            <td class="num">167.82</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-142" class="row-link" href="../03-layout/index.html?row=142#card-22">查看离线目标 R-142 →</a></td>
+          </tr>
+          <tr id="row-143" data-row="143">
+            <td class="mono"><a id="row-anchor-143" href="#row-143">R-143</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-18</td>
+            <td class="num">72,345,273</td>
+            <td class="num">58.48</td>
+            <td class="num">23.19</td>
+            <td class="num">238.56</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-143" class="row-link" href="../04-images/index.html?row=143#fig-05-a">查看离线目标 R-143 →</a></td>
+          </tr>
+          <tr id="row-144" data-row="144">
+            <td class="mono"><a id="row-anchor-144" href="#row-144">R-144</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-18</td>
+            <td class="num">67,150,089</td>
+            <td class="num">46.25</td>
+            <td class="num">23.28</td>
+            <td class="num">153.19</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-144" class="row-link" href="../05-code/index.html?row=144#line-1008">查看离线目标 R-144 →</a></td>
+          </tr>
+          <tr id="row-145" data-row="145">
+            <td class="mono"><a id="row-anchor-145" href="#row-145">R-145</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-19</td>
+            <td class="num">73,698,440</td>
+            <td class="num">57.73</td>
+            <td class="num">46.42</td>
+            <td class="num">340.85</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-145" class="row-link" href="../06-interactive/static.html?row=145#status">查看离线目标 R-145 →</a></td>
+          </tr>
+          <tr id="row-146" data-row="146">
+            <td class="mono"><a id="row-anchor-146" href="#row-146">R-146</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-19</td>
+            <td class="num">18,929,201</td>
+            <td class="num">13.52</td>
+            <td class="num">22.84</td>
+            <td class="num">273.73</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-146" class="row-link" href="../01-report/index.html?row=146#sec-06">查看离线目标 R-146 →</a></td>
+          </tr>
+          <tr id="row-147" data-row="147">
+            <td class="mono"><a id="row-anchor-147" href="#row-147">R-147</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-19</td>
+            <td class="num">37,043,241</td>
+            <td class="num">27.48</td>
+            <td class="num">28.40</td>
+            <td class="num">341.54</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-147" class="row-link" href="../03-layout/index.html?row=147#card-27">查看离线目标 R-147 →</a></td>
+          </tr>
+          <tr id="row-148" data-row="148">
+            <td class="mono"><a id="row-anchor-148" href="#row-148">R-148</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-19</td>
+            <td class="num">24,308,583</td>
+            <td class="num">19.93</td>
+            <td class="num">61.35</td>
+            <td class="num">124.01</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-148" class="row-link" href="../04-images/index.html?row=148#fig-04-a">查看离线目标 R-148 →</a></td>
+          </tr>
+          <tr id="row-149" data-row="149">
+            <td class="mono"><a id="row-anchor-149" href="#row-149">R-149</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-19</td>
+            <td class="num">80,358,860</td>
+            <td class="num">73.06</td>
+            <td class="num">54.37</td>
+            <td class="num">123.83</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-149" class="row-link" href="../05-code/index.html?row=149#line-1043">查看离线目标 R-149 →</a></td>
+          </tr>
+          <tr id="row-150" data-row="150">
+            <td class="mono"><a id="row-anchor-150" href="#row-150">R-150</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-19</td>
+            <td class="num">33,768,818</td>
+            <td class="num">28.78</td>
+            <td class="num">67.96</td>
+            <td class="num">238.38</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-150" class="row-link" href="../06-interactive/static.html?row=150#status">查看离线目标 R-150 →</a></td>
+          </tr>
+          <tr id="row-151" data-row="151">
+            <td class="mono"><a id="row-anchor-151" href="#row-151">R-151</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-19</td>
+            <td class="num">35,189,763</td>
+            <td class="num">28.69</td>
+            <td class="num">18.82</td>
+            <td class="num">405.19</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-151" class="row-link" href="../01-report/index.html?row=151#sec-01">查看离线目标 R-151 →</a></td>
+          </tr>
+          <tr id="row-152" data-row="152">
+            <td class="mono"><a id="row-anchor-152" href="#row-152">R-152</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-19</td>
+            <td class="num">75,584,041</td>
+            <td class="num">64.12</td>
+            <td class="num">71.88</td>
+            <td class="num">118.10</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-152" class="row-link" href="../03-layout/index.html?row=152#card-32">查看离线目标 R-152 →</a></td>
+          </tr>
+          <tr id="row-153" data-row="153">
+            <td class="mono"><a id="row-anchor-153" href="#row-153">R-153</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-20</td>
+            <td class="num">43,498,273</td>
+            <td class="num">38.06</td>
+            <td class="num">64.26</td>
+            <td class="num">372.84</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-153" class="row-link" href="../04-images/index.html?row=153#fig-03-a">查看离线目标 R-153 →</a></td>
+          </tr>
+          <tr id="row-154" data-row="154">
+            <td class="mono"><a id="row-anchor-154" href="#row-154">R-154</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-20</td>
+            <td class="num">70,383,074</td>
+            <td class="num">49.45</td>
+            <td class="num">37.58</td>
+            <td class="num">252.45</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-154" class="row-link" href="../05-code/index.html?row=154#line-1078">查看离线目标 R-154 →</a></td>
+          </tr>
+          <tr id="row-155" data-row="155">
+            <td class="mono"><a id="row-anchor-155" href="#row-155">R-155</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-20</td>
+            <td class="num">69,275,926</td>
+            <td class="num">63.38</td>
+            <td class="num">62.52</td>
+            <td class="num">388.96</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-155" class="row-link" href="../06-interactive/static.html?row=155#status">查看离线目标 R-155 →</a></td>
+          </tr>
+          <tr id="row-156" data-row="156">
+            <td class="mono"><a id="row-anchor-156" href="#row-156">R-156</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-20</td>
+            <td class="num">34,641,725</td>
+            <td class="num">25.69</td>
+            <td class="num">23.01</td>
+            <td class="num">243.60</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-156" class="row-link" href="../01-report/index.html?row=156#sec-06">查看离线目标 R-156 →</a></td>
+          </tr>
+          <tr id="row-157" data-row="157">
+            <td class="mono"><a id="row-anchor-157" href="#row-157">R-157</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-20</td>
+            <td class="num">59,746,669</td>
+            <td class="num">44.78</td>
+            <td class="num">19.69</td>
+            <td class="num">314.73</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-157" class="row-link" href="../03-layout/index.html?row=157#card-37">查看离线目标 R-157 →</a></td>
+          </tr>
+          <tr id="row-158" data-row="158">
+            <td class="mono"><a id="row-anchor-158" href="#row-158">R-158</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-20</td>
+            <td class="num">35,050,340</td>
+            <td class="num">28.36</td>
+            <td class="num">16.01</td>
+            <td class="num">214.75</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-158" class="row-link" href="../04-images/index.html?row=158#fig-02-a">查看离线目标 R-158 →</a></td>
+          </tr>
+          <tr id="row-159" data-row="159">
+            <td class="mono"><a id="row-anchor-159" href="#row-159">R-159</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-20</td>
+            <td class="num">26,351,516</td>
+            <td class="num">22.64</td>
+            <td class="num">37.81</td>
+            <td class="num">263.56</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-159" class="row-link" href="../05-code/index.html?row=159#line-1113">查看离线目标 R-159 →</a></td>
+          </tr>
+          <tr id="row-160" data-row="160">
+            <td class="mono"><a id="row-anchor-160" href="#row-160">R-160</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-20</td>
+            <td class="num">42,040,171</td>
+            <td class="num">33.16</td>
+            <td class="num">63.04</td>
+            <td class="num">323.90</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-160" class="row-link" href="../06-interactive/static.html?row=160#status">查看离线目标 R-160 →</a></td>
+          </tr>
+          <tr id="row-161" data-row="161">
+            <td class="mono"><a id="row-anchor-161" href="#row-161">R-161</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-21</td>
+            <td class="num">27,728,745</td>
+            <td class="num">21.22</td>
+            <td class="num">68.32</td>
+            <td class="num">406.20</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-161" class="row-link" href="../01-report/index.html?row=161#sec-01">查看离线目标 R-161 →</a></td>
+          </tr>
+          <tr id="row-162" data-row="162">
+            <td class="mono"><a id="row-anchor-162" href="#row-162">R-162</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-21</td>
+            <td class="num">66,001,646</td>
+            <td class="num">51.13</td>
+            <td class="num">34.54</td>
+            <td class="num">125.53</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-162" class="row-link" href="../03-layout/index.html?row=162#card-02">查看离线目标 R-162 →</a></td>
+          </tr>
+          <tr id="row-163" data-row="163">
+            <td class="mono"><a id="row-anchor-163" href="#row-163">R-163</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-21</td>
+            <td class="num">43,453,795</td>
+            <td class="num">38.03</td>
+            <td class="num">22.74</td>
+            <td class="num">282.14</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-163" class="row-link" href="../04-images/index.html?row=163#fig-01-a">查看离线目标 R-163 →</a></td>
+          </tr>
+          <tr id="row-164" data-row="164">
+            <td class="mono"><a id="row-anchor-164" href="#row-164">R-164</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-21</td>
+            <td class="num">45,612,984</td>
+            <td class="num">39.23</td>
+            <td class="num">54.27</td>
+            <td class="num">241.85</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-164" class="row-link" href="../05-code/index.html?row=164#line-1148">查看离线目标 R-164 →</a></td>
+          </tr>
+          <tr id="row-165" data-row="165">
+            <td class="mono"><a id="row-anchor-165" href="#row-165">R-165</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-21</td>
+            <td class="num">25,526,578</td>
+            <td class="num">17.63</td>
+            <td class="num">38.90</td>
+            <td class="num">246.64</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-165" class="row-link" href="../06-interactive/static.html?row=165#status">查看离线目标 R-165 →</a></td>
+          </tr>
+          <tr id="row-166" data-row="166">
+            <td class="mono"><a id="row-anchor-166" href="#row-166">R-166</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-21</td>
+            <td class="num">60,370,656</td>
+            <td class="num">44.29</td>
+            <td class="num">44.39</td>
+            <td class="num">143.97</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-166" class="row-link" href="../01-report/index.html?row=166#sec-06">查看离线目标 R-166 →</a></td>
+          </tr>
+          <tr id="row-167" data-row="167">
+            <td class="mono"><a id="row-anchor-167" href="#row-167">R-167</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-21</td>
+            <td class="num">31,320,691</td>
+            <td class="num">28.25</td>
+            <td class="num">54.93</td>
+            <td class="num">410.95</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-167" class="row-link" href="../03-layout/index.html?row=167#card-07">查看离线目标 R-167 →</a></td>
+          </tr>
+          <tr id="row-168" data-row="168">
+            <td class="mono"><a id="row-anchor-168" href="#row-168">R-168</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-21</td>
+            <td class="num">16,960,748</td>
+            <td class="num">12.95</td>
+            <td class="num">52.34</td>
+            <td class="num">340.75</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-168" class="row-link" href="../04-images/index.html?row=168#fig-06-a">查看离线目标 R-168 →</a></td>
+          </tr>
+          <tr id="row-169" data-row="169">
+            <td class="mono"><a id="row-anchor-169" href="#row-169">R-169</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-22</td>
+            <td class="num">47,464,414</td>
+            <td class="num">38.17</td>
+            <td class="num">65.88</td>
+            <td class="num">330.17</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-169" class="row-link" href="../05-code/index.html?row=169#line-1183">查看离线目标 R-169 →</a></td>
+          </tr>
+          <tr id="row-170" data-row="170">
+            <td class="mono"><a id="row-anchor-170" href="#row-170">R-170</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-22</td>
+            <td class="num">54,964,823</td>
+            <td class="num">40.35</td>
+            <td class="num">73.78</td>
+            <td class="num">157.91</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-170" class="row-link" href="../06-interactive/static.html?row=170#status">查看离线目标 R-170 →</a></td>
+          </tr>
+          <tr id="row-171" data-row="171">
+            <td class="mono"><a id="row-anchor-171" href="#row-171">R-171</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-22</td>
+            <td class="num">61,286,771</td>
+            <td class="num">48.88</td>
+            <td class="num">76.05</td>
+            <td class="num">179.32</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-171" class="row-link" href="../01-report/index.html?row=171#sec-01">查看离线目标 R-171 →</a></td>
+          </tr>
+          <tr id="row-172" data-row="172">
+            <td class="mono"><a id="row-anchor-172" href="#row-172">R-172</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-22</td>
+            <td class="num">58,491,020</td>
+            <td class="num">49.30</td>
+            <td class="num">31.43</td>
+            <td class="num">376.34</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-172" class="row-link" href="../03-layout/index.html?row=172#card-12">查看离线目标 R-172 →</a></td>
+          </tr>
+          <tr id="row-173" data-row="173">
+            <td class="mono"><a id="row-anchor-173" href="#row-173">R-173</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-22</td>
+            <td class="num">31,906,313</td>
+            <td class="num">22.60</td>
+            <td class="num">57.12</td>
+            <td class="num">345.59</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-173" class="row-link" href="../04-images/index.html?row=173#fig-05-a">查看离线目标 R-173 →</a></td>
+          </tr>
+          <tr id="row-174" data-row="174">
+            <td class="mono"><a id="row-anchor-174" href="#row-174">R-174</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-22</td>
+            <td class="num">54,566,774</td>
+            <td class="num">43.49</td>
+            <td class="num">67.58</td>
+            <td class="num">135.63</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-174" class="row-link" href="../05-code/index.html?row=174#line-1218">查看离线目标 R-174 →</a></td>
+          </tr>
+          <tr id="row-175" data-row="175">
+            <td class="mono"><a id="row-anchor-175" href="#row-175">R-175</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-22</td>
+            <td class="num">27,043,054</td>
+            <td class="num">19.30</td>
+            <td class="num">58.70</td>
+            <td class="num">362.41</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-175" class="row-link" href="../06-interactive/static.html?row=175#status">查看离线目标 R-175 →</a></td>
+          </tr>
+          <tr id="row-176" data-row="176">
+            <td class="mono"><a id="row-anchor-176" href="#row-176">R-176</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-22</td>
+            <td class="num">47,880,472</td>
+            <td class="num">38.68</td>
+            <td class="num">51.37</td>
+            <td class="num">304.58</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-176" class="row-link" href="../01-report/index.html?row=176#sec-06">查看离线目标 R-176 →</a></td>
+          </tr>
+          <tr id="row-177" data-row="177">
+            <td class="mono"><a id="row-anchor-177" href="#row-177">R-177</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-23</td>
+            <td class="num">50,536,656</td>
+            <td class="num">38.55</td>
+            <td class="num">56.67</td>
+            <td class="num">320.87</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-177" class="row-link" href="../03-layout/index.html?row=177#card-17">查看离线目标 R-177 →</a></td>
+          </tr>
+          <tr id="row-178" data-row="178">
+            <td class="mono"><a id="row-anchor-178" href="#row-178">R-178</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-23</td>
+            <td class="num">33,251,559</td>
+            <td class="num">30.06</td>
+            <td class="num">21.16</td>
+            <td class="num">129.03</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-178" class="row-link" href="../04-images/index.html?row=178#fig-04-a">查看离线目标 R-178 →</a></td>
+          </tr>
+          <tr id="row-179" data-row="179">
+            <td class="mono"><a id="row-anchor-179" href="#row-179">R-179</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-23</td>
+            <td class="num">19,349,471</td>
+            <td class="num">14.61</td>
+            <td class="num">71.10</td>
+            <td class="num">127.32</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-179" class="row-link" href="../05-code/index.html?row=179#line-1253">查看离线目标 R-179 →</a></td>
+          </tr>
+          <tr id="row-180" data-row="180">
+            <td class="mono"><a id="row-anchor-180" href="#row-180">R-180</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-23</td>
+            <td class="num">20,444,958</td>
+            <td class="num">14.99</td>
+            <td class="num">66.60</td>
+            <td class="num">382.51</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-180" class="row-link" href="../06-interactive/static.html?row=180#status">查看离线目标 R-180 →</a></td>
+          </tr>
+          <tr id="row-181" data-row="181">
+            <td class="mono"><a id="row-anchor-181" href="#row-181">R-181</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-23</td>
+            <td class="num">69,315,450</td>
+            <td class="num">51.71</td>
+            <td class="num">39.89</td>
+            <td class="num">192.28</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-181" class="row-link" href="../01-report/index.html?row=181#sec-01">查看离线目标 R-181 →</a></td>
+          </tr>
+          <tr id="row-182" data-row="182">
+            <td class="mono"><a id="row-anchor-182" href="#row-182">R-182</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-23</td>
+            <td class="num">24,910,371</td>
+            <td class="num">18.34</td>
+            <td class="num">66.57</td>
+            <td class="num">290.71</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-182" class="row-link" href="../03-layout/index.html?row=182#card-22">查看离线目标 R-182 →</a></td>
+          </tr>
+          <tr id="row-183" data-row="183">
+            <td class="mono"><a id="row-anchor-183" href="#row-183">R-183</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-23</td>
+            <td class="num">13,055,893</td>
+            <td class="num">11.79</td>
+            <td class="num">29.62</td>
+            <td class="num">334.70</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-183" class="row-link" href="../04-images/index.html?row=183#fig-03-a">查看离线目标 R-183 →</a></td>
+          </tr>
+          <tr id="row-184" data-row="184">
+            <td class="mono"><a id="row-anchor-184" href="#row-184">R-184</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-23</td>
+            <td class="num">17,415,964</td>
+            <td class="num">14.23</td>
+            <td class="num">16.60</td>
+            <td class="num">316.96</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-184" class="row-link" href="../05-code/index.html?row=184#line-1288">查看离线目标 R-184 →</a></td>
+          </tr>
+          <tr id="row-185" data-row="185">
+            <td class="mono"><a id="row-anchor-185" href="#row-185">R-185</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-24</td>
+            <td class="num">50,275,350</td>
+            <td class="num">45.88</td>
+            <td class="num">50.11</td>
+            <td class="num">163.09</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-185" class="row-link" href="../06-interactive/static.html?row=185#status">查看离线目标 R-185 →</a></td>
+          </tr>
+          <tr id="row-186" data-row="186">
+            <td class="mono"><a id="row-anchor-186" href="#row-186">R-186</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-24</td>
+            <td class="num">54,183,553</td>
+            <td class="num">39.72</td>
+            <td class="num">50.92</td>
+            <td class="num">151.53</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-186" class="row-link" href="../01-report/index.html?row=186#sec-06">查看离线目标 R-186 →</a></td>
+          </tr>
+          <tr id="row-187" data-row="187">
+            <td class="mono"><a id="row-anchor-187" href="#row-187">R-187</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-24</td>
+            <td class="num">39,022,547</td>
+            <td class="num">35.68</td>
+            <td class="num">64.34</td>
+            <td class="num">324.42</td>
+            <td><span class="status-pill status-pill--warn">接近 80% 迟滞线 / Near Hysteresis</span></td>
+            <td><a id="row-link-187" class="row-link" href="../03-layout/index.html?row=187#card-27">查看离线目标 R-187 →</a></td>
+          </tr>
+          <tr id="row-188" data-row="188">
+            <td class="mono"><a id="row-anchor-188" href="#row-188">R-188</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-24</td>
+            <td class="num">20,526,053</td>
+            <td class="num">14.60</td>
+            <td class="num">28.18</td>
+            <td class="num">279.96</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-188" class="row-link" href="../04-images/index.html?row=188#fig-02-a">查看离线目标 R-188 →</a></td>
+          </tr>
+          <tr id="row-189" data-row="189">
+            <td class="mono"><a id="row-anchor-189" href="#row-189">R-189</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-24</td>
+            <td class="num">19,905,553</td>
+            <td class="num">16.51</td>
+            <td class="num">43.97</td>
+            <td class="num">278.92</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-189" class="row-link" href="../05-code/index.html?row=189#line-1323">查看离线目标 R-189 →</a></td>
+          </tr>
+          <tr id="row-190" data-row="190">
+            <td class="mono"><a id="row-anchor-190" href="#row-190">R-190</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-24</td>
+            <td class="num">56,862,691</td>
+            <td class="num">44.30</td>
+            <td class="num">33.96</td>
+            <td class="num">197.32</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-190" class="row-link" href="../06-interactive/static.html?row=190#status">查看离线目标 R-190 →</a></td>
+          </tr>
+          <tr id="row-191" data-row="191">
+            <td class="mono"><a id="row-anchor-191" href="#row-191">R-191</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-24</td>
+            <td class="num">32,505,294</td>
+            <td class="num">29.20</td>
+            <td class="num">60.31</td>
+            <td class="num">227.75</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-191" class="row-link" href="../01-report/index.html?row=191#sec-01">查看离线目标 R-191 →</a></td>
+          </tr>
+          <tr id="row-192" data-row="192">
+            <td class="mono"><a id="row-anchor-192" href="#row-192">R-192</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-24</td>
+            <td class="num">40,620,983</td>
+            <td class="num">34.05</td>
+            <td class="num">16.30</td>
+            <td class="num">388.44</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-192" class="row-link" href="../03-layout/index.html?row=192#card-32">查看离线目标 R-192 →</a></td>
+          </tr>
+          <tr id="row-193" data-row="193">
+            <td class="mono"><a id="row-anchor-193" href="#row-193">R-193</a></td>
+            <td class="mono">gpui-html-protocol::scene::SceneSnapshot::case-25</td>
+            <td class="num">14,118,100</td>
+            <td class="num">10.94</td>
+            <td class="num">44.88</td>
+            <td class="num">374.12</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-193" class="row-link" href="../04-images/index.html?row=193#fig-01-a">查看离线目标 R-193 →</a></td>
+          </tr>
+          <tr id="row-194" data-row="194">
+            <td class="mono"><a id="row-anchor-194" href="#row-194">R-194</a></td>
+            <td class="mono">gpui-html-engine::blitz_adapter::paint_sink::case-25</td>
+            <td class="num">42,416,567</td>
+            <td class="num">38.35</td>
+            <td class="num">26.69</td>
+            <td class="num">241.12</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-194" class="row-link" href="../05-code/index.html?row=194#line-1358">查看离线目标 R-194 →</a></td>
+          </tr>
+          <tr id="row-195" data-row="195">
+            <td class="mono"><a id="row-anchor-195" href="#row-195">R-195</a></td>
+            <td class="mono">gpui-html-engine::selection::PlainTextExtractor::case-25</td>
+            <td class="num">27,803,334</td>
+            <td class="num">19.15</td>
+            <td class="num">46.94</td>
+            <td class="num">348.88</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-195" class="row-link" href="../06-interactive/static.html?row=195#status">查看离线目标 R-195 →</a></td>
+          </tr>
+          <tr id="row-196" data-row="196">
+            <td class="mono"><a id="row-anchor-196" href="#row-196">R-196</a></td>
+            <td class="mono">gpui-html::tabs::WarmColdLifecycleState::case-25</td>
+            <td class="num">65,273,085</td>
+            <td class="num">46.97</td>
+            <td class="num">28.94</td>
+            <td class="num">358.47</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-196" class="row-link" href="../01-report/index.html?row=196#sec-06">查看离线目标 R-196 →</a></td>
+          </tr>
+          <tr id="row-197" data-row="197">
+            <td class="mono"><a id="row-anchor-197" href="#row-197">R-197</a></td>
+            <td class="mono">gpui-html::budget::MultiWindowLedger::case-25</td>
+            <td class="num">36,772,759</td>
+            <td class="num">27.46</td>
+            <td class="num">18.70</td>
+            <td class="num">240.34</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-197" class="row-link" href="../03-layout/index.html?row=197#card-37">查看离线目标 R-197 →</a></td>
+          </tr>
+          <tr id="row-198" data-row="198">
+            <td class="mono"><a id="row-anchor-198" href="#row-198">R-198</a></td>
+            <td class="mono">gpui-html::kit::images::WindowAtlasCache::case-25</td>
+            <td class="num">62,677,494</td>
+            <td class="num">51.37</td>
+            <td class="num">35.55</td>
+            <td class="num">317.56</td>
+            <td><span class="status-pill">温存回收 / Warm Eviction Triggered</span></td>
+            <td><a id="row-link-198" class="row-link" href="../04-images/index.html?row=198#fig-06-a">查看离线目标 R-198 →</a></td>
+          </tr>
+          <tr id="row-199" data-row="199">
+            <td class="mono"><a id="row-anchor-199" href="#row-199">R-199</a></td>
+            <td class="mono">gpui-html::worker::CoalescingDocWorker::case-25</td>
+            <td class="num">45,865,901</td>
+            <td class="num">34.51</td>
+            <td class="num">60.08</td>
+            <td class="num">285.50</td>
+            <td><span class="status-pill">纹理复用命中 / Atlas Variant Hit</span></td>
+            <td><a id="row-link-199" class="row-link" href="../05-code/index.html?row=199#line-1393">查看离线目标 R-199 →</a></td>
+          </tr>
+          <tr id="row-200" data-row="200">
+            <td class="mono"><a id="row-anchor-200" href="#row-200">R-200</a></td>
+            <td class="mono">gpui-html-script-host::timers::MicrotaskPump::case-25</td>
+            <td class="num">63,232,713</td>
+            <td class="num">55.03</td>
+            <td class="num">46.01</td>
+            <td class="num">189.44</td>
+            <td><span class="status-pill">预算内 / Within Soft Budget</span></td>
+            <td><a id="row-link-200" class="row-link" href="../06-interactive/static.html?row=200#status">查看离线目标 R-200 →</a></td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr id="table-summary-row">
+            <td>合计 / 均值 (200 行)</td>
+            <td>全部合成测试样本汇总</td>
+            <td class="num">9,265,245,317</td>
+            <td class="num">37.04</td>
+            <td class="num">47.57</td>
+            <td class="num">263.33</td>
+            <td>主题切换尺寸须保持稳定</td>
+            <td><a id="summary-top-link" href="#top">回到表头 (#top)</a></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </main>
+</body>
+</html>

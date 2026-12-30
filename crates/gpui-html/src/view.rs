@@ -1,0 +1,327 @@
+use crate::{
+    HtmlSession, TabState,
+    kit::{
+        images::Images,
+        input::{self, Interaction},
+        paint::{self, GpuiBackend, Transform},
+        selection, theme,
+    },
+};
+use gpui_html_protocol::{HtmlTheme, SceneSnapshot, SemanticKind, TabId};
+use gpui_kit::{base::TextSelectionHandle, *};
+use std::{cell::RefCell, rc::Rc, sync::Arc};
+
+/// A lightweight description of one session tab in the existing Kit window.
+pub struct HtmlView {
+    tab: TabId,
+    session: Entity<HtmlSession>,
+    selectable: bool,
+    style: StyleRefinement,
+}
+
+impl HtmlView {
+    pub fn new(tab: TabId, session: Entity<HtmlSession>) -> Self {
+        Self {
+            tab,
+            session,
+            selectable: true,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    pub fn selectable(mut self, enabled: bool) -> Self {
+        self.selectable = enabled;
+        self
+    }
+}
+
+impl Styled for HtmlView {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+struct Local {
+    last_layout: Option<(Size<Pixels>, f32, f32, HtmlTheme)>,
+    selection: TextSelectionHandle,
+    interaction: Rc<RefCell<Interaction>>,
+    images: Images,
+}
+
+/// A single immutable scene and its projected UI state, held for one GPUI frame.
+pub struct Frame {
+    scale: f32,
+    status: Option<String>,
+    scene: Option<Arc<SceneSnapshot>>,
+    hit: Hitbox,
+    theme: HtmlTheme,
+    backend: GpuiBackend,
+    transform: Transform,
+    interaction: Rc<RefCell<Interaction>>,
+}
+
+impl Element for HtmlView {
+    type RequestLayoutState = Div;
+    type PrepaintState = Frame;
+
+    fn id(&self) -> Option<ElementId> {
+        Some(ElementId::NamedInteger(
+            format!("html-{}", self.session.entity_id().as_u64()).into(),
+            self.tab,
+        ))
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Div) {
+        // Use Kit's native focus registration and tab order for this single
+        // element. Its content never participates in the outer layout.
+        let mut host = div()
+            .track_focus(&self.session.read(cx).focus_handle())
+            .key_context("HtmlPreview");
+        *host.style() = std::mem::take(&mut self.style);
+        let layout =
+            host.interactivity()
+                .request_layout(id, inspector, window, cx, |style, window, cx| {
+                    window.request_layout(style, [], cx)
+                });
+        (layout, host)
+    }
+
+    fn prepaint(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        host: &mut Div,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Frame {
+        let tab = self.tab;
+        let session = self.session.read(cx);
+        let generation = session.generation(tab);
+        let visible = matches!(
+            session.state(tab),
+            Some(TabState::Loading | TabState::Active)
+        );
+        let scene = session.scene(tab);
+        let view = session.viewport(tab);
+        let status = scene.is_none().then(|| {
+            session.error(tab).map_or_else(
+                || "正在排版…".to_owned(),
+                |error| format!("预览失败 · {error}"),
+            )
+        });
+        let theme = theme::snapshot(cx, session.reader(tab));
+        let budget = session.gpu_budget();
+        let has_selection = session.selection(tab).is_some();
+        let scale = window.scale_factor();
+        let transform = Transform::for_view(bounds, scene.as_ref().map_or(view, |s| s.viewport));
+        let clip = bounds.intersect(&window.content_mask().bounds);
+        let hit = host.interactivity().prepaint(
+            id,
+            inspector,
+            bounds,
+            bounds.size,
+            window,
+            cx,
+            |_, _, hit, window, _| {
+                hit.unwrap_or_else(|| window.insert_hitbox(bounds, HitboxBehavior::Normal))
+            },
+        );
+
+        // Replacement documents can reuse the tab ID between consecutive frames.
+        // Their layout, edit buffer and Kit participant must start fresh.
+        let state_id = match generation {
+            Some(id) => ElementId::NamedInteger("html-state".into(), id),
+            None => ElementId::Name("html-detached".into()),
+        };
+        let state = window.use_keyed_state(state_id, cx, |window, cx: &mut Context<Local>| {
+            cx.on_release_in(window, |state, window, _| {
+                state.images.retain(&Default::default(), window);
+            })
+            .detach();
+            cx.observe(&self.session, |_, _, cx| cx.notify()).detach();
+            Local {
+                last_layout: None,
+                selection: selection::participant(tab, generation, self.session.downgrade(), cx),
+                interaction: Default::default(),
+                images: Images::default(),
+            }
+        });
+        state.update(cx, |state, cx| {
+            let key = (bounds.size, scale, view.zoom, theme.clone());
+            if !visible {
+                state.last_layout = None;
+            } else if !bounds.is_empty() && state.last_layout.as_ref() != Some(&key) {
+                state.last_layout = Some(key);
+                let session = self.session.downgrade();
+                let colors = theme.clone();
+                window.defer(cx, move |_, cx| {
+                    if let Some(session) = session.upgrade()
+                        && session.read(cx).generation(tab) == generation
+                    {
+                        session.update(cx, |s, cx| {
+                            s.resize(
+                                tab,
+                                bounds.size.width.into(),
+                                bounds.size.height.into(),
+                                scale,
+                                colors,
+                                cx,
+                            )
+                        });
+                    }
+                });
+            }
+            let backend = if let Some(scene) = &scene {
+                let backend = GpuiBackend::prepare(
+                    scene,
+                    transform,
+                    clip,
+                    &mut state.images,
+                    budget,
+                    window,
+                    cx,
+                );
+                if self.selectable {
+                    if state.selection.has_local_selection(cx) != has_selection {
+                        state.selection.set_local_selection(has_selection, cx);
+                    }
+                    let v = scene.viewport;
+                    let scroll = point(px(-v.scroll_x * v.zoom), px(-v.scroll_y * v.zoom));
+                    backend
+                        .lines
+                        .register(&state.selection, hit.clone(), scroll, window, cx);
+                }
+                backend
+            } else {
+                state.images.retain(&Default::default(), window);
+                GpuiBackend::default()
+            };
+            Frame {
+                scale,
+                status,
+                scene,
+                hit,
+                theme,
+                backend,
+                transform,
+                interaction: state.interaction.clone(),
+            }
+        })
+    }
+
+    fn paint(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        host: &mut Div,
+        frame: &mut Frame,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if bounds.intersect(&frame.hit.content_mask.bounds).is_empty() {
+            return;
+        }
+        host.interactivity().paint(
+            id,
+            inspector,
+            bounds,
+            Some(&frame.hit),
+            window,
+            cx,
+            |_, window, cx| {
+                window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                    window.paint_quad(fill(bounds, rgba(frame.theme.background)));
+                    let Some(scene) = &frame.scene else {
+                        if let Some(status) = &frame.status {
+                            paint::placeholder(bounds, status, &frame.theme, window, cx);
+                        }
+                        return;
+                    };
+                    let header = scene.header;
+                    let selected = self.session.read(cx).selection(self.tab);
+                    let backend = std::mem::take(&mut frame.backend);
+                    let lines = backend.lines.clone();
+                    backend.paint(selected, &frame.theme, window, cx);
+                    let target = input::Target {
+                        session: self.session.downgrade(),
+                        state: frame.interaction.clone(),
+                        scene: scene.clone(),
+                        lines,
+                        selectable: self.selectable,
+                        hit: frame.hit.clone(),
+                        transform: frame.transform,
+                    };
+                    target.bind(&frame.theme, window, cx);
+                    self.session.update(cx, |s, _| s.painted(self.tab, header));
+                });
+            },
+        );
+    }
+
+    fn a11y_role(&self) -> Option<Role> {
+        Some(Role::Document)
+    }
+
+    fn a11y_synthetic_children(&mut self, frame: &mut Frame, builder: &mut A11ySubtreeBuilder) {
+        let Some(scene) = frame.scene.as_ref() else {
+            return;
+        };
+        builder.parent_node().set_label(if scene.title.is_empty() {
+            "HTML 预览"
+        } else {
+            scene.title.as_str()
+        });
+        // AccessKit receives physical bounds, just like GPUI's parent node.
+        let device = |p: Pixels| f64::from(f32::from(p) * frame.scale);
+        let clip = frame.hit.bounds.intersect(&frame.hit.content_mask.bounds);
+        let mut controls = std::collections::HashSet::new();
+        for (i, hit) in scene.hits.iter().enumerate() {
+            let role = match hit.kind {
+                SemanticKind::Link => Role::Link,
+                SemanticKind::Button => Role::Button,
+                SemanticKind::Image => Role::Image,
+                SemanticKind::Input => Role::TextInput,
+                SemanticKind::Text => Role::Label,
+                SemanticKind::Other => continue,
+            };
+            let b = frame
+                .transform
+                .bounds(hit.rect)
+                .intersect(&frame.transform.bounds(hit.clip))
+                .intersect(&clip);
+            if b.is_empty() {
+                continue;
+            }
+            if role != Role::Label && !controls.insert(hit.node) {
+                continue;
+            }
+            let mut node = accesskit::Node::new(role);
+            let label = if hit.label.is_empty() {
+                &hit.id
+            } else {
+                &hit.label
+            };
+            node.set_label(label.as_str());
+            node.set_bounds(accesskit::Rect {
+                x0: device(b.left()),
+                y0: device(b.top()),
+                x1: device(b.right()),
+                y1: device(b.bottom()),
+            });
+            let id = builder.synthetic_node_id((hit.node, i));
+            builder.push_child(id, node);
+        }
+    }
+}

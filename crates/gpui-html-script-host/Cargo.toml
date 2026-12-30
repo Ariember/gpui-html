@@ -1,0 +1,18 @@
+[package]
+name = "gpui-html-script-host"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "gpui-html-script-host"
+path = "src/main.rs"
+
+[dependencies]
+rquickjs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+gpui-html-engine.workspace = true
+gpui-html-protocol.workspace = true
+blitz-dom.workspace = true
+blitz-html.workspace = true

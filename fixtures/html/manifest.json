@@ -1,0 +1,718 @@
+{
+  "schema_version": "1.0.0",
+  "corpus_id": "gpui-html-win-6tab-v1",
+  "corpus_kind": "synthetic",
+  "seed": 20260401,
+  "generator": "generate.py",
+  "generator_version": "1.0.0",
+  "corpus_tree_sha256": "996a83ac748b602cfbb135934c77b63a4fed107cbd98fd2f3174f3e2b8a455d1",
+  "limits": {
+    "max_html_bytes": 2097152,
+    "max_css_bytes": 1048576,
+    "max_single_resource_bytes": 8388608,
+    "max_image_pixels": 16000000,
+    "max_dom_nodes": 50000,
+    "max_dom_depth": 128
+  },
+  "default_six_static_entries": [
+    "01-report/index.html",
+    "02-table/index.html",
+    "03-layout/index.html",
+    "04-images/index.html",
+    "05-code/index.html",
+    "06-interactive/static.html"
+  ],
+  "default_six_entries": [
+    "01-report/index.html",
+    "02-table/index.html",
+    "03-layout/index.html",
+    "04-images/index.html",
+    "05-code/index.html",
+    "06-interactive/index.html"
+  ],
+  "pages": [
+    {
+      "id": "01-report",
+      "index": 1,
+      "title": "01 报告",
+      "dir": "01-report",
+      "entry": "01-report/index.html",
+      "static_entry": "01-report/index.html",
+      "has_script": false,
+      "resources": [
+        "01-report/styles.css"
+      ],
+      "relative_resources": [
+        "./styles.css"
+      ],
+      "expected": [
+        "expected/01-report-copy.json",
+        "expected/01-report-plaintext.txt"
+      ],
+      "stats": {
+        "html_bytes": 37938,
+        "paragraph_count": 60,
+        "anchor_count": 10,
+        "section_count": 10
+      }
+    },
+    {
+      "id": "02-table",
+      "index": 2,
+      "title": "02 表格",
+      "dir": "02-table",
+      "entry": "02-table/index.html",
+      "static_entry": "02-table/index.html",
+      "has_script": false,
+      "resources": [
+        "02-table/styles.css"
+      ],
+      "relative_resources": [
+        "./styles.css"
+      ],
+      "expected": [
+        "expected/02-table-hits.json"
+      ],
+      "stats": {
+        "html_bytes": 127521,
+        "row_count": 200,
+        "column_count": 8,
+        "table_width_px": 2560
+      }
+    },
+    {
+      "id": "03-layout",
+      "index": 3,
+      "title": "03 布局",
+      "dir": "03-layout",
+      "entry": "03-layout/index.html",
+      "static_entry": "03-layout/index.html",
+      "has_script": false,
+      "resources": [
+        "03-layout/styles.css"
+      ],
+      "relative_resources": [
+        "./styles.css"
+      ],
+      "expected": [
+        "expected/03-layout-breakpoints.json"
+      ],
+      "stats": {
+        "html_bytes": 33576,
+        "card_count": 40,
+        "breakpoint_tiers": 4
+      }
+    },
+    {
+      "id": "04-images",
+      "index": 4,
+      "title": "04 图片",
+      "dir": "04-images",
+      "entry": "04-images/index.html",
+      "static_entry": "04-images/index.html",
+      "has_script": false,
+      "resources": [
+        "04-images/styles.css",
+        "04-images/assets/img-01-architecture.png",
+        "04-images/assets/img-02-memory-budget.png",
+        "04-images/assets/img-03-pipeline.png",
+        "04-images/assets/img-04-typography.png",
+        "04-images/assets/img-05-dpi-grid.png",
+        "04-images/assets/img-06-tab-lifecycle.png",
+        "04-images/assets/img-broken.png"
+      ],
+      "relative_resources": [
+        "./styles.css",
+        "assets/img-01-architecture.png",
+        "assets/img-02-memory-budget.png",
+        "assets/img-03-pipeline.png",
+        "assets/img-04-typography.png",
+        "assets/img-05-dpi-grid.png",
+        "assets/img-06-tab-lifecycle.png",
+        "assets/img-broken.png"
+      ],
+      "expected": [
+        "expected/04-images-assets.json"
+      ],
+      "stats": {
+        "html_bytes": 9256,
+        "unique_valid_images": 6,
+        "valid_img_occurrences": 12,
+        "broken_img_occurrences": 1
+      }
+    },
+    {
+      "id": "05-code",
+      "index": 5,
+      "title": "05 代码",
+      "dir": "05-code",
+      "entry": "05-code/index.html",
+      "static_entry": "05-code/index.html",
+      "has_script": false,
+      "resources": [
+        "05-code/styles.css"
+      ],
+      "relative_resources": [
+        "./styles.css"
+      ],
+      "expected": [
+        "expected/05-code-search-copy.json"
+      ],
+      "stats": {
+        "html_bytes": 217838,
+        "line_count": 1500,
+        "long_line_count": 54,
+        "max_line_chars": 337
+      }
+    },
+    {
+      "id": "06-interactive",
+      "index": 6,
+      "title": "06 交互",
+      "dir": "06-interactive",
+      "entry": "06-interactive/index.html",
+      "static_entry": "06-interactive/static.html",
+      "interactive_entries": {
+        "smoke": "06-interactive/index.html",
+        "benchmark": "06-interactive/benchmark.html"
+      },
+      "has_script": true,
+      "resources": [
+        "06-interactive/styles.css"
+      ],
+      "relative_resources": [
+        "./styles.css"
+      ],
+      "expected": [
+        "expected/06-interactive-states.json"
+      ],
+      "stats": {
+        "smoke_html_bytes": 693,
+        "benchmark_html_bytes": 10977,
+        "static_html_bytes": 3553
+      }
+    }
+  ],
+  "controls": {
+    "six_blank": [
+      {
+        "index": 1,
+        "dir": "controls/six-blank/01",
+        "entry": "controls/six-blank/01/index.html",
+        "sha256": "b52e2548bc196027aaa34eed55543dbdde98c155072113008e423902f9ff7142",
+        "size_bytes": 134
+      },
+      {
+        "index": 2,
+        "dir": "controls/six-blank/02",
+        "entry": "controls/six-blank/02/index.html",
+        "sha256": "0e16272e41137f6b45b8e839267e27703fe8d96fb506e589b0ed801af3ff726f",
+        "size_bytes": 134
+      },
+      {
+        "index": 3,
+        "dir": "controls/six-blank/03",
+        "entry": "controls/six-blank/03/index.html",
+        "sha256": "4f3d1dc23ec03c0de2271d64410b732fdaeaa7eaa3fd09e7eb8affff8cc7c67e",
+        "size_bytes": 134
+      },
+      {
+        "index": 4,
+        "dir": "controls/six-blank/04",
+        "entry": "controls/six-blank/04/index.html",
+        "sha256": "5577ff5fa6f5f3950d3aa9e02b48e98130f9c4083b466c80f4875514a38ff99a",
+        "size_bytes": 134
+      },
+      {
+        "index": 5,
+        "dir": "controls/six-blank/05",
+        "entry": "controls/six-blank/05/index.html",
+        "sha256": "3b9d5441fe5b38e515dd5091794ace32f74136aec5f714d07de7585d66322918",
+        "size_bytes": 134
+      },
+      {
+        "index": 6,
+        "dir": "controls/six-blank/06",
+        "entry": "controls/six-blank/06/index.html",
+        "sha256": "ea3b11d996a71856dcf288d20bf80bec2a27966319f7355c9c498b96ca02183a",
+        "size_bytes": 134
+      }
+    ],
+    "six_identical": {
+      "identical_html_sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+      "identical_css_sha256": "0c38523a4fdb22bf04dea2e2f045d4e9932095b04287f65561fe7c2236e2f3f3",
+      "entries": [
+        {
+          "index": 1,
+          "dir": "controls/six-identical/01",
+          "entry": "controls/six-identical/01/index.html",
+          "resources": [
+            "controls/six-identical/01/styles.css"
+          ],
+          "relative_resources": [
+            "./styles.css"
+          ],
+          "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+          "size_bytes": 20417,
+          "independent_scroll_target": {
+            "tab_index": 1,
+            "target_anchor": "sec-01",
+            "target_scroll_y_css_px": 0
+          }
+        },
+        {
+          "index": 2,
+          "dir": "controls/six-identical/02",
+          "entry": "controls/six-identical/02/index.html",
+          "resources": [
+            "controls/six-identical/02/styles.css"
+          ],
+          "relative_resources": [
+            "./styles.css"
+          ],
+          "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+          "size_bytes": 20417,
+          "independent_scroll_target": {
+            "tab_index": 2,
+            "target_anchor": "sec-03",
+            "target_scroll_y_css_px": 720
+          }
+        },
+        {
+          "index": 3,
+          "dir": "controls/six-identical/03",
+          "entry": "controls/six-identical/03/index.html",
+          "resources": [
+            "controls/six-identical/03/styles.css"
+          ],
+          "relative_resources": [
+            "./styles.css"
+          ],
+          "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+          "size_bytes": 20417,
+          "independent_scroll_target": {
+            "tab_index": 3,
+            "target_anchor": "sec-05",
+            "target_scroll_y_css_px": 1440
+          }
+        },
+        {
+          "index": 4,
+          "dir": "controls/six-identical/04",
+          "entry": "controls/six-identical/04/index.html",
+          "resources": [
+            "controls/six-identical/04/styles.css"
+          ],
+          "relative_resources": [
+            "./styles.css"
+          ],
+          "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+          "size_bytes": 20417,
+          "independent_scroll_target": {
+            "tab_index": 4,
+            "target_anchor": "sec-07",
+            "target_scroll_y_css_px": 2160
+          }
+        },
+        {
+          "index": 5,
+          "dir": "controls/six-identical/05",
+          "entry": "controls/six-identical/05/index.html",
+          "resources": [
+            "controls/six-identical/05/styles.css"
+          ],
+          "relative_resources": [
+            "./styles.css"
+          ],
+          "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+          "size_bytes": 20417,
+          "independent_scroll_target": {
+            "tab_index": 5,
+            "target_anchor": "sec-09",
+            "target_scroll_y_css_px": 2880
+          }
+        },
+        {
+          "index": 6,
+          "dir": "controls/six-identical/06",
+          "entry": "controls/six-identical/06/index.html",
+          "resources": [
+            "controls/six-identical/06/styles.css"
+          ],
+          "relative_resources": [
+            "./styles.css"
+          ],
+          "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+          "size_bytes": 20417,
+          "independent_scroll_target": {
+            "tab_index": 6,
+            "target_anchor": "sec-10",
+            "target_scroll_y_css_px": 3360
+          }
+        }
+      ]
+    },
+    "expected": "expected/controls.json"
+  },
+  "assertions_index": "expected/assertions.json",
+  "tooling": [
+    {
+      "path": "README.md",
+      "size_bytes": 2770,
+      "sha256": "61c4789d22f454e17c2ada0fb5dac7de3660225c961ba2de5499a22c3ae8bc63",
+      "media_type": "text/markdown; charset=utf-8"
+    },
+    {
+      "path": "generate.py",
+      "size_bytes": 134214,
+      "sha256": "fce8b64822ce19b03b4728eabb081592c7b2df2985685717d7ff8ac74af4c1e2",
+      "media_type": "text/x-python; charset=utf-8"
+    },
+    {
+      "path": "seed.json",
+      "size_bytes": 393,
+      "sha256": "129d1a7ce0245673586921ddc28db81e00944393785baffc9d5b6f5977f39ef7",
+      "media_type": "application/json; charset=utf-8"
+    }
+  ],
+  "total_generated_files": 48,
+  "total_generated_bytes": 962384,
+  "files": [
+    {
+      "path": "01-report/index.html",
+      "size_bytes": 37938,
+      "sha256": "9080b6512e0e8caecf8a27a42b61b1beb3affdae2365b8fa601fe1dbeb1992e0",
+      "media_type": "text/html; charset=utf-8",
+      "category": "page-html"
+    },
+    {
+      "path": "01-report/styles.css",
+      "size_bytes": 2677,
+      "sha256": "abffacb9407adcf5228687b899154dbac349bf5c0417d6de5fb69236fa516f30",
+      "media_type": "text/css; charset=utf-8",
+      "category": "page-css"
+    },
+    {
+      "path": "02-table/index.html",
+      "size_bytes": 127521,
+      "sha256": "e07fb285d886388a69556f110015453a7bb1aebc255d6dce5ec87f463d675165",
+      "media_type": "text/html; charset=utf-8",
+      "category": "page-html"
+    },
+    {
+      "path": "02-table/styles.css",
+      "size_bytes": 2725,
+      "sha256": "f87660d46bfafa9e55d85605efc290584864a306d69e0200bd640b3f9e7b84eb",
+      "media_type": "text/css; charset=utf-8",
+      "category": "page-css"
+    },
+    {
+      "path": "03-layout/index.html",
+      "size_bytes": 33576,
+      "sha256": "094480175397cbd5df5c797a469094744222681e7bd050d937a22cb4b48b9ee9",
+      "media_type": "text/html; charset=utf-8",
+      "category": "page-html"
+    },
+    {
+      "path": "03-layout/styles.css",
+      "size_bytes": 5319,
+      "sha256": "9076b0c6183542f7b8e5b819a77f764f0a010238b6468a20154b33e0a19bbc42",
+      "media_type": "text/css; charset=utf-8",
+      "category": "page-css"
+    },
+    {
+      "path": "04-images/assets/img-01-architecture.png",
+      "size_bytes": 20046,
+      "sha256": "03d41364fa973508a822db4b4b21e49c498220e7f5778867d50babdc38001766",
+      "media_type": "image/png",
+      "category": "page-image"
+    },
+    {
+      "path": "04-images/assets/img-02-memory-budget.png",
+      "size_bytes": 25413,
+      "sha256": "cf3b982e6ce17984d29bd1530a9939143145f71c09c0b36c07eab39fb4f4f0b4",
+      "media_type": "image/png",
+      "category": "page-image"
+    },
+    {
+      "path": "04-images/assets/img-03-pipeline.png",
+      "size_bytes": 28586,
+      "sha256": "67b1b0607ee2968f074b27293195165c200488164337f4d5db3fe6f52808c225",
+      "media_type": "image/png",
+      "category": "page-image"
+    },
+    {
+      "path": "04-images/assets/img-04-typography.png",
+      "size_bytes": 20652,
+      "sha256": "f4497cf5a54d1db307b3658713d2ec5a290d14f75d09c33027eb24ddb4c4556a",
+      "media_type": "image/png",
+      "category": "page-image"
+    },
+    {
+      "path": "04-images/assets/img-05-dpi-grid.png",
+      "size_bytes": 42129,
+      "sha256": "a81b837964d4d06a755bafc2506be365ce41c16a539cde16732714f8d1cc7d3a",
+      "media_type": "image/png",
+      "category": "page-image"
+    },
+    {
+      "path": "04-images/assets/img-06-tab-lifecycle.png",
+      "size_bytes": 28327,
+      "sha256": "ec328e15516b4d4cb71ca658cc1ff9ef0c9fc947ddda8bcca7590afe1d8d1669",
+      "media_type": "image/png",
+      "category": "page-image"
+    },
+    {
+      "path": "04-images/assets/img-broken.png",
+      "size_bytes": 71,
+      "sha256": "e1da3d1c8cb24c7b1e3b95a8c8ef8e4d31be13544dc983951b4414631b552685",
+      "media_type": "image/png",
+      "category": "page-image-broken"
+    },
+    {
+      "path": "04-images/index.html",
+      "size_bytes": 9256,
+      "sha256": "16c507c8d566e21e9bd723f5d31a4b38553514d0dabd674beed079ff522bfb40",
+      "media_type": "text/html; charset=utf-8",
+      "category": "page-html"
+    },
+    {
+      "path": "04-images/styles.css",
+      "size_bytes": 2456,
+      "sha256": "a2aa5d67e4e3a8447cdc6d4eea0879198231ca9766401c815ea8350a55b0002f",
+      "media_type": "text/css; charset=utf-8",
+      "category": "page-css"
+    },
+    {
+      "path": "05-code/index.html",
+      "size_bytes": 217838,
+      "sha256": "818f8af0ffb5281ccf0f6b04e6219d70954e14649409cb3df93b330dbee386f9",
+      "media_type": "text/html; charset=utf-8",
+      "category": "page-html"
+    },
+    {
+      "path": "05-code/styles.css",
+      "size_bytes": 2060,
+      "sha256": "3955e4ee4d44dd3c8f2278152b836a0d14181667c03d6762f0ee23d5df89b641",
+      "media_type": "text/css; charset=utf-8",
+      "category": "page-css"
+    },
+    {
+      "path": "06-interactive/benchmark.html",
+      "size_bytes": 10977,
+      "sha256": "0f53f0da0a6e366c8ca9c288e03617b87baa5e340838114b4b77c2e0fd8a01af",
+      "media_type": "text/html; charset=utf-8",
+      "category": "page-html"
+    },
+    {
+      "path": "06-interactive/index.html",
+      "size_bytes": 693,
+      "sha256": "4cd855d3b687e35956b7d4daa75d7288f74190ca705e6f5e9787d30964d217ae",
+      "media_type": "text/html; charset=utf-8",
+      "category": "page-html"
+    },
+    {
+      "path": "06-interactive/static.html",
+      "size_bytes": 3553,
+      "sha256": "1f7e409b519622a0f71ea73cb8636d0b64d16b5738ed444a9368d0603d1954f3",
+      "media_type": "text/html; charset=utf-8",
+      "category": "page-html"
+    },
+    {
+      "path": "06-interactive/styles.css",
+      "size_bytes": 2990,
+      "sha256": "4b52b5d86423d08025efb735bfd59b31acfb623d1efae9ccb02ee60438e17d9d",
+      "media_type": "text/css; charset=utf-8",
+      "category": "page-css"
+    },
+    {
+      "path": "controls/six-blank/01/index.html",
+      "size_bytes": 134,
+      "sha256": "b52e2548bc196027aaa34eed55543dbdde98c155072113008e423902f9ff7142",
+      "media_type": "text/html; charset=utf-8",
+      "category": "control-blank"
+    },
+    {
+      "path": "controls/six-blank/02/index.html",
+      "size_bytes": 134,
+      "sha256": "0e16272e41137f6b45b8e839267e27703fe8d96fb506e589b0ed801af3ff726f",
+      "media_type": "text/html; charset=utf-8",
+      "category": "control-blank"
+    },
+    {
+      "path": "controls/six-blank/03/index.html",
+      "size_bytes": 134,
+      "sha256": "4f3d1dc23ec03c0de2271d64410b732fdaeaa7eaa3fd09e7eb8affff8cc7c67e",
+      "media_type": "text/html; charset=utf-8",
+      "category": "control-blank"
+    },
+    {
+      "path": "controls/six-blank/04/index.html",
+      "size_bytes": 134,
+      "sha256": "5577ff5fa6f5f3950d3aa9e02b48e98130f9c4083b466c80f4875514a38ff99a",
+      "media_type": "text/html; charset=utf-8",
+      "category": "control-blank"
+    },
+    {
+      "path": "controls/six-blank/05/index.html",
+      "size_bytes": 134,
+      "sha256": "3b9d5441fe5b38e515dd5091794ace32f74136aec5f714d07de7585d66322918",
+      "media_type": "text/html; charset=utf-8",
+      "category": "control-blank"
+    },
+    {
+      "path": "controls/six-blank/06/index.html",
+      "size_bytes": 134,
+      "sha256": "ea3b11d996a71856dcf288d20bf80bec2a27966319f7355c9c498b96ca02183a",
+      "media_type": "text/html; charset=utf-8",
+      "category": "control-blank"
+    },
+    {
+      "path": "controls/six-identical/01/index.html",
+      "size_bytes": 20417,
+      "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+      "media_type": "text/html; charset=utf-8",
+      "category": "control-identical-html"
+    },
+    {
+      "path": "controls/six-identical/01/styles.css",
+      "size_bytes": 1679,
+      "sha256": "0c38523a4fdb22bf04dea2e2f045d4e9932095b04287f65561fe7c2236e2f3f3",
+      "media_type": "text/css; charset=utf-8",
+      "category": "control-identical-css"
+    },
+    {
+      "path": "controls/six-identical/02/index.html",
+      "size_bytes": 20417,
+      "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+      "media_type": "text/html; charset=utf-8",
+      "category": "control-identical-html"
+    },
+    {
+      "path": "controls/six-identical/02/styles.css",
+      "size_bytes": 1679,
+      "sha256": "0c38523a4fdb22bf04dea2e2f045d4e9932095b04287f65561fe7c2236e2f3f3",
+      "media_type": "text/css; charset=utf-8",
+      "category": "control-identical-css"
+    },
+    {
+      "path": "controls/six-identical/03/index.html",
+      "size_bytes": 20417,
+      "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+      "media_type": "text/html; charset=utf-8",
+      "category": "control-identical-html"
+    },
+    {
+      "path": "controls/six-identical/03/styles.css",
+      "size_bytes": 1679,
+      "sha256": "0c38523a4fdb22bf04dea2e2f045d4e9932095b04287f65561fe7c2236e2f3f3",
+      "media_type": "text/css; charset=utf-8",
+      "category": "control-identical-css"
+    },
+    {
+      "path": "controls/six-identical/04/index.html",
+      "size_bytes": 20417,
+      "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+      "media_type": "text/html; charset=utf-8",
+      "category": "control-identical-html"
+    },
+    {
+      "path": "controls/six-identical/04/styles.css",
+      "size_bytes": 1679,
+      "sha256": "0c38523a4fdb22bf04dea2e2f045d4e9932095b04287f65561fe7c2236e2f3f3",
+      "media_type": "text/css; charset=utf-8",
+      "category": "control-identical-css"
+    },
+    {
+      "path": "controls/six-identical/05/index.html",
+      "size_bytes": 20417,
+      "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+      "media_type": "text/html; charset=utf-8",
+      "category": "control-identical-html"
+    },
+    {
+      "path": "controls/six-identical/05/styles.css",
+      "size_bytes": 1679,
+      "sha256": "0c38523a4fdb22bf04dea2e2f045d4e9932095b04287f65561fe7c2236e2f3f3",
+      "media_type": "text/css; charset=utf-8",
+      "category": "control-identical-css"
+    },
+    {
+      "path": "controls/six-identical/06/index.html",
+      "size_bytes": 20417,
+      "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+      "media_type": "text/html; charset=utf-8",
+      "category": "control-identical-html"
+    },
+    {
+      "path": "controls/six-identical/06/styles.css",
+      "size_bytes": 1679,
+      "sha256": "0c38523a4fdb22bf04dea2e2f045d4e9932095b04287f65561fe7c2236e2f3f3",
+      "media_type": "text/css; charset=utf-8",
+      "category": "control-identical-css"
+    },
+    {
+      "path": "expected/01-report-copy.json",
+      "size_bytes": 36563,
+      "sha256": "b3504c7ba01d328f59fea731c6f469bfe9d4426a95bd5f83280bfbfc3dce486d",
+      "media_type": "application/json; charset=utf-8",
+      "category": "expected"
+    },
+    {
+      "path": "expected/01-report-plaintext.txt",
+      "size_bytes": 28505,
+      "sha256": "0f04aaad27f2310f472ab9d9a2d6aae6883d04ae90d2a810541c6f0fdc32aaf4",
+      "media_type": "text/plain; charset=utf-8",
+      "category": "expected"
+    },
+    {
+      "path": "expected/02-table-hits.json",
+      "size_bytes": 78325,
+      "sha256": "adadb98be8b58c97a69046eb14ddb3951ac247d612befa72b65e282c7f44388f",
+      "media_type": "application/json; charset=utf-8",
+      "category": "expected"
+    },
+    {
+      "path": "expected/03-layout-breakpoints.json",
+      "size_bytes": 9801,
+      "sha256": "453c5f7b3988668bf841730be237b6c6ef07fe48868c186a73f39884622f93fc",
+      "media_type": "application/json; charset=utf-8",
+      "category": "expected"
+    },
+    {
+      "path": "expected/04-images-assets.json",
+      "size_bytes": 5248,
+      "sha256": "57aa37e79f3514a7edc173e73f77f856e84f2129f637cbdb07d4a07114dc5cc6",
+      "media_type": "application/json; charset=utf-8",
+      "category": "expected"
+    },
+    {
+      "path": "expected/05-code-search-copy.json",
+      "size_bytes": 33719,
+      "sha256": "d2f7e57c9c586e4d43cb862536a62470667e01543eed72d2773d05190b0b55cf",
+      "media_type": "application/json; charset=utf-8",
+      "category": "expected"
+    },
+    {
+      "path": "expected/06-interactive-states.json",
+      "size_bytes": 4433,
+      "sha256": "83e24f04ec5d3d9c1571caec5e5ee23326cfb6d6532d1c341ffe4a5317e980d6",
+      "media_type": "application/json; charset=utf-8",
+      "category": "expected"
+    },
+    {
+      "path": "expected/assertions.json",
+      "size_bytes": 2199,
+      "sha256": "4712c0a8d875329798ac8b3dceaed69f2db045fdd02095a4f31a2de721821f28",
+      "media_type": "application/json; charset=utf-8",
+      "category": "expected"
+    },
+    {
+      "path": "expected/controls.json",
+      "size_bytes": 5408,
+      "sha256": "5cf468097c21b0d726ac1ece43c40238a0fea3ef773bec4c8af0a9a8a7a7b078",
+      "media_type": "application/json; charset=utf-8",
+      "category": "expected"
+    }
+  ]
+}

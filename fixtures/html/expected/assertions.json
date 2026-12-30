@@ -1,0 +1,86 @@
+{
+  "schema_version": "1.0.0",
+  "corpus_id": "gpui-html-win-6tab-v1",
+  "corpus_kind": "synthetic",
+  "seed": 20260401,
+  "pages": {
+    "01-report": {
+      "entry": "01-report/index.html",
+      "static_entry": "01-report/index.html",
+      "expected_files": [
+        "expected/01-report-copy.json",
+        "expected/01-report-plaintext.txt"
+      ],
+      "stats": {
+        "html_bytes": 37938,
+        "paragraph_count": 60,
+        "anchor_count": 10,
+        "section_count": 10
+      }
+    },
+    "02-table": {
+      "entry": "02-table/index.html",
+      "static_entry": "02-table/index.html",
+      "expected_files": [
+        "expected/02-table-hits.json"
+      ],
+      "stats": {
+        "html_bytes": 127521,
+        "row_count": 200,
+        "column_count": 8,
+        "table_width_px": 2560
+      }
+    },
+    "03-layout": {
+      "entry": "03-layout/index.html",
+      "static_entry": "03-layout/index.html",
+      "expected_files": [
+        "expected/03-layout-breakpoints.json"
+      ],
+      "stats": {
+        "html_bytes": 33576,
+        "card_count": 40,
+        "breakpoint_tiers": 4
+      }
+    },
+    "04-images": {
+      "entry": "04-images/index.html",
+      "static_entry": "04-images/index.html",
+      "expected_files": [
+        "expected/04-images-assets.json"
+      ],
+      "stats": {
+        "html_bytes": 9256,
+        "unique_valid_images": 6,
+        "valid_img_occurrences": 12,
+        "broken_img_occurrences": 1
+      }
+    },
+    "05-code": {
+      "entry": "05-code/index.html",
+      "static_entry": "05-code/index.html",
+      "expected_files": [
+        "expected/05-code-search-copy.json"
+      ],
+      "stats": {
+        "html_bytes": 217838,
+        "line_count": 1500,
+        "long_line_count": 54,
+        "max_line_chars": 337
+      }
+    },
+    "06-interactive": {
+      "entry": "06-interactive/index.html",
+      "static_entry": "06-interactive/static.html",
+      "expected_files": [
+        "expected/06-interactive-states.json"
+      ],
+      "stats": {
+        "smoke_html_bytes": 693,
+        "benchmark_html_bytes": 10977,
+        "static_html_bytes": 3553
+      }
+    }
+  },
+  "controls_expected_file": "expected/controls.json"
+}

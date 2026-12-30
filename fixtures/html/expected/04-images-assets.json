@@ -1,0 +1,150 @@
+{
+  "page_id": "04-images",
+  "entry": "04-images/index.html",
+  "unique_valid_images": 6,
+  "total_valid_img_elements": 12,
+  "broken_img_elements": 1,
+  "total_img_elements": 13,
+  "budget_math": {
+    "single_image_rgba8_bytes": 5760000,
+    "total_unique_full_rgba8_bytes": 34560000,
+    "naive_duplicated_full_rgba8_bytes": 69120000,
+    "default_cpu_images_budget_bytes": 25165824,
+    "default_gpu_budget_bytes": 33554432,
+    "note": "Six unique 1600x900 RGBA8 frames total 32.96 MiB > 24 MiB soft CPU image budget, exercising LRU eviction and same-spec variant deduplication during 60s scroll."
+  },
+  "images": [
+    {
+      "index": 1,
+      "src": "assets/img-01-architecture.png",
+      "repo_path": "04-images/assets/img-01-architecture.png",
+      "sha256": "03d41364fa973508a822db4b4b21e49c498220e7f5778867d50babdc38001766",
+      "compressed_bytes": 20046,
+      "intrinsic_width": 1600,
+      "intrinsic_height": 900,
+      "pixel_count": 1440000,
+      "decoded_rgba8_bytes": 5760000,
+      "display_css_width": 960,
+      "display_css_height": 540,
+      "occurrences": 2,
+      "element_ids": [
+        "img-01-a",
+        "img-01-b"
+      ],
+      "expected_variant_reuse": true,
+      "caption": "分层架构示意（L0 协议 / L1 引擎 / L2 组件 / 可选脚本进程）"
+    },
+    {
+      "index": 2,
+      "src": "assets/img-02-memory-budget.png",
+      "repo_path": "04-images/assets/img-02-memory-budget.png",
+      "sha256": "cf3b982e6ce17984d29bd1530a9939143145f71c09c0b36c07eab39fb4f4f0b4",
+      "compressed_bytes": 25413,
+      "intrinsic_width": 1600,
+      "intrinsic_height": 900,
+      "pixel_count": 1440000,
+      "decoded_rgba8_bytes": 5760000,
+      "display_css_width": 960,
+      "display_css_height": 540,
+      "occurrences": 2,
+      "element_ids": [
+        "img-02-a",
+        "img-02-b"
+      ],
+      "expected_variant_reuse": true,
+      "caption": "六标签内存预算池分布（Source/Scene/Images/Scratch/Thumb/GPU）"
+    },
+    {
+      "index": 3,
+      "src": "assets/img-03-pipeline.png",
+      "repo_path": "04-images/assets/img-03-pipeline.png",
+      "sha256": "67b1b0607ee2968f074b27293195165c200488164337f4d5db3fe6f52808c225",
+      "compressed_bytes": 28586,
+      "intrinsic_width": 1600,
+      "intrinsic_height": 900,
+      "pixel_count": 1440000,
+      "decoded_rgba8_bytes": 5760000,
+      "display_css_width": 960,
+      "display_css_height": 540,
+      "occurrences": 2,
+      "element_ids": [
+        "img-03-a",
+        "img-03-b"
+      ],
+      "expected_variant_reuse": true,
+      "caption": "原生绘制五阶段链路（Parse → Layout → Extract → Upload → Paint）"
+    },
+    {
+      "index": 4,
+      "src": "assets/img-04-typography.png",
+      "repo_path": "04-images/assets/img-04-typography.png",
+      "sha256": "f4497cf5a54d1db307b3658713d2ec5a290d14f75d09c33027eb24ddb4c4556a",
+      "compressed_bytes": 20652,
+      "intrinsic_width": 1600,
+      "intrinsic_height": 900,
+      "pixel_count": 1440000,
+      "decoded_rgba8_bytes": 5760000,
+      "display_css_width": 960,
+      "display_css_height": 540,
+      "occurrences": 2,
+      "element_ids": [
+        "img-04-a",
+        "img-04-b"
+      ],
+      "expected_variant_reuse": true,
+      "caption": "中英字形度量与基线对齐参考图（Ascent/Baseline/Descent/Grapheme）"
+    },
+    {
+      "index": 5,
+      "src": "assets/img-05-dpi-grid.png",
+      "repo_path": "04-images/assets/img-05-dpi-grid.png",
+      "sha256": "a81b837964d4d06a755bafc2506be365ce41c16a539cde16732714f8d1cc7d3a",
+      "compressed_bytes": 42129,
+      "intrinsic_width": 1600,
+      "intrinsic_height": 900,
+      "pixel_count": 1440000,
+      "decoded_rgba8_bytes": 5760000,
+      "display_css_width": 960,
+      "display_css_height": 540,
+      "occurrences": 2,
+      "element_ids": [
+        "img-05-a",
+        "img-05-b"
+      ],
+      "expected_variant_reuse": true,
+      "caption": "多 DPI 与页面缩放校准网格（100%/125%/150%/200% DPI 标尺）"
+    },
+    {
+      "index": 6,
+      "src": "assets/img-06-tab-lifecycle.png",
+      "repo_path": "04-images/assets/img-06-tab-lifecycle.png",
+      "sha256": "ec328e15516b4d4cb71ca658cc1ff9ef0c9fc947ddda8bcca7590afe1d8d1669",
+      "compressed_bytes": 28327,
+      "intrinsic_width": 1600,
+      "intrinsic_height": 900,
+      "pixel_count": 1440000,
+      "decoded_rgba8_bytes": 5760000,
+      "display_css_width": 960,
+      "display_css_height": 540,
+      "occurrences": 2,
+      "element_ids": [
+        "img-06-a",
+        "img-06-b"
+      ],
+      "expected_variant_reuse": true,
+      "caption": "多标签一热一温冷存状态机示意图（Cold/Loading/Active/Warm/Paused/Closing）"
+    }
+  ],
+  "broken_image": {
+    "element_id": "img-broken",
+    "figure_id": "fig-broken",
+    "src": "assets/img-broken.png",
+    "repo_path": "04-images/assets/img-broken.png",
+    "sha256": "e1da3d1c8cb24c7b1e3b95a8c8ef8e4d31be13544dc983951b4414631b552685",
+    "size_bytes": 71,
+    "intentional_decode_failure": true,
+    "expected_placeholder_width": 640,
+    "expected_placeholder_height": 360,
+    "expected_alt": "破图占位验证：assets/img-broken.png 解码失败，应显示 640×360 占位框与本替代文本"
+  }
+}

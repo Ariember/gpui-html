@@ -1,0 +1,1293 @@
+{
+  "page_id": "05-code",
+  "entry": "05-code/index.html",
+  "line_count": 1500,
+  "long_line_threshold_chars": 160,
+  "long_line_count": 54,
+  "sample_long_lines": [
+    38,
+    65,
+    92,
+    131,
+    158,
+    185,
+    212,
+    239,
+    266,
+    293,
+    320,
+    347,
+    374,
+    401,
+    428,
+    455,
+    482,
+    509,
+    536,
+    563
+  ],
+  "max_line_chars": 337,
+  "scroll_restore_targets": [
+    {
+      "line": 250,
+      "element_id": "line-0250"
+    },
+    {
+      "line": 742,
+      "element_id": "line-0742"
+    },
+    {
+      "line": 1104,
+      "element_id": "line-1104"
+    },
+    {
+      "line": 1495,
+      "element_id": "line-1495"
+    }
+  ],
+  "search_cases": [
+    {
+      "id": "unique-anchor",
+      "needle": "NEEDLE_UNIQUE_ANCHOR_0742",
+      "expected_total_matches": 2,
+      "first_matches": [
+        {
+          "line": 742,
+          "element_id": "line-0742",
+          "char_col": 10,
+          "utf8_byte_col": 10,
+          "utf16_unit_col": 10
+        },
+        {
+          "line": 742,
+          "element_id": "line-0742",
+          "char_col": 45,
+          "utf8_byte_col": 45,
+          "utf16_unit_col": 45
+        }
+      ]
+    },
+    {
+      "id": "type-symbol",
+      "needle": "SceneSnapshot",
+      "expected_total_matches": 306,
+      "first_matches": [
+        {
+          "line": 14,
+          "element_id": "line-0014",
+          "char_col": 11,
+          "utf8_byte_col": 11,
+          "utf16_unit_col": 11
+        },
+        {
+          "line": 18,
+          "element_id": "line-0018",
+          "char_col": 45,
+          "utf8_byte_col": 45,
+          "utf16_unit_col": 45
+        },
+        {
+          "line": 20,
+          "element_id": "line-0020",
+          "char_col": 34,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 34
+        },
+        {
+          "line": 27,
+          "element_id": "line-0027",
+          "char_col": 44,
+          "utf8_byte_col": 44,
+          "utf16_unit_col": 44
+        },
+        {
+          "line": 29,
+          "element_id": "line-0029",
+          "char_col": 33,
+          "utf8_byte_col": 33,
+          "utf16_unit_col": 33
+        },
+        {
+          "line": 36,
+          "element_id": "line-0036",
+          "char_col": 45,
+          "utf8_byte_col": 45,
+          "utf16_unit_col": 45
+        },
+        {
+          "line": 45,
+          "element_id": "line-0045",
+          "char_col": 45,
+          "utf8_byte_col": 45,
+          "utf16_unit_col": 45
+        },
+        {
+          "line": 47,
+          "element_id": "line-0047",
+          "char_col": 34,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 34
+        },
+        {
+          "line": 53,
+          "element_id": "line-0053",
+          "char_col": 55,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 55
+        },
+        {
+          "line": 54,
+          "element_id": "line-0054",
+          "char_col": 45,
+          "utf8_byte_col": 45,
+          "utf16_unit_col": 45
+        },
+        {
+          "line": 56,
+          "element_id": "line-0056",
+          "char_col": 34,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 34
+        },
+        {
+          "line": 63,
+          "element_id": "line-0063",
+          "char_col": 44,
+          "utf8_byte_col": 44,
+          "utf16_unit_col": 44
+        },
+        {
+          "line": 72,
+          "element_id": "line-0072",
+          "char_col": 43,
+          "utf8_byte_col": 43,
+          "utf16_unit_col": 43
+        },
+        {
+          "line": 74,
+          "element_id": "line-0074",
+          "char_col": 32,
+          "utf8_byte_col": 32,
+          "utf16_unit_col": 32
+        },
+        {
+          "line": 81,
+          "element_id": "line-0081",
+          "char_col": 44,
+          "utf8_byte_col": 44,
+          "utf16_unit_col": 44
+        },
+        {
+          "line": 83,
+          "element_id": "line-0083",
+          "char_col": 33,
+          "utf8_byte_col": 33,
+          "utf16_unit_col": 33
+        },
+        {
+          "line": 90,
+          "element_id": "line-0090",
+          "char_col": 45,
+          "utf8_byte_col": 45,
+          "utf16_unit_col": 45
+        },
+        {
+          "line": 98,
+          "element_id": "line-0098",
+          "char_col": 55,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 55
+        },
+        {
+          "line": 99,
+          "element_id": "line-0099",
+          "char_col": 47,
+          "utf8_byte_col": 47,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 101,
+          "element_id": "line-0101",
+          "char_col": 36,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 36
+        },
+        {
+          "line": 108,
+          "element_id": "line-0108",
+          "char_col": 45,
+          "utf8_byte_col": 45,
+          "utf16_unit_col": 45
+        },
+        {
+          "line": 110,
+          "element_id": "line-0110",
+          "char_col": 34,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 34
+        },
+        {
+          "line": 125,
+          "element_id": "line-0125",
+          "char_col": 15,
+          "utf8_byte_col": 15,
+          "utf16_unit_col": 15
+        },
+        {
+          "line": 129,
+          "element_id": "line-0129",
+          "char_col": 44,
+          "utf8_byte_col": 44,
+          "utf16_unit_col": 44
+        },
+        {
+          "line": 138,
+          "element_id": "line-0138",
+          "char_col": 45,
+          "utf8_byte_col": 45,
+          "utf16_unit_col": 45
+        }
+      ]
+    },
+    {
+      "id": "chinese-phrase",
+      "needle": "温存淘汰阈值",
+      "expected_total_matches": 35,
+      "first_matches": [
+        {
+          "line": 10,
+          "element_id": "line-0010",
+          "char_col": 40,
+          "utf8_byte_col": 40,
+          "utf16_unit_col": 40
+        },
+        {
+          "line": 35,
+          "element_id": "line-0035",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 80,
+          "element_id": "line-0080",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 137,
+          "element_id": "line-0137",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 182,
+          "element_id": "line-0182",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 227,
+          "element_id": "line-0227",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 272,
+          "element_id": "line-0272",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 317,
+          "element_id": "line-0317",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 362,
+          "element_id": "line-0362",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 407,
+          "element_id": "line-0407",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 452,
+          "element_id": "line-0452",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 497,
+          "element_id": "line-0497",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 542,
+          "element_id": "line-0542",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 587,
+          "element_id": "line-0587",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 632,
+          "element_id": "line-0632",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 677,
+          "element_id": "line-0677",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 722,
+          "element_id": "line-0722",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 741,
+          "element_id": "line-0741",
+          "char_col": 8,
+          "utf8_byte_col": 18,
+          "utf16_unit_col": 8
+        },
+        {
+          "line": 775,
+          "element_id": "line-0775",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 820,
+          "element_id": "line-0820",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 865,
+          "element_id": "line-0865",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 910,
+          "element_id": "line-0910",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 955,
+          "element_id": "line-0955",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 1000,
+          "element_id": "line-1000",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        },
+        {
+          "line": 1045,
+          "element_id": "line-1045",
+          "char_col": 3,
+          "utf8_byte_col": 3,
+          "utf16_unit_col": 3
+        }
+      ]
+    },
+    {
+      "id": "emoji-rocket",
+      "needle": "🚀",
+      "expected_total_matches": 39,
+      "first_matches": [
+        {
+          "line": 7,
+          "element_id": "line-0007",
+          "char_col": 19,
+          "utf8_byte_col": 25,
+          "utf16_unit_col": 19
+        },
+        {
+          "line": 7,
+          "element_id": "line-0007",
+          "char_col": 47,
+          "utf8_byte_col": 107,
+          "utf16_unit_col": 61
+        },
+        {
+          "line": 26,
+          "element_id": "line-0026",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 71,
+          "element_id": "line-0071",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 122,
+          "element_id": "line-0122",
+          "char_col": 17,
+          "utf8_byte_col": 17,
+          "utf16_unit_col": 17
+        },
+        {
+          "line": 128,
+          "element_id": "line-0128",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 173,
+          "element_id": "line-0173",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 218,
+          "element_id": "line-0218",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 263,
+          "element_id": "line-0263",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 308,
+          "element_id": "line-0308",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 353,
+          "element_id": "line-0353",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 398,
+          "element_id": "line-0398",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 443,
+          "element_id": "line-0443",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 488,
+          "element_id": "line-0488",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 533,
+          "element_id": "line-0533",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 578,
+          "element_id": "line-0578",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 623,
+          "element_id": "line-0623",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 668,
+          "element_id": "line-0668",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 713,
+          "element_id": "line-0713",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 741,
+          "element_id": "line-0741",
+          "char_col": 30,
+          "utf8_byte_col": 70,
+          "utf16_unit_col": 30
+        },
+        {
+          "line": 743,
+          "element_id": "line-0743",
+          "char_col": 333,
+          "utf8_byte_col": 364,
+          "utf16_unit_col": 333
+        },
+        {
+          "line": 766,
+          "element_id": "line-0766",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 811,
+          "element_id": "line-0811",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 856,
+          "element_id": "line-0856",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 901,
+          "element_id": "line-0901",
+          "char_col": 40,
+          "utf8_byte_col": 101,
+          "utf16_unit_col": 47
+        }
+      ]
+    },
+    {
+      "id": "emoji-zwj-family",
+      "needle": "👨‍👩‍👧‍👦",
+      "expected_total_matches": 35,
+      "first_matches": [
+        {
+          "line": 7,
+          "element_id": "line-0007",
+          "char_col": 37,
+          "utf8_byte_col": 74,
+          "utf16_unit_col": 46
+        },
+        {
+          "line": 26,
+          "element_id": "line-0026",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 71,
+          "element_id": "line-0071",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 122,
+          "element_id": "line-0122",
+          "char_col": 26,
+          "utf8_byte_col": 43,
+          "utf16_unit_col": 31
+        },
+        {
+          "line": 128,
+          "element_id": "line-0128",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 173,
+          "element_id": "line-0173",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 218,
+          "element_id": "line-0218",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 263,
+          "element_id": "line-0263",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 308,
+          "element_id": "line-0308",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 353,
+          "element_id": "line-0353",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 398,
+          "element_id": "line-0398",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 443,
+          "element_id": "line-0443",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 488,
+          "element_id": "line-0488",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 533,
+          "element_id": "line-0533",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 578,
+          "element_id": "line-0578",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 623,
+          "element_id": "line-0623",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 668,
+          "element_id": "line-0668",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 713,
+          "element_id": "line-0713",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 741,
+          "element_id": "line-0741",
+          "char_col": 32,
+          "utf8_byte_col": 75,
+          "utf16_unit_col": 33
+        },
+        {
+          "line": 766,
+          "element_id": "line-0766",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 811,
+          "element_id": "line-0811",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 856,
+          "element_id": "line-0856",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 901,
+          "element_id": "line-0901",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 946,
+          "element_id": "line-0946",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 991,
+          "element_id": "line-0991",
+          "char_col": 18,
+          "utf8_byte_col": 34,
+          "utf16_unit_col": 18
+        }
+      ]
+    },
+    {
+      "id": "combining-cafe",
+      "needle": "Café",
+      "expected_total_matches": 147,
+      "first_matches": [
+        {
+          "line": 6,
+          "element_id": "line-0006",
+          "char_col": 35,
+          "utf8_byte_col": 43,
+          "utf16_unit_col": 35
+        },
+        {
+          "line": 17,
+          "element_id": "line-0017",
+          "char_col": 10,
+          "utf8_byte_col": 24,
+          "utf16_unit_col": 10
+        },
+        {
+          "line": 20,
+          "element_id": "line-0020",
+          "char_col": 48,
+          "utf8_byte_col": 48,
+          "utf16_unit_col": 48
+        },
+        {
+          "line": 29,
+          "element_id": "line-0029",
+          "char_col": 47,
+          "utf8_byte_col": 47,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 47,
+          "element_id": "line-0047",
+          "char_col": 48,
+          "utf8_byte_col": 48,
+          "utf16_unit_col": 48
+        },
+        {
+          "line": 56,
+          "element_id": "line-0056",
+          "char_col": 48,
+          "utf8_byte_col": 48,
+          "utf16_unit_col": 48
+        },
+        {
+          "line": 62,
+          "element_id": "line-0062",
+          "char_col": 10,
+          "utf8_byte_col": 24,
+          "utf16_unit_col": 10
+        },
+        {
+          "line": 74,
+          "element_id": "line-0074",
+          "char_col": 46,
+          "utf8_byte_col": 46,
+          "utf16_unit_col": 46
+        },
+        {
+          "line": 83,
+          "element_id": "line-0083",
+          "char_col": 47,
+          "utf8_byte_col": 47,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 101,
+          "element_id": "line-0101",
+          "char_col": 50,
+          "utf8_byte_col": 50,
+          "utf16_unit_col": 50
+        },
+        {
+          "line": 107,
+          "element_id": "line-0107",
+          "char_col": 10,
+          "utf8_byte_col": 24,
+          "utf16_unit_col": 10
+        },
+        {
+          "line": 110,
+          "element_id": "line-0110",
+          "char_col": 48,
+          "utf8_byte_col": 48,
+          "utf16_unit_col": 48
+        },
+        {
+          "line": 121,
+          "element_id": "line-0121",
+          "char_col": 20,
+          "utf8_byte_col": 20,
+          "utf16_unit_col": 20
+        },
+        {
+          "line": 140,
+          "element_id": "line-0140",
+          "char_col": 48,
+          "utf8_byte_col": 48,
+          "utf16_unit_col": 48
+        },
+        {
+          "line": 149,
+          "element_id": "line-0149",
+          "char_col": 48,
+          "utf8_byte_col": 48,
+          "utf16_unit_col": 48
+        },
+        {
+          "line": 164,
+          "element_id": "line-0164",
+          "char_col": 10,
+          "utf8_byte_col": 24,
+          "utf16_unit_col": 10
+        },
+        {
+          "line": 167,
+          "element_id": "line-0167",
+          "char_col": 47,
+          "utf8_byte_col": 47,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 176,
+          "element_id": "line-0176",
+          "char_col": 46,
+          "utf8_byte_col": 46,
+          "utf16_unit_col": 46
+        },
+        {
+          "line": 194,
+          "element_id": "line-0194",
+          "char_col": 48,
+          "utf8_byte_col": 48,
+          "utf16_unit_col": 48
+        },
+        {
+          "line": 203,
+          "element_id": "line-0203",
+          "char_col": 50,
+          "utf8_byte_col": 50,
+          "utf16_unit_col": 50
+        },
+        {
+          "line": 209,
+          "element_id": "line-0209",
+          "char_col": 10,
+          "utf8_byte_col": 24,
+          "utf16_unit_col": 10
+        },
+        {
+          "line": 221,
+          "element_id": "line-0221",
+          "char_col": 47,
+          "utf8_byte_col": 47,
+          "utf16_unit_col": 47
+        },
+        {
+          "line": 230,
+          "element_id": "line-0230",
+          "char_col": 48,
+          "utf8_byte_col": 48,
+          "utf16_unit_col": 48
+        },
+        {
+          "line": 248,
+          "element_id": "line-0248",
+          "char_col": 48,
+          "utf8_byte_col": 48,
+          "utf16_unit_col": 48
+        },
+        {
+          "line": 254,
+          "element_id": "line-0254",
+          "char_col": 10,
+          "utf8_byte_col": 24,
+          "utf16_unit_col": 10
+        }
+      ]
+    },
+    {
+      "id": "bidi-arabic",
+      "needle": "مرحبا بالعالم",
+      "expected_total_matches": 36,
+      "first_matches": [
+        {
+          "line": 8,
+          "element_id": "line-0008",
+          "char_col": 16,
+          "utf8_byte_col": 28,
+          "utf16_unit_col": 16
+        },
+        {
+          "line": 44,
+          "element_id": "line-0044",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 89,
+          "element_id": "line-0089",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 124,
+          "element_id": "line-0124",
+          "char_col": 23,
+          "utf8_byte_col": 23,
+          "utf16_unit_col": 23
+        },
+        {
+          "line": 146,
+          "element_id": "line-0146",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 191,
+          "element_id": "line-0191",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 236,
+          "element_id": "line-0236",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 281,
+          "element_id": "line-0281",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 326,
+          "element_id": "line-0326",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 371,
+          "element_id": "line-0371",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 416,
+          "element_id": "line-0416",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 461,
+          "element_id": "line-0461",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 506,
+          "element_id": "line-0506",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 551,
+          "element_id": "line-0551",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 596,
+          "element_id": "line-0596",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 641,
+          "element_id": "line-0641",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 686,
+          "element_id": "line-0686",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 731,
+          "element_id": "line-0731",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 744,
+          "element_id": "line-0744",
+          "char_col": 25,
+          "utf8_byte_col": 67,
+          "utf16_unit_col": 25
+        },
+        {
+          "line": 784,
+          "element_id": "line-0784",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 829,
+          "element_id": "line-0829",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 874,
+          "element_id": "line-0874",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 919,
+          "element_id": "line-0919",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 964,
+          "element_id": "line-0964",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        },
+        {
+          "line": 1009,
+          "element_id": "line-1009",
+          "char_col": 18,
+          "utf8_byte_col": 36,
+          "utf16_unit_col": 18
+        }
+      ]
+    }
+  ],
+  "cross_line_copy_cases": [
+    {
+      "id": "code-copy-header",
+      "description": "文件头与中文/Unicode 声明（第 1–8 行）",
+      "start_line": 1,
+      "end_line": 8,
+      "start_id": "line-0001",
+      "end_id": "line-0008",
+      "expected_text": "// [L0001] gpui-html 离线长代码压测语料（共 1,500 行，含中文注释、超长行、Emoji、组合字素与 BiDi 样例）\n// 特性覆盖：简体中文、全角标点「」『』——、连字序列 -> => :: != <= >=、粗斜体与等宽字体对齐。\nuse std::collections::BTreeMap;\nuse std::sync::Arc;\n\n// 组合字素 (NFD Combining Graphemes): Café, näïve, résumé, ẹ́, ñ, å, ö\n// Emoji 与 ZWJ 序列: 🚀 🧪 ⚡ 🔍 📌 👍🏽 👩🏻‍💻 👨‍👩‍👧‍👦 👩‍🚀 🇨🇳 ⚠️ ❤️\n// BiDi 双向文本注释: مرحبا بالعالم / שלום עולם — UTF-8 ↔ 字素簇 ↔ UTF-16 无损映射",
+      "utf8_bytes": 673,
+      "utf16_units": 405,
+      "unicode_scalars": 388
+    },
+    {
+      "id": "code-copy-emoji-grapheme",
+      "description": "Emoji ZWJ、组合字素与 BiDi 基准块（第 120–125 行）",
+      "start_line": 120,
+      "end_line": 125,
+      "start_id": "line-0120",
+      "end_id": "line-0125",
+      "expected_text": "// === [L0120] Emoji 与组合字素跨行复制基准块 ===\nlet grapheme_nfd = \"Café / näïve / résumé / ẹ́\"; // 组合音标不可拆裂\nlet emoji_zwj = \"🚀 🧪 👩🏻‍💻 👨‍👩‍👧‍👦 🇨🇳 ⚠️ ❤️\"; // UTF-16 代理对与 ZWJ 序列\nlet cjk_punct = \"简体中文标点：，。；：「」『』（）——……与 ASCII -> => :: != <= >=\";\nlet bidi_note = \"BiDi: مرحبا بالعالم | שלום עולם | 逻辑序复制验证\";\nlet snapshot = SceneSnapshot { revision: 125, visible_ops: 64, label: grapheme_nfd.to_string() };",
+      "utf8_bytes": 582,
+      "utf16_units": 407,
+      "unicode_scalars": 396
+    },
+    {
+      "id": "code-copy-needle-longline",
+      "description": "唯一查找锚点与超长行跨行复制（第 740–745 行）",
+      "start_line": 740,
+      "end_line": 745,
+      "start_id": "line-0740",
+      "end_id": "line-0745",
+      "expected_text": "// === [L0740] 精确定位测试区块（查找与冷热恢复锚点） ===\n// 关键注释：温存淘汰阈值与跨行复制校验，含 Emoji 🚀 👨‍👩‍👧‍👦 与组合字素 Café ẹ́。\npub const NEEDLE_UNIQUE_ANCHOR_0742: &str = \"NEEDLE_UNIQUE_ANCHOR_0742::SceneSnapshot::OK\";\npub fn verify_long_line_clipping_and_horizontal_scroll_0743(scene: &SceneSnapshot) -> &static str { \"LONG_LINE_PROBE_0743::segment_width_verification_1920x1080_3840x2160_segment_width_verification_1920x1080_3840x2160_segment_width_verification_1920x1080_3840x2160_segment_width_verification_1920x1080_3840x2160_中文长行不换行横向滚动边界检查_Café_🚀\" }\n// 双向混排与全角标点：「左引号」『内层』—— مرحبا بالعالم / שלום עולם (UTF-16 surrogate check 👍🏽)\npub fn anchor_target_0745() -> usize { 745 } // 冷热切换后恢复到 #line-0742 / #line-0745",
+      "utf8_bytes": 917,
+      "utf16_units": 693,
+      "unicode_scalars": 685
+    },
+    {
+      "id": "code-copy-bidi-highline",
+      "description": "高行号 BiDi 与多组合音标区块（第 1100–1104 行）",
+      "start_line": 1100,
+      "end_line": 1104,
+      "start_id": "line-1100",
+      "end_id": "line-1104",
+      "expected_text": "// === [L1100] BiDi 与多组合音标高行号恢复区块 ===\nlet multi_comb = \"Z̧̄ + å + ñ + ö + Café\";\nlet bidi_mix = \"前缀 مرحبا بالعالم 中段 שלום עולם 后缀 🚀\";\nlet warm_policy_ms: u64 = 15_000; // 温存淘汰阈值核对点 #line-1103\nlet cold_restore_line: usize = 1104; // 冷存重建滚动锚点目标",
+      "utf8_bytes": 351,
+      "utf16_units": 247,
+      "unicode_scalars": 246
+    },
+    {
+      "id": "code-copy-tail",
+      "description": "文件尾部 1,495–1,500 行跨行复制",
+      "start_line": 1495,
+      "end_line": 1500,
+      "start_id": "line-1495",
+      "end_id": "line-1500",
+      "expected_text": "// === [L1495..L1500] 文件尾部跨行复制与底端恢复锚点 ===\npub fn tail_anchor_1496() -> &'static str { \"尾端锚点_1496_🚀_Café\" }\npub fn tail_scene_check_1497(s: &SceneSnapshot) -> bool { s.visible_ops > 0 }\n// 末段检查：确认 1,500 行代码无截断、缩放与冷热切换可精准回到 #line-1495..#line-1500。\npub const FINAL_LINE_MARKER_1499: &str = \"END_OF_1500_LINE_CODE_FIXTURE\";\n// [L1500] EOF — gpui-html 05-code synthetic 1,500-line fixture complete. 🏁",
+      "utf8_bytes": 497,
+      "utf16_units": 398,
+      "unicode_scalars": 396
+    }
+  ],
+  "utf8_utf16_mapping_probes": [
+    {
+      "line": 122,
+      "element_id": "line-0122",
+      "token": "🚀",
+      "scalar_start": 17,
+      "scalar_len": 1,
+      "utf8_byte_start": 17,
+      "utf8_byte_len": 4,
+      "utf16_unit_start": 17,
+      "utf16_unit_len": 2
+    },
+    {
+      "line": 122,
+      "element_id": "line-0122",
+      "token": "👩🏻‍💻",
+      "scalar_start": 21,
+      "scalar_len": 4,
+      "utf8_byte_start": 27,
+      "utf8_byte_len": 15,
+      "utf16_unit_start": 23,
+      "utf16_unit_len": 7
+    },
+    {
+      "line": 122,
+      "element_id": "line-0122",
+      "token": "👨‍👩‍👧‍👦",
+      "scalar_start": 26,
+      "scalar_len": 7,
+      "utf8_byte_start": 43,
+      "utf8_byte_len": 25,
+      "utf16_unit_start": 31,
+      "utf16_unit_len": 11
+    },
+    {
+      "line": 122,
+      "element_id": "line-0122",
+      "token": "🇨🇳",
+      "scalar_start": 34,
+      "scalar_len": 2,
+      "utf8_byte_start": 69,
+      "utf8_byte_len": 8,
+      "utf16_unit_start": 43,
+      "utf16_unit_len": 4
+    },
+    {
+      "line": 122,
+      "element_id": "line-0122",
+      "token": "⚠️",
+      "scalar_start": 37,
+      "scalar_len": 2,
+      "utf8_byte_start": 78,
+      "utf8_byte_len": 6,
+      "utf16_unit_start": 48,
+      "utf16_unit_len": 2
+    },
+    {
+      "line": 122,
+      "element_id": "line-0122",
+      "token": "❤️",
+      "scalar_start": 40,
+      "scalar_len": 2,
+      "utf8_byte_start": 85,
+      "utf8_byte_len": 6,
+      "utf16_unit_start": 51,
+      "utf16_unit_len": 2
+    }
+  ]
+}

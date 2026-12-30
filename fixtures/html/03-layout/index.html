@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>03 布局 — 40 张卡片、Flex/Grid、CSS 变量与响应式断点</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="layout-shell" id="top">
+    <aside class="high-z-banner" id="high-z-banner" data-local-z-index="9999">
+      <span class="banner-title">层级遮挡校验条（页内 z-index: 9999 — 宿主弹窗/菜单必须始终压在此条上方）</span>
+      <div class="bp-badges" id="breakpoint-indicator">
+        <span class="bp-chip bp-chip--xs">当前断点：XS (&lt;640px · 1 列)</span>
+        <span class="bp-chip bp-chip--sm">当前断点：SM (640–1023px · 2 列)</span>
+        <span class="bp-chip bp-chip--md">当前断点：MD (1024–1439px · 3 列)</span>
+        <span class="bp-chip bp-chip--lg">当前断点：LG (≥1440px · 4 列)</span>
+      </div>
+    </aside>
+    <header class="hero-flex">
+      <div>
+        <h1>GPUI HTML 响应式卡片网格与 CSS 变量布局验收（40 张卡片）</h1>
+        <p class="hero-sub">拖动宿主面板分隔条改变逻辑宽度时，应实时在 1 / 2 / 3 / 4 列断点及双栏侧边布局（900px）间切换。</p>
+      </div>
+      <div><a href="../01-report/index.html#sec-08">查看主题规范说明 →</a></div>
+    </header>
+    <section class="kpi-strip" aria-label="布局特征概览">
+      <div class="kpi-tile"><div class="kpi-label">卡片总数</div><div class="kpi-value">40</div></div>
+      <div class="kpi-tile"><div class="kpi-label">响应式网格断点</div><div class="kpi-value">640 / 1024 / 1440px</div></div>
+      <div class="kpi-tile"><div class="kpi-label">侧栏分栏断点</div><div class="kpi-value">900px</div></div>
+      <div class="kpi-tile"><div class="kpi-label">局部高 z-index 探针</div><div class="kpi-value">9999</div></div>
+    </section>
+    <div class="responsive-split" id="responsive-split">
+      <aside class="split-aside" id="layout-sidebar">
+        <h2>响应式断点清单</h2>
+        <ul>
+          <li><code>&lt; 640px</code>：卡片网格 1 列，侧栏堆叠</li>
+          <li><code>640px – 899px</code>：卡片网格 2 列，侧栏堆叠</li>
+          <li><code>900px – 1023px</code>：卡片网格 2 列，左侧 260px 分栏</li>
+          <li><code>1024px – 1439px</code>：卡片网格 3 列，左侧 260px 分栏</li>
+          <li><code>≥ 1440px</code>：卡片网格 4 列，左侧 260px 分栏</li>
+        </ul>
+      </aside>
+      <div class="split-main">
+        <section class="card-grid" id="card-grid" data-card-count="40">
+          <article class="card" id="card-01" data-index="1">
+            <div class="card-head">
+              <span class="card-id">CARD-01</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #01 · Flex 对齐与弹性伸缩</h3>
+            <p>Flex Alignment &amp; Wrap — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 80%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 80%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 80%</span>
+              <a href="../01-report/index.html#sec-01">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-02" data-index="2">
+            <div class="card-head">
+              <span class="card-id">CARD-02</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #02 · Grid 响应式列轨道</h3>
+            <p>CSS Grid Auto-Flow — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 83%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 83%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 83%</span>
+              <a href="../01-report/index.html#sec-02">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-03" data-index="3">
+            <div class="card-head">
+              <span class="card-id">CARD-03</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #03 · CSS 变量主题映射</h3>
+            <p>Custom Properties (--gpui-*) — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 65%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 65%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 65%</span>
+              <a href="../01-report/index.html#sec-03">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-04" data-index="4">
+            <div class="card-head">
+              <span class="card-id">CARD-04</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #04 · 圆角裁剪与阴影层次</h3>
+            <p>Border Radius &amp; Elevation — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 58%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 58%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 58%</span>
+              <a href="../01-report/index.html#sec-04">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-05" data-index="5">
+            <div class="card-head">
+              <span class="card-id">CARD-05</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #05 · 嵌套容器最小宽度</h3>
+            <p>min-width: 0 Overflow Guard — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 23%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 23%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 23%</span>
+              <a href="../01-report/index.html#sec-05">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-06" data-index="6">
+            <div class="card-head">
+              <span class="card-id">CARD-06</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #06 · 宿主弹窗层级隔离</h3>
+            <p>Overlay Z-Index Isolation — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 58%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 58%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 58%</span>
+              <a href="../01-report/index.html#sec-06">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-07" data-index="7">
+            <div class="card-head">
+              <span class="card-id">CARD-07</span>
+              <span class="card-pill card-pill--warn">窄屏关注</span>
+            </div>
+            <h3>卡片 #07 · 明暗主题色板切换</h3>
+            <p>Theme Contrast Stability — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 46%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 46%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 46%</span>
+              <a href="../01-report/index.html#sec-07">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-08" data-index="8">
+            <div class="card-head">
+              <span class="card-id">CARD-08</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #08 · 分隔条拖拽重排</h3>
+            <p>Pane Splitter Resize — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 36%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 36%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 36%</span>
+              <a href="../01-report/index.html#sec-08">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-09" data-index="9">
+            <div class="card-head">
+              <span class="card-id">CARD-09</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #09 · Flex 对齐与弹性伸缩</h3>
+            <p>Flex Alignment &amp; Wrap — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 23%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 23%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 23%</span>
+              <a href="../01-report/index.html#sec-09">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-10" data-index="10">
+            <div class="card-head">
+              <span class="card-id">CARD-10</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #10 · Grid 响应式列轨道</h3>
+            <p>CSS Grid Auto-Flow — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 86%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 86%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 86%</span>
+              <a href="../01-report/index.html#sec-10">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-11" data-index="11">
+            <div class="card-head">
+              <span class="card-id">CARD-11</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #11 · CSS 变量主题映射</h3>
+            <p>Custom Properties (--gpui-*) — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 66%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 66%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 66%</span>
+              <a href="../01-report/index.html#sec-01">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-12" data-index="12">
+            <div class="card-head">
+              <span class="card-id">CARD-12</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #12 · 圆角裁剪与阴影层次</h3>
+            <p>Border Radius &amp; Elevation — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 37%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 37%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 37%</span>
+              <a href="../01-report/index.html#sec-02">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-13" data-index="13">
+            <div class="card-head">
+              <span class="card-id">CARD-13</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #13 · 嵌套容器最小宽度</h3>
+            <p>min-width: 0 Overflow Guard — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 23%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 23%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 23%</span>
+              <a href="../01-report/index.html#sec-03">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-14" data-index="14">
+            <div class="card-head">
+              <span class="card-id">CARD-14</span>
+              <span class="card-pill card-pill--warn">窄屏关注</span>
+            </div>
+            <h3>卡片 #14 · 宿主弹窗层级隔离</h3>
+            <p>Overlay Z-Index Isolation — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 32%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 32%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 32%</span>
+              <a href="../01-report/index.html#sec-04">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-15" data-index="15">
+            <div class="card-head">
+              <span class="card-id">CARD-15</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #15 · 明暗主题色板切换</h3>
+            <p>Theme Contrast Stability — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 37%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 37%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 37%</span>
+              <a href="../01-report/index.html#sec-05">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-16" data-index="16">
+            <div class="card-head">
+              <span class="card-id">CARD-16</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #16 · 分隔条拖拽重排</h3>
+            <p>Pane Splitter Resize — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 50%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 50%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 50%</span>
+              <a href="../01-report/index.html#sec-06">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-17" data-index="17">
+            <div class="card-head">
+              <span class="card-id">CARD-17</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #17 · Flex 对齐与弹性伸缩</h3>
+            <p>Flex Alignment &amp; Wrap — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 58%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 58%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 58%</span>
+              <a href="../01-report/index.html#sec-07">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-18" data-index="18">
+            <div class="card-head">
+              <span class="card-id">CARD-18</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #18 · Grid 响应式列轨道</h3>
+            <p>CSS Grid Auto-Flow — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 54%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 54%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 54%</span>
+              <a href="../01-report/index.html#sec-08">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-19" data-index="19">
+            <div class="card-head">
+              <span class="card-id">CARD-19</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #19 · CSS 变量主题映射</h3>
+            <p>Custom Properties (--gpui-*) — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 41%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 41%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 41%</span>
+              <a href="../01-report/index.html#sec-09">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-20" data-index="20">
+            <div class="card-head">
+              <span class="card-id">CARD-20</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #20 · 圆角裁剪与阴影层次</h3>
+            <p>Border Radius &amp; Elevation — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 50%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 50%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 50%</span>
+              <a href="../01-report/index.html#sec-10">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-21" data-index="21">
+            <div class="card-head">
+              <span class="card-id">CARD-21</span>
+              <span class="card-pill card-pill--warn">窄屏关注</span>
+            </div>
+            <h3>卡片 #21 · 嵌套容器最小宽度</h3>
+            <p>min-width: 0 Overflow Guard — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 33%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 33%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 33%</span>
+              <a href="../01-report/index.html#sec-01">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-22" data-index="22">
+            <div class="card-head">
+              <span class="card-id">CARD-22</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #22 · 宿主弹窗层级隔离</h3>
+            <p>Overlay Z-Index Isolation — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 88%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 88%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 88%</span>
+              <a href="../01-report/index.html#sec-02">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-23" data-index="23">
+            <div class="card-head">
+              <span class="card-id">CARD-23</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #23 · 明暗主题色板切换</h3>
+            <p>Theme Contrast Stability — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 76%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 76%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 76%</span>
+              <a href="../01-report/index.html#sec-03">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-24" data-index="24">
+            <div class="card-head">
+              <span class="card-id">CARD-24</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #24 · 分隔条拖拽重排</h3>
+            <p>Pane Splitter Resize — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 21%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 21%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 21%</span>
+              <a href="../01-report/index.html#sec-04">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-25" data-index="25">
+            <div class="card-head">
+              <span class="card-id">CARD-25</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #25 · Flex 对齐与弹性伸缩</h3>
+            <p>Flex Alignment &amp; Wrap — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 44%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 44%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 44%</span>
+              <a href="../01-report/index.html#sec-05">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-26" data-index="26">
+            <div class="card-head">
+              <span class="card-id">CARD-26</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #26 · Grid 响应式列轨道</h3>
+            <p>CSS Grid Auto-Flow — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 80%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 80%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 80%</span>
+              <a href="../01-report/index.html#sec-06">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-27" data-index="27">
+            <div class="card-head">
+              <span class="card-id">CARD-27</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #27 · CSS 变量主题映射</h3>
+            <p>Custom Properties (--gpui-*) — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 45%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 45%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 45%</span>
+              <a href="../01-report/index.html#sec-07">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-28" data-index="28">
+            <div class="card-head">
+              <span class="card-id">CARD-28</span>
+              <span class="card-pill card-pill--warn">窄屏关注</span>
+            </div>
+            <h3>卡片 #28 · 圆角裁剪与阴影层次</h3>
+            <p>Border Radius &amp; Elevation — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 71%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 71%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 71%</span>
+              <a href="../01-report/index.html#sec-08">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-29" data-index="29">
+            <div class="card-head">
+              <span class="card-id">CARD-29</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #29 · 嵌套容器最小宽度</h3>
+            <p>min-width: 0 Overflow Guard — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 82%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 82%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 82%</span>
+              <a href="../01-report/index.html#sec-09">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-30" data-index="30">
+            <div class="card-head">
+              <span class="card-id">CARD-30</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #30 · 宿主弹窗层级隔离</h3>
+            <p>Overlay Z-Index Isolation — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 55%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 55%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 55%</span>
+              <a href="../01-report/index.html#sec-10">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-31" data-index="31">
+            <div class="card-head">
+              <span class="card-id">CARD-31</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #31 · 明暗主题色板切换</h3>
+            <p>Theme Contrast Stability — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 85%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 85%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 85%</span>
+              <a href="../01-report/index.html#sec-01">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-32" data-index="32">
+            <div class="card-head">
+              <span class="card-id">CARD-32</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #32 · 分隔条拖拽重排</h3>
+            <p>Pane Splitter Resize — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 78%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 78%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 78%</span>
+              <a href="../01-report/index.html#sec-02">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-33" data-index="33">
+            <div class="card-head">
+              <span class="card-id">CARD-33</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #33 · Flex 对齐与弹性伸缩</h3>
+            <p>Flex Alignment &amp; Wrap — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 37%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 37%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 37%</span>
+              <a href="../01-report/index.html#sec-03">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-34" data-index="34">
+            <div class="card-head">
+              <span class="card-id">CARD-34</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #34 · Grid 响应式列轨道</h3>
+            <p>CSS Grid Auto-Flow — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 28%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 28%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 28%</span>
+              <a href="../01-report/index.html#sec-04">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-35" data-index="35">
+            <div class="card-head">
+              <span class="card-id">CARD-35</span>
+              <span class="card-pill card-pill--warn">窄屏关注</span>
+            </div>
+            <h3>卡片 #35 · CSS 变量主题映射</h3>
+            <p>Custom Properties (--gpui-*) — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 64%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 64%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 64%</span>
+              <a href="../01-report/index.html#sec-05">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-36" data-index="36">
+            <div class="card-head">
+              <span class="card-id">CARD-36</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #36 · 圆角裁剪与阴影层次</h3>
+            <p>Border Radius &amp; Elevation — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 61%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 61%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 61%</span>
+              <a href="../01-report/index.html#sec-06">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-37" data-index="37">
+            <div class="card-head">
+              <span class="card-id">CARD-37</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #37 · 嵌套容器最小宽度</h3>
+            <p>min-width: 0 Overflow Guard — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 49%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 49%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 49%</span>
+              <a href="../01-report/index.html#sec-07">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-38" data-index="38">
+            <div class="card-head">
+              <span class="card-id">CARD-38</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #38 · 宿主弹窗层级隔离</h3>
+            <p>Overlay Z-Index Isolation — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 75%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 75%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 75%</span>
+              <a href="../01-report/index.html#sec-08">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-39" data-index="39">
+            <div class="card-head">
+              <span class="card-id">CARD-39</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #39 · 明暗主题色板切换</h3>
+            <p>Theme Contrast Stability — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 67%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 67%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 67%</span>
+              <a href="../01-report/index.html#sec-09">关联章节 →</a>
+            </div>
+          </article>
+          <article class="card" id="card-40" data-index="40">
+            <div class="card-head">
+              <span class="card-id">CARD-40</span>
+              <span class="card-pill card-pill--ok">布局正常</span>
+            </div>
+            <h3>卡片 #40 · 分隔条拖拽重排</h3>
+            <p>Pane Splitter Resize — 验证 CSS 变量、12px 圆角、柔和盒阴影与弹性容器在面板拖动缩放时的重排一致性（合成占比 28%）。</p>
+            <div class="meter-track"><div class="meter-fill" style="width: 28%;"></div></div>
+            <div class="card-foot">
+              <span>填充占比 28%</span>
+              <a href="../01-report/index.html#sec-10">关联章节 →</a>
+            </div>
+          </article>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

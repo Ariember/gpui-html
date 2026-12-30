@@ -1,0 +1,177 @@
+{
+  "page_id": "06-interactive",
+  "entries": {
+    "smoke": "06-interactive/index.html",
+    "benchmark": "06-interactive/benchmark.html",
+    "static_fair_control": "06-interactive/static.html"
+  },
+  "smoke_contract": {
+    "file": "06-interactive/index.html",
+    "verbatim_doc_source": "docs/verification/windows-benchmark.md",
+    "sha256": "4cd855d3b687e35956b7d4daa75d7288f74190ca705e6f5e9787d30964d217ae",
+    "ids": [
+      "status",
+      "inc",
+      "n"
+    ],
+    "static_mode": {
+      "initial_status": "静态预览",
+      "initial_n": "0",
+      "after_click_inc_n": "0",
+      "expected_js_runtimes": 0
+    },
+    "interactive_mode": {
+      "authorized_status": "交互已启用",
+      "after_3_clicks_n": "3",
+      "after_3_clicks_n_has_class": "changed",
+      "after_stop_or_revoke": {
+        "status": "静态预览",
+        "n": "0",
+        "expected_js_runtimes": 0,
+        "expected_helper_processes": 0,
+        "max_cleanup_ms": 2000
+      },
+      "source_modification_invalidates_grant": true
+    }
+  },
+  "benchmark_contract": {
+    "file": "06-interactive/benchmark.html",
+    "sha256": "0f53f0da0a6e366c8ca9c288e03617b87baa5e340838114b4b77c2e0fd8a01af",
+    "ids": [
+      "status",
+      "inc",
+      "n",
+      "reset",
+      "name",
+      "name-mirror",
+      "toggle-details",
+      "details-state",
+      "details-panel",
+      "trigger-promise",
+      "promise-count",
+      "promise-status",
+      "timer-toggle",
+      "timer-once",
+      "timer-state",
+      "timer-ticks",
+      "event-log"
+    ],
+    "quickjs_minimal_dom_apis_used": [
+      "document.getElementById",
+      "document.createElement",
+      "Node.appendChild",
+      "Element.remove",
+      "Element.textContent",
+      "Element.classList.add",
+      "Element.classList.remove",
+      "Element.classList.toggle",
+      "Element.setAttribute",
+      "HTMLInputElement.value",
+      "EventTarget.addEventListener(click|input|change)",
+      "Promise.resolve().then()",
+      "setTimeout",
+      "clearTimeout"
+    ],
+    "forbidden_apis_absent": [
+      "innerHTML",
+      "setInterval",
+      "fetch",
+      "XMLHttpRequest",
+      "localStorage"
+    ],
+    "d_group_sequence": [
+      {
+        "step": "static_before_grant",
+        "assert": {
+          "#status": "静态预览",
+          "#n": "0",
+          "js_runtimes": 0
+        }
+      },
+      {
+        "step": "authorize_interactive",
+        "assert": {
+          "#status": "交互已启用",
+          "js_runtimes": 1
+        }
+      },
+      {
+        "step": "click_inc_3_times",
+        "assert": {
+          "#n": "3",
+          "#n.classList": [
+            "metric-value",
+            "changed"
+          ]
+        }
+      },
+      {
+        "step": "input_chinese_name",
+        "input_value": "窗口验收测试",
+        "assert": {
+          "#name-mirror": "当前输入：窗口验收测试（字符数 6）"
+        }
+      },
+      {
+        "step": "click_toggle_details",
+        "assert": {
+          "#details-state": "已展开",
+          "#details-panel.is_hidden": false
+        }
+      },
+      {
+        "step": "click_trigger_promise",
+        "assert": {
+          "#promise-count": "1",
+          "#promise-status": "Promise #1 已完成（校验=11）"
+        }
+      },
+      {
+        "step": "click_timer_once",
+        "wait_ms": 200,
+        "assert": {
+          "#timer-ticks_ge": 1
+        }
+      },
+      {
+        "step": "background_pause",
+        "assert": {
+          "timer_ticks_frozen_while_paused": true
+        }
+      },
+      {
+        "step": "foreground_resume",
+        "assert": {
+          "#status": "交互已启用"
+        }
+      },
+      {
+        "step": "stop_or_revoke",
+        "assert": {
+          "#status": "静态预览",
+          "#n": "0",
+          "js_runtimes": 0,
+          "helper_processes": 0,
+          "max_cleanup_ms": 2000
+        }
+      }
+    ]
+  },
+  "static_fair_comparison_contract": {
+    "file": "06-interactive/static.html",
+    "sha256": "1f7e409b519622a0f71ea73cb8636d0b64d16b5738ed444a9368d0603d1954f3",
+    "has_script_tags": false,
+    "has_inline_event_handlers": false,
+    "shared_control_ids": [
+      "status",
+      "inc",
+      "n",
+      "name",
+      "toggle-details",
+      "trigger-promise",
+      "timer-toggle",
+      "reset"
+    ],
+    "purpose": "Identical no-script baseline for fair A vs B/C group static memory comparison."
+  }
+}

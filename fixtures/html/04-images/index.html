@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>04 图片 — 6 张 1600×900 本地图（各重复 1 次）与破图占位验证</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="images-shell" id="top">
+    <header class="images-header">
+      <h1>GPUI HTML 本地图片复用、内存预算与破图占位验收（04）</h1>
+      <p>共包含 6 张互不相同的 1600×900 本地 PNG（单张解码 RGBA8 约 5.49 MiB，6 张唯一解码约 32.96 MiB，高于默认 24 MiB CPU 图片缓存软预算），每张以相同 960×540 CSS 规格展示 2 次以验证变体去重复用，另含 1 张故意损坏的破图以验证占位框与替代文本。</p>
+    </header>
+    <section class="gallery-section" id="gallery-primary">
+      <h2>一、首次展示组（6 张唯一 1600×900 本地图）</h2>
+      <figure class="img-figure" id="fig-01-a">
+        <div class="img-frame">
+          <img id="img-01-a" src="assets/img-01-architecture.png" width="1600" height="900" alt="样本图 01（首次展示）：分层架构示意（L0 协议 / L1 引擎 / L2 组件 / 可选脚本进程）（1600×900）">
+        </div>
+        <figcaption>
+          <span>图 01-A：分层架构示意（L0 协议 / L1 引擎 / L2 组件 / 可选脚本进程）</span>
+          <span><code>assets/img-01-architecture.png</code> · 1600×900 · 首次引用</span>
+        </figcaption>
+      </figure>
+      <figure class="img-figure" id="fig-02-a">
+        <div class="img-frame">
+          <img id="img-02-a" src="assets/img-02-memory-budget.png" width="1600" height="900" alt="样本图 02（首次展示）：六标签内存预算池分布（Source/Scene/Images/Scratch/Thumb/GPU）（1600×900）">
+        </div>
+        <figcaption>
+          <span>图 02-A：六标签内存预算池分布（Source/Scene/Images/Scratch/Thumb/GPU）</span>
+          <span><code>assets/img-02-memory-budget.png</code> · 1600×900 · 首次引用</span>
+        </figcaption>
+      </figure>
+      <figure class="img-figure" id="fig-03-a">
+        <div class="img-frame">
+          <img id="img-03-a" src="assets/img-03-pipeline.png" width="1600" height="900" alt="样本图 03（首次展示）：原生绘制五阶段链路（Parse → Layout → Extract → Upload → Paint）（1600×900）">
+        </div>
+        <figcaption>
+          <span>图 03-A：原生绘制五阶段链路（Parse → Layout → Extract → Upload → Paint）</span>
+          <span><code>assets/img-03-pipeline.png</code> · 1600×900 · 首次引用</span>
+        </figcaption>
+      </figure>
+      <figure class="img-figure" id="fig-04-a">
+        <div class="img-frame">
+          <img id="img-04-a" src="assets/img-04-typography.png" width="1600" height="900" alt="样本图 04（首次展示）：中英字形度量与基线对齐参考图（Ascent/Baseline/Descent/Grapheme）（1600×900）">
+        </div>
+        <figcaption>
+          <span>图 04-A：中英字形度量与基线对齐参考图（Ascent/Baseline/Descent/Grapheme）</span>
+          <span><code>assets/img-04-typography.png</code> · 1600×900 · 首次引用</span>
+        </figcaption>
+      </figure>
+      <figure class="img-figure" id="fig-05-a">
+        <div class="img-frame">
+          <img id="img-05-a" src="assets/img-05-dpi-grid.png" width="1600" height="900" alt="样本图 05（首次展示）：多 DPI 与页面缩放校准网格（100%/125%/150%/200% DPI 标尺）（1600×900）">
+        </div>
+        <figcaption>
+          <span>图 05-A：多 DPI 与页面缩放校准网格（100%/125%/150%/200% DPI 标尺）</span>
+          <span><code>assets/img-05-dpi-grid.png</code> · 1600×900 · 首次引用</span>
+        </figcaption>
+      </figure>
+      <figure class="img-figure" id="fig-06-a">
+        <div class="img-frame">
+          <img id="img-06-a" src="assets/img-06-tab-lifecycle.png" width="1600" height="900" alt="样本图 06（首次展示）：多标签一热一温冷存状态机示意图（Cold/Loading/Active/Warm/Paused/Closing）（1600×900）">
+        </div>
+        <figcaption>
+          <span>图 06-A：多标签一热一温冷存状态机示意图（Cold/Loading/Active/Warm/Paused/Closing）</span>
+          <span><code>assets/img-06-tab-lifecycle.png</code> · 1600×900 · 首次引用</span>
+        </figcaption>
+      </figure>
+    </section>
+    <section class="gallery-section" id="broken-image-section">
+      <h2>二、破图占位与替代文本验证（1 张故意损坏的 PNG）</h2>
+      <figure class="img-figure" id="fig-broken">
+        <div class="broken-frame">
+          <img id="img-broken" src="assets/img-broken.png" width="640" height="360" alt="破图占位验证：assets/img-broken.png 解码失败，应显示 640×360 占位框与本替代文本">
+        </div>
+        <figcaption>
+          <span>破图探针：故意无效字节流，严禁崩溃，须展示占位框、固有 640×360 尺寸及完整替代文本。</span>
+          <span><code>assets/img-broken.png</code> · intentional decode failure</span>
+        </figcaption>
+      </figure>
+    </section>
+    <section class="gallery-section" id="gallery-repeat">
+      <h2>三、重复引用组（相同 6 张本图 · 同 960×540 规格变体复用）</h2>
+      <figure class="img-figure" id="fig-01-b">
+        <div class="img-frame">
+          <img id="img-01-b" src="assets/img-01-architecture.png" width="1600" height="900" alt="样本图 01（重复复用展示）：分层架构示意（L0 协议 / L1 引擎 / L2 组件 / 可选脚本进程）（1600×900）">
+        </div>
+        <figcaption>
+          <span>图 01-B（重复引用）：分层架构示意（L0 协议 / L1 引擎 / L2 组件 / 可选脚本进程）</span>
+          <span><code>assets/img-01-architecture.png</code> · 1600×900 · 应命中同规格解码/纹理缓存</span>
+        </figcaption>
+      </figure>
+      <figure class="img-figure" id="fig-02-b">
+        <div class="img-frame">
+          <img id="img-02-b" src="assets/img-02-memory-budget.png" width="1600" height="900" alt="样本图 02（重复复用展示）：六标签内存预算池分布（Source/Scene/Images/Scratch/Thumb/GPU）（1600×900）">
+        </div>
+        <figcaption>
+          <span>图 02-B（重复引用）：六标签内存预算池分布（Source/Scene/Images/Scratch/Thumb/GPU）</span>
+          <span><code>assets/img-02-memory-budget.png</code> · 1600×900 · 应命中同规格解码/纹理缓存</span>
+        </figcaption>
+      </figure>
+      <figure class="img-figure" id="fig-03-b">
+        <div class="img-frame">
+          <img id="img-03-b" src="assets/img-03-pipeline.png" width="1600" height="900" alt="样本图 03（重复复用展示）：原生绘制五阶段链路（Parse → Layout → Extract → Upload → Paint）（1600×900）">
+        </div>
+        <figcaption>
+          <span>图 03-B（重复引用）：原生绘制五阶段链路（Parse → Layout → Extract → Upload → Paint）</span>
+          <span><code>assets/img-03-pipeline.png</code> · 1600×900 · 应命中同规格解码/纹理缓存</span>
+        </figcaption>
+      </figure>
+      <figure class="img-figure" id="fig-04-b">
+        <div class="img-frame">
+          <img id="img-04-b" src="assets/img-04-typography.png" width="1600" height="900" alt="样本图 04（重复复用展示）：中英字形度量与基线对齐参考图（Ascent/Baseline/Descent/Grapheme）（1600×900）">
+        </div>
+        <figcaption>
+          <span>图 04-B（重复引用）：中英字形度量与基线对齐参考图（Ascent/Baseline/Descent/Grapheme）</span>
+          <span><code>assets/img-04-typography.png</code> · 1600×900 · 应命中同规格解码/纹理缓存</span>
+        </figcaption>
+      </figure>
+      <figure class="img-figure" id="fig-05-b">
+        <div class="img-frame">
+          <img id="img-05-b" src="assets/img-05-dpi-grid.png" width="1600" height="900" alt="样本图 05（重复复用展示）：多 DPI 与页面缩放校准网格（100%/125%/150%/200% DPI 标尺）（1600×900）">
+        </div>
+        <figcaption>
+          <span>图 05-B（重复引用）：多 DPI 与页面缩放校准网格（100%/125%/150%/200% DPI 标尺）</span>
+          <span><code>assets/img-05-dpi-grid.png</code> · 1600×900 · 应命中同规格解码/纹理缓存</span>
+        </figcaption>
+      </figure>
+      <figure class="img-figure" id="fig-06-b">
+        <div class="img-frame">
+          <img id="img-06-b" src="assets/img-06-tab-lifecycle.png" width="1600" height="900" alt="样本图 06（重复复用展示）：多标签一热一温冷存状态机示意图（Cold/Loading/Active/Warm/Paused/Closing）（1600×900）">
+        </div>
+        <figcaption>
+          <span>图 06-B（重复引用）：多标签一热一温冷存状态机示意图（Cold/Loading/Active/Warm/Paused/Closing）</span>
+          <span><code>assets/img-06-tab-lifecycle.png</code> · 1600×900 · 应命中同规格解码/纹理缓存</span>
+        </figcaption>
+      </figure>
+    </section>
+  </main>
+</body>
+</html>

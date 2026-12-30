@@ -1,0 +1,167 @@
+{
+  "six_blank": {
+    "purpose": "Measure host/engine baseline overhead across 6 minimal blank HTML documents.",
+    "count": 6,
+    "entries": [
+      {
+        "index": 1,
+        "dir": "controls/six-blank/01",
+        "entry": "controls/six-blank/01/index.html",
+        "sha256": "b52e2548bc196027aaa34eed55543dbdde98c155072113008e423902f9ff7142",
+        "size_bytes": 134
+      },
+      {
+        "index": 2,
+        "dir": "controls/six-blank/02",
+        "entry": "controls/six-blank/02/index.html",
+        "sha256": "0e16272e41137f6b45b8e839267e27703fe8d96fb506e589b0ed801af3ff726f",
+        "size_bytes": 134
+      },
+      {
+        "index": 3,
+        "dir": "controls/six-blank/03",
+        "entry": "controls/six-blank/03/index.html",
+        "sha256": "4f3d1dc23ec03c0de2271d64410b732fdaeaa7eaa3fd09e7eb8affff8cc7c67e",
+        "size_bytes": 134
+      },
+      {
+        "index": 4,
+        "dir": "controls/six-blank/04",
+        "entry": "controls/six-blank/04/index.html",
+        "sha256": "5577ff5fa6f5f3950d3aa9e02b48e98130f9c4083b466c80f4875514a38ff99a",
+        "size_bytes": 134
+      },
+      {
+        "index": 5,
+        "dir": "controls/six-blank/05",
+        "entry": "controls/six-blank/05/index.html",
+        "sha256": "3b9d5441fe5b38e515dd5091794ace32f74136aec5f714d07de7585d66322918",
+        "size_bytes": 134
+      },
+      {
+        "index": 6,
+        "dir": "controls/six-blank/06",
+        "entry": "controls/six-blank/06/index.html",
+        "sha256": "ea3b11d996a71856dcf288d20bf80bec2a27966319f7355c9c498b96ca02183a",
+        "size_bytes": 134
+      }
+    ]
+  },
+  "six_identical": {
+    "purpose": "Verify 6 independent tab instances with identical content SHA-256 keep 6 independent scroll positions without merging tab state.",
+    "count": 6,
+    "identical_html_sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+    "identical_css_sha256": "0c38523a4fdb22bf04dea2e2f045d4e9932095b04287f65561fe7c2236e2f3f3",
+    "must_preserve_independent_scroll_positions": true,
+    "entries": [
+      {
+        "index": 1,
+        "dir": "controls/six-identical/01",
+        "entry": "controls/six-identical/01/index.html",
+        "resources": [
+          "controls/six-identical/01/styles.css"
+        ],
+        "relative_resources": [
+          "./styles.css"
+        ],
+        "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+        "size_bytes": 20417,
+        "independent_scroll_target": {
+          "tab_index": 1,
+          "target_anchor": "sec-01",
+          "target_scroll_y_css_px": 0
+        }
+      },
+      {
+        "index": 2,
+        "dir": "controls/six-identical/02",
+        "entry": "controls/six-identical/02/index.html",
+        "resources": [
+          "controls/six-identical/02/styles.css"
+        ],
+        "relative_resources": [
+          "./styles.css"
+        ],
+        "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+        "size_bytes": 20417,
+        "independent_scroll_target": {
+          "tab_index": 2,
+          "target_anchor": "sec-03",
+          "target_scroll_y_css_px": 720
+        }
+      },
+      {
+        "index": 3,
+        "dir": "controls/six-identical/03",
+        "entry": "controls/six-identical/03/index.html",
+        "resources": [
+          "controls/six-identical/03/styles.css"
+        ],
+        "relative_resources": [
+          "./styles.css"
+        ],
+        "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+        "size_bytes": 20417,
+        "independent_scroll_target": {
+          "tab_index": 3,
+          "target_anchor": "sec-05",
+          "target_scroll_y_css_px": 1440
+        }
+      },
+      {
+        "index": 4,
+        "dir": "controls/six-identical/04",
+        "entry": "controls/six-identical/04/index.html",
+        "resources": [
+          "controls/six-identical/04/styles.css"
+        ],
+        "relative_resources": [
+          "./styles.css"
+        ],
+        "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+        "size_bytes": 20417,
+        "independent_scroll_target": {
+          "tab_index": 4,
+          "target_anchor": "sec-07",
+          "target_scroll_y_css_px": 2160
+        }
+      },
+      {
+        "index": 5,
+        "dir": "controls/six-identical/05",
+        "entry": "controls/six-identical/05/index.html",
+        "resources": [
+          "controls/six-identical/05/styles.css"
+        ],
+        "relative_resources": [
+          "./styles.css"
+        ],
+        "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+        "size_bytes": 20417,
+        "independent_scroll_target": {
+          "tab_index": 5,
+          "target_anchor": "sec-09",
+          "target_scroll_y_css_px": 2880
+        }
+      },
+      {
+        "index": 6,
+        "dir": "controls/six-identical/06",
+        "entry": "controls/six-identical/06/index.html",
+        "resources": [
+          "controls/six-identical/06/styles.css"
+        ],
+        "relative_resources": [
+          "./styles.css"
+        ],
+        "sha256": "8056fe322b40cee8dc123ce671c9f5666e017a87c7c9d5248ae605ce9291cd55",
+        "size_bytes": 20417,
+        "independent_scroll_target": {
+          "tab_index": 6,
+          "target_anchor": "sec-10",
+          "target_scroll_y_css_px": 3360
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>01 报告 — GPUI HTML 静态排版与跨行复制验收语料</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <article class="report-shell" id="top">
+    <header class="report-header">
+      <h1>GPUI HTML 静态预览与长文档排版验收报告（合成语料 01）</h1>
+      <div class="meta-strip">
+        <span class="meta-badge">语料类别：合成离线样本 (Synthetic)</span>
+        <span class="meta-badge">段落总数：60 段中英文正文</span>
+        <span class="meta-badge">锚点数量：10 个命名章节</span>
+        <span class="meta-badge">用途：跨行拖选、Ctrl+C 逐字复制与锚点滚动</span>
+      </div>
+    </header>
+    <nav class="toc-box" id="toc" aria-label="章节目录">
+      <h2>章节目录（10 个页内锚点）</h2>
+      <ol class="toc-grid">
+        <li><a href="#sec-01">一、静态渲染主线与原生绘制基线 (Native GPUI Rendering)</a></li>
+        <li><a href="#sec-02">二、跨行文字排版、标点与中英混排 (CJK + English Typography)</a></li>
+        <li><a href="#sec-03">三、文档线程与覆盖槽并发取消 (Document Worker &amp; Cancellation)</a></li>
+        <li><a href="#sec-04">四、多标签一热一温冷存策略 (Active / Warm / Cold Tabs)</a></li>
+        <li><a href="#sec-05">五、六标签软预算与精细分账 (Bounded Memory Accounting)</a></li>
+        <li><a href="#sec-06">六、图像按档解码与纹理回收 (Image Decoding &amp; Texture Drop)</a></li>
+        <li><a href="#sec-07">七、受控资源解析与路径隔离 (ResourceResolver &amp; Security)</a></li>
+        <li><a href="#sec-08">八、明暗主题与阅读模式契约 (Document vs Reader Theme)</a></li>
+        <li><a href="#sec-09">九、按需 QuickJS 辅助进程与撤权 (Interactive Script Host)</a></li>
+        <li><a href="#sec-10">十、Windows 采样口径与验收门槛 (Benchmark Methodology)</a></li>
+      </ol>
+      <div class="sibling-links" id="sibling-links">
+        <a href="../02-table/index.html">02 宽表格页 (200×8)</a>
+        <a href="../03-layout/index.html">03 响应式布局页 (40 Cards)</a>
+        <a href="../04-images/index.html">04 本地图片与破图页 (1600×900)</a>
+        <a href="../05-code/index.html">05 长代码与字素页 (1,500 Lines)</a>
+        <a href="../06-interactive/static.html">06 静态公平对照页 (static.html)</a>
+        <a href="../06-interactive/index.html">06 交互最小冒烟页 (index.html)</a>
+      </div>
+    </nav>
+    <section class="report-section" id="sec-01">
+      <h2>一、静态渲染主线与原生绘制基线 (Native GPUI Rendering)</h2>
+      <h3>Native Scene Extraction &amp; Baseline — 模块路径 crates/gpui-html-protocol</h3>
+      <p id="p-01">段落 [P-01]：<strong>加粗中英文基线对齐检查 SceneSnapshot Native Baseline</strong> 验证 不可变绘制场景快照 在 125% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 <code>crates/gpui-html-protocol</code> 中采用单调版本头 <code>Stamp</code> 隔离过期回复，并确保 <em>zero full-viewport readbacks</em>（全视口像素回读为 0）。</p>
+      <p id="p-02">段落 [P-02]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 <code>CSS pixels</code> 统一维护文档坐标，避免在 Blitz、<code>anyrender</code> 与 GPUI 间重复乘以缩放系数；合成检查点 <code>CHK-01-02</code> 的模拟局部缓存切片为 255 KiB，对应解析窗口目标耗时 ≤ 26 ms，且页面静止 30 秒内主动重绘计数保持 0。</p>
+      <p id="p-03">段落 [P-03]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，<code>TextRun</code> 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 <code>Ctrl+C</code> 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。</p>
+      <p id="p-04">段落 [P-04]：针对「不可变绘制场景快照」子系统，多窗口预算管理器按 <code>Owner / Tab / Resource / Generation</code> 四元组记账，并在超过软预算时依既定优先级触发限量 <code>trim</code>；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 <a href="#sec-02">跳转至下一节 sec-02</a>）。</p>
+      <p id="p-05">段落 [P-05]：当用户把标签从 <code>Active</code> 切出至 <code>Warm</code> 或 <code>Cold</code> 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 <code>revision</code> 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。</p>
+      <p id="p-06">段落 [P-06]：安全边界方面，离线语料默认配置 <code>remote = &quot;deny&quot;</code> 与 <code>project_files = &quot;granted_only&quot;</code>，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 01 的合成校验码为 <code>SYN-N8V8DXT3</code>，专用于验证静态排版与纯文本逐字复制稳定性。</p>
+      <ul class="report-list" id="list-sec-01">
+        <li>要点 1.1：SceneSnapshot 阶段核查项（目标无溢出、PushClip/PopClip 严格平衡）。
+          <ol>
+            <li>子项 1.1.a：验证 Document 与 Reader 主题切换后文本换行与容器边界稳定。</li>
+            <li>子项 1.1.b：确认离线相对资源不触发远程网络请求或工作区越界读取。</li>
+          </ol>
+        </li>
+        <li>要点 1.2：跨行选择本节列表与上方段落 p-05..p-06，按 Ctrl+C 比对纯文本。</li>
+      </ul>
+      <div class="section-footer">
+        <a href="#top">返回顶部目录 (#top)</a>
+        <a href="#sec-02">下一章节 (#sec-02)</a>
+      </div>
+    </section>
+    <section class="report-section" id="sec-02">
+      <h2>二、跨行文字排版、标点与中英混排 (CJK + English Typography)</h2>
+      <h3>Mixed Script Line Breaking &amp; Selection — 模块路径 crates/gpui-html-engine</h3>
+      <p id="p-07">段落 [P-07]：<strong>加粗中英文基线对齐检查 RecordingBackend Native Baseline</strong> 验证 无窗口录制断言后端 在 100% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 <code>crates/gpui-html-engine</code> 中采用单调版本头 <code>Stamp</code> 隔离过期回复，并确保 <em>zero full-viewport readbacks</em>（全视口像素回读为 0）。</p>
+      <p id="p-08">段落 [P-08]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 <code>CSS pixels</code> 统一维护文档坐标，避免在 Blitz、<code>anyrender</code> 与 GPUI 间重复乘以缩放系数；合成检查点 <code>CHK-02-02</code> 的模拟局部缓存切片为 303 KiB，对应解析窗口目标耗时 ≤ 51 ms，且页面静止 30 秒内主动重绘计数保持 0。</p>
+      <p id="p-09">段落 [P-09]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，<code>TextRun</code> 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 <code>Ctrl+C</code> 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。</p>
+      <p id="p-10">段落 [P-10]：针对「无窗口录制断言后端」子系统，多窗口预算管理器按 <code>Owner / Tab / Resource / Generation</code> 四元组记账，并在超过软预算时依既定优先级触发限量 <code>trim</code>；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 <a href="#sec-03">跳转至下一节 sec-03</a>）。</p>
+      <p id="p-11">段落 [P-11]：当用户把标签从 <code>Active</code> 切出至 <code>Warm</code> 或 <code>Cold</code> 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 <code>revision</code> 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。</p>
+      <p id="p-12">段落 [P-12]：安全边界方面，离线语料默认配置 <code>remote = &quot;deny&quot;</code> 与 <code>project_files = &quot;granted_only&quot;</code>，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 02 的合成校验码为 <code>SYN-3KN37C2G</code>，专用于验证静态排版与纯文本逐字复制稳定性。</p>
+      <ul class="report-list" id="list-sec-02">
+        <li>要点 2.1：RecordingBackend 阶段核查项（目标无溢出、PushClip/PopClip 严格平衡）。
+          <ol>
+            <li>子项 2.1.a：验证 Document 与 Reader 主题切换后文本换行与容器边界稳定。</li>
+            <li>子项 2.1.b：确认离线相对资源不触发远程网络请求或工作区越界读取。</li>
+          </ol>
+        </li>
+        <li>要点 2.2：跨行选择本节列表与上方段落 p-11..p-12，按 Ctrl+C 比对纯文本。</li>
+      </ul>
+      <div class="section-footer">
+        <a href="#top">返回顶部目录 (#top)</a>
+        <a href="#sec-03">下一章节 (#sec-03)</a>
+      </div>
+    </section>
+    <section class="report-section" id="sec-03">
+      <h2>三、文档线程与覆盖槽并发取消 (Document Worker &amp; Cancellation)</h2>
+      <h3>Stamp Versioning &amp; Coalesced Queue — 模块路径 crates/gpui-html</h3>
+      <p id="p-13">段落 [P-13]：<strong>加粗中英文基线对齐检查 HtmlSession Native Baseline</strong> 验证 单窗口多标签持久实体 在 200% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 <code>crates/gpui-html</code> 中采用单调版本头 <code>Stamp</code> 隔离过期回复，并确保 <em>zero full-viewport readbacks</em>（全视口像素回读为 0）。</p>
+      <p id="p-14">段落 [P-14]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 <code>CSS pixels</code> 统一维护文档坐标，避免在 Blitz、<code>anyrender</code> 与 GPUI 间重复乘以缩放系数；合成检查点 <code>CHK-03-02</code> 的模拟局部缓存切片为 322 KiB，对应解析窗口目标耗时 ≤ 49 ms，且页面静止 30 秒内主动重绘计数保持 0。</p>
+      <p id="p-15">段落 [P-15]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，<code>TextRun</code> 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 <code>Ctrl+C</code> 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。</p>
+      <p id="p-16">段落 [P-16]：针对「单窗口多标签持久实体」子系统，多窗口预算管理器按 <code>Owner / Tab / Resource / Generation</code> 四元组记账，并在超过软预算时依既定优先级触发限量 <code>trim</code>；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 <a href="#sec-04">跳转至下一节 sec-04</a>）。</p>
+      <p id="p-17">段落 [P-17]：当用户把标签从 <code>Active</code> 切出至 <code>Warm</code> 或 <code>Cold</code> 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 <code>revision</code> 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。</p>
+      <p id="p-18">段落 [P-18]：安全边界方面，离线语料默认配置 <code>remote = &quot;deny&quot;</code> 与 <code>project_files = &quot;granted_only&quot;</code>，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 03 的合成校验码为 <code>SYN-8HCKWTXC</code>，专用于验证静态排版与纯文本逐字复制稳定性。</p>
+      <ul class="report-list" id="list-sec-03">
+        <li>要点 3.1：HtmlSession 阶段核查项（目标无溢出、PushClip/PopClip 严格平衡）。
+          <ol>
+            <li>子项 3.1.a：验证 Document 与 Reader 主题切换后文本换行与容器边界稳定。</li>
+            <li>子项 3.1.b：确认离线相对资源不触发远程网络请求或工作区越界读取。</li>
+          </ol>
+        </li>
+        <li>要点 3.2：跨行选择本节列表与上方段落 p-17..p-18，按 Ctrl+C 比对纯文本。</li>
+      </ul>
+      <div class="section-footer">
+        <a href="#top">返回顶部目录 (#top)</a>
+        <a href="#sec-04">下一章节 (#sec-04)</a>
+      </div>
+    </section>
+    <section class="report-section" id="sec-04">
+      <h2>四、多标签一热一温冷存策略 (Active / Warm / Cold Tabs)</h2>
+      <h3>Semantic Scroll Anchor Restoration — 模块路径 crates/gpui-html/src/services.rs</h3>
+      <p id="p-19">段落 [P-19]：<strong>加粗中英文基线对齐检查 ResourceResolver Native Baseline</strong> 验证 受控离线资源解析接口 在 150% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 <code>crates/gpui-html/src/services.rs</code> 中采用单调版本头 <code>Stamp</code> 隔离过期回复，并确保 <em>zero full-viewport readbacks</em>（全视口像素回读为 0）。</p>
+      <p id="p-20">段落 [P-20]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 <code>CSS pixels</code> 统一维护文档坐标，避免在 Blitz、<code>anyrender</code> 与 GPUI 间重复乘以缩放系数；合成检查点 <code>CHK-04-02</code> 的模拟局部缓存切片为 152 KiB，对应解析窗口目标耗时 ≤ 32 ms，且页面静止 30 秒内主动重绘计数保持 0。</p>
+      <p id="p-21">段落 [P-21]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，<code>TextRun</code> 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 <code>Ctrl+C</code> 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。</p>
+      <p id="p-22">段落 [P-22]：针对「受控离线资源解析接口」子系统，多窗口预算管理器按 <code>Owner / Tab / Resource / Generation</code> 四元组记账，并在超过软预算时依既定优先级触发限量 <code>trim</code>；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 <a href="#sec-05">跳转至下一节 sec-05</a>）。</p>
+      <p id="p-23">段落 [P-23]：当用户把标签从 <code>Active</code> 切出至 <code>Warm</code> 或 <code>Cold</code> 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 <code>revision</code> 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。</p>
+      <p id="p-24">段落 [P-24]：安全边界方面，离线语料默认配置 <code>remote = &quot;deny&quot;</code> 与 <code>project_files = &quot;granted_only&quot;</code>，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 04 的合成校验码为 <code>SYN-VHMKC4TD</code>，专用于验证静态排版与纯文本逐字复制稳定性。</p>
+      <ul class="report-list" id="list-sec-04">
+        <li>要点 4.1：ResourceResolver 阶段核查项（目标无溢出、PushClip/PopClip 严格平衡）。
+          <ol>
+            <li>子项 4.1.a：验证 Document 与 Reader 主题切换后文本换行与容器边界稳定。</li>
+            <li>子项 4.1.b：确认离线相对资源不触发远程网络请求或工作区越界读取。</li>
+          </ol>
+        </li>
+        <li>要点 4.2：跨行选择本节列表与上方段落 p-23..p-24，按 Ctrl+C 比对纯文本。</li>
+      </ul>
+      <div class="section-footer">
+        <a href="#top">返回顶部目录 (#top)</a>
+        <a href="#sec-05">下一章节 (#sec-05)</a>
+      </div>
+    </section>
+    <section class="report-section" id="sec-05">
+      <h2>五、六标签软预算与精细分账 (Bounded Memory Accounting)</h2>
+      <h3>Owner / Tab / Resource / Generation — 模块路径 crates/gpui-html/src/kit/selection.rs</h3>
+      <p id="p-25">段落 [P-25]：<strong>加粗中英文基线对齐检查 TextSelectionLayer Native Baseline</strong> 验证 窗口级文本选择适配层 在 125% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 <code>crates/gpui-html/src/kit/selection.rs</code> 中采用单调版本头 <code>Stamp</code> 隔离过期回复，并确保 <em>zero full-viewport readbacks</em>（全视口像素回读为 0）。</p>
+      <p id="p-26">段落 [P-26]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 <code>CSS pixels</code> 统一维护文档坐标，避免在 Blitz、<code>anyrender</code> 与 GPUI 间重复乘以缩放系数；合成检查点 <code>CHK-05-02</code> 的模拟局部缓存切片为 234 KiB，对应解析窗口目标耗时 ≤ 17 ms，且页面静止 30 秒内主动重绘计数保持 0。</p>
+      <p id="p-27">段落 [P-27]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，<code>TextRun</code> 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 <code>Ctrl+C</code> 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。</p>
+      <p id="p-28">段落 [P-28]：针对「窗口级文本选择适配层」子系统，多窗口预算管理器按 <code>Owner / Tab / Resource / Generation</code> 四元组记账，并在超过软预算时依既定优先级触发限量 <code>trim</code>；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 <a href="#sec-06">跳转至下一节 sec-06</a>）。</p>
+      <p id="p-29">段落 [P-29]：当用户把标签从 <code>Active</code> 切出至 <code>Warm</code> 或 <code>Cold</code> 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 <code>revision</code> 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。</p>
+      <p id="p-30">段落 [P-30]：安全边界方面，离线语料默认配置 <code>remote = &quot;deny&quot;</code> 与 <code>project_files = &quot;granted_only&quot;</code>，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 05 的合成校验码为 <code>SYN-VC29V4KT</code>，专用于验证静态排版与纯文本逐字复制稳定性。</p>
+      <ul class="report-list" id="list-sec-05">
+        <li>要点 5.1：TextSelectionLayer 阶段核查项（目标无溢出、PushClip/PopClip 严格平衡）。
+          <ol>
+            <li>子项 5.1.a：验证 Document 与 Reader 主题切换后文本换行与容器边界稳定。</li>
+            <li>子项 5.1.b：确认离线相对资源不触发远程网络请求或工作区越界读取。</li>
+          </ol>
+        </li>
+        <li>要点 5.2：跨行选择本节列表与上方段落 p-29..p-30，按 Ctrl+C 比对纯文本。</li>
+      </ul>
+      <div class="section-footer">
+        <a href="#top">返回顶部目录 (#top)</a>
+        <a href="#sec-06">下一章节 (#sec-06)</a>
+      </div>
+    </section>
+    <section class="report-section" id="sec-06">
+      <h2>六、图像按档解码与纹理回收 (Image Decoding &amp; Texture Drop)</h2>
+      <h3>Deduplication &amp; Window Atlas Eviction — 模块路径 crates/gpui-html/src/tabs.rs</h3>
+      <p id="p-31">段落 [P-31]：<strong>加粗中英文基线对齐检查 WarmTabEviction Native Baseline</strong> 验证 十五秒温存到期淘汰路径 在 100% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 <code>crates/gpui-html/src/tabs.rs</code> 中采用单调版本头 <code>Stamp</code> 隔离过期回复，并确保 <em>zero full-viewport readbacks</em>（全视口像素回读为 0）。</p>
+      <p id="p-32">段落 [P-32]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 <code>CSS pixels</code> 统一维护文档坐标，避免在 Blitz、<code>anyrender</code> 与 GPUI 间重复乘以缩放系数；合成检查点 <code>CHK-06-02</code> 的模拟局部缓存切片为 330 KiB，对应解析窗口目标耗时 ≤ 16 ms，且页面静止 30 秒内主动重绘计数保持 0。</p>
+      <p id="p-33">段落 [P-33]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，<code>TextRun</code> 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 <code>Ctrl+C</code> 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。</p>
+      <p id="p-34">段落 [P-34]：针对「十五秒温存到期淘汰路径」子系统，多窗口预算管理器按 <code>Owner / Tab / Resource / Generation</code> 四元组记账，并在超过软预算时依既定优先级触发限量 <code>trim</code>；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 <a href="#sec-07">跳转至下一节 sec-07</a>）。</p>
+      <p id="p-35">段落 [P-35]：当用户把标签从 <code>Active</code> 切出至 <code>Warm</code> 或 <code>Cold</code> 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 <code>revision</code> 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。</p>
+      <p id="p-36">段落 [P-36]：安全边界方面，离线语料默认配置 <code>remote = &quot;deny&quot;</code> 与 <code>project_files = &quot;granted_only&quot;</code>，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 06 的合成校验码为 <code>SYN-9CNMW3R3</code>，专用于验证静态排版与纯文本逐字复制稳定性。</p>
+      <ul class="report-list" id="list-sec-06">
+        <li>要点 6.1：WarmTabEviction 阶段核查项（目标无溢出、PushClip/PopClip 严格平衡）。
+          <ol>
+            <li>子项 6.1.a：验证 Document 与 Reader 主题切换后文本换行与容器边界稳定。</li>
+            <li>子项 6.1.b：确认离线相对资源不触发远程网络请求或工作区越界读取。</li>
+          </ol>
+        </li>
+        <li>要点 6.2：跨行选择本节列表与上方段落 p-35..p-36，按 Ctrl+C 比对纯文本。</li>
+      </ul>
+      <div class="section-footer">
+        <a href="#top">返回顶部目录 (#top)</a>
+        <a href="#sec-07">下一章节 (#sec-07)</a>
+      </div>
+    </section>
+    <section class="report-section" id="sec-07">
+      <h2>七、受控资源解析与路径隔离 (ResourceResolver &amp; Security)</h2>
+      <h3>Offline Sandbox &amp; Path Canonicalization — 模块路径 crates/gpui-html/src/budget.rs</h3>
+      <p id="p-37">段落 [P-37]：<strong>加粗中英文基线对齐检查 BudgetLedger Native Baseline</strong> 验证 四元组多窗口字节记账表 在 200% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 <code>crates/gpui-html/src/budget.rs</code> 中采用单调版本头 <code>Stamp</code> 隔离过期回复，并确保 <em>zero full-viewport readbacks</em>（全视口像素回读为 0）。</p>
+      <p id="p-38">段落 [P-38]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 <code>CSS pixels</code> 统一维护文档坐标，避免在 Blitz、<code>anyrender</code> 与 GPUI 间重复乘以缩放系数；合成检查点 <code>CHK-07-02</code> 的模拟局部缓存切片为 275 KiB，对应解析窗口目标耗时 ≤ 13 ms，且页面静止 30 秒内主动重绘计数保持 0。</p>
+      <p id="p-39">段落 [P-39]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，<code>TextRun</code> 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 <code>Ctrl+C</code> 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。</p>
+      <p id="p-40">段落 [P-40]：针对「四元组多窗口字节记账表」子系统，多窗口预算管理器按 <code>Owner / Tab / Resource / Generation</code> 四元组记账，并在超过软预算时依既定优先级触发限量 <code>trim</code>；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 <a href="#sec-08">跳转至下一节 sec-08</a>）。</p>
+      <p id="p-41">段落 [P-41]：当用户把标签从 <code>Active</code> 切出至 <code>Warm</code> 或 <code>Cold</code> 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 <code>revision</code> 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。</p>
+      <p id="p-42">段落 [P-42]：安全边界方面，离线语料默认配置 <code>remote = &quot;deny&quot;</code> 与 <code>project_files = &quot;granted_only&quot;</code>，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 07 的合成校验码为 <code>SYN-K89FK3NT</code>，专用于验证静态排版与纯文本逐字复制稳定性。</p>
+      <ul class="report-list" id="list-sec-07">
+        <li>要点 7.1：BudgetLedger 阶段核查项（目标无溢出、PushClip/PopClip 严格平衡）。
+          <ol>
+            <li>子项 7.1.a：验证 Document 与 Reader 主题切换后文本换行与容器边界稳定。</li>
+            <li>子项 7.1.b：确认离线相对资源不触发远程网络请求或工作区越界读取。</li>
+          </ol>
+        </li>
+        <li>要点 7.2：跨行选择本节列表与上方段落 p-41..p-42，按 Ctrl+C 比对纯文本。</li>
+      </ul>
+      <div class="section-footer">
+        <a href="#top">返回顶部目录 (#top)</a>
+        <a href="#sec-08">下一章节 (#sec-08)</a>
+      </div>
+    </section>
+    <section class="report-section" id="sec-08">
+      <h2>八、明暗主题与阅读模式契约 (Document vs Reader Theme)</h2>
+      <h3>ActiveTheme Tokens &amp; Layout Stability — 模块路径 crates/gpui-html/src/kit/images.rs</h3>
+      <p id="p-43">段落 [P-43]：<strong>加粗中英文基线对齐检查 Window::drop_image Native Baseline</strong> 验证 窗口图集纹理显式回收 在 150% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 <code>crates/gpui-html/src/kit/images.rs</code> 中采用单调版本头 <code>Stamp</code> 隔离过期回复，并确保 <em>zero full-viewport readbacks</em>（全视口像素回读为 0）。</p>
+      <p id="p-44">段落 [P-44]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 <code>CSS pixels</code> 统一维护文档坐标，避免在 Blitz、<code>anyrender</code> 与 GPUI 间重复乘以缩放系数；合成检查点 <code>CHK-08-02</code> 的模拟局部缓存切片为 454 KiB，对应解析窗口目标耗时 ≤ 78 ms，且页面静止 30 秒内主动重绘计数保持 0。</p>
+      <p id="p-45">段落 [P-45]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，<code>TextRun</code> 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 <code>Ctrl+C</code> 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。</p>
+      <p id="p-46">段落 [P-46]：针对「窗口图集纹理显式回收」子系统，多窗口预算管理器按 <code>Owner / Tab / Resource / Generation</code> 四元组记账，并在超过软预算时依既定优先级触发限量 <code>trim</code>；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 <a href="#sec-09">跳转至下一节 sec-09</a>）。</p>
+      <p id="p-47">段落 [P-47]：当用户把标签从 <code>Active</code> 切出至 <code>Warm</code> 或 <code>Cold</code> 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 <code>revision</code> 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。</p>
+      <p id="p-48">段落 [P-48]：安全边界方面，离线语料默认配置 <code>remote = &quot;deny&quot;</code> 与 <code>project_files = &quot;granted_only&quot;</code>，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 08 的合成校验码为 <code>SYN-V6TYN93K</code>，专用于验证静态排版与纯文本逐字复制稳定性。</p>
+      <ul class="report-list" id="list-sec-08">
+        <li>要点 8.1：Window::drop_image 阶段核查项（目标无溢出、PushClip/PopClip 严格平衡）。
+          <ol>
+            <li>子项 8.1.a：验证 Document 与 Reader 主题切换后文本换行与容器边界稳定。</li>
+            <li>子项 8.1.b：确认离线相对资源不触发远程网络请求或工作区越界读取。</li>
+          </ol>
+        </li>
+        <li>要点 8.2：跨行选择本节列表与上方段落 p-47..p-48，按 Ctrl+C 比对纯文本。</li>
+      </ul>
+      <div class="section-footer">
+        <a href="#top">返回顶部目录 (#top)</a>
+        <a href="#sec-09">下一章节 (#sec-09)</a>
+      </div>
+    </section>
+    <section class="report-section" id="sec-09">
+      <h2>九、按需 QuickJS 辅助进程与撤权 (Interactive Script Host)</h2>
+      <h3>Explicit Grant &amp; Immediate Revocation — 模块路径 crates/gpui-html-script-host</h3>
+      <p id="p-49">段落 [P-49]：<strong>加粗中英文基线对齐检查 ScriptHostIpc Native Baseline</strong> 验证 匿名管道受限交互通信 在 125% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 <code>crates/gpui-html-script-host</code> 中采用单调版本头 <code>Stamp</code> 隔离过期回复，并确保 <em>zero full-viewport readbacks</em>（全视口像素回读为 0）。</p>
+      <p id="p-50">段落 [P-50]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 <code>CSS pixels</code> 统一维护文档坐标，避免在 Blitz、<code>anyrender</code> 与 GPUI 间重复乘以缩放系数；合成检查点 <code>CHK-09-02</code> 的模拟局部缓存切片为 446 KiB，对应解析窗口目标耗时 ≤ 18 ms，且页面静止 30 秒内主动重绘计数保持 0。</p>
+      <p id="p-51">段落 [P-51]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，<code>TextRun</code> 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 <code>Ctrl+C</code> 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。</p>
+      <p id="p-52">段落 [P-52]：针对「匿名管道受限交互通信」子系统，多窗口预算管理器按 <code>Owner / Tab / Resource / Generation</code> 四元组记账，并在超过软预算时依既定优先级触发限量 <code>trim</code>；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 <a href="#sec-10">跳转至下一节 sec-10</a>）。</p>
+      <p id="p-53">段落 [P-53]：当用户把标签从 <code>Active</code> 切出至 <code>Warm</code> 或 <code>Cold</code> 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 <code>revision</code> 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。</p>
+      <p id="p-54">段落 [P-54]：安全边界方面，离线语料默认配置 <code>remote = &quot;deny&quot;</code> 与 <code>project_files = &quot;granted_only&quot;</code>，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 09 的合成校验码为 <code>SYN-QPT86PHF</code>，专用于验证静态排版与纯文本逐字复制稳定性。</p>
+      <ul class="report-list" id="list-sec-09">
+        <li>要点 9.1：ScriptHostIpc 阶段核查项（目标无溢出、PushClip/PopClip 严格平衡）。
+          <ol>
+            <li>子项 9.1.a：验证 Document 与 Reader 主题切换后文本换行与容器边界稳定。</li>
+            <li>子项 9.1.b：确认离线相对资源不触发远程网络请求或工作区越界读取。</li>
+          </ol>
+        </li>
+        <li>要点 9.2：跨行选择本节列表与上方段落 p-53..p-54，按 Ctrl+C 比对纯文本。</li>
+      </ul>
+      <div class="section-footer">
+        <a href="#top">返回顶部目录 (#top)</a>
+        <a href="#sec-10">下一章节 (#sec-10)</a>
+      </div>
+    </section>
+    <section class="report-section" id="sec-10">
+      <h2>十、Windows 采样口径与验收门槛 (Benchmark Methodology)</h2>
+      <h3>PrivateUsage &amp; Percentile Reporting — 模块路径 tools/html-bench/src/sampler/windows.rs</h3>
+      <p id="p-55">段落 [P-55]：<strong>加粗中英文基线对齐检查 PrivateUsage Native Baseline</strong> 验证 Windows 私有提交字节口径 在 100% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 <code>tools/html-bench/src/sampler/windows.rs</code> 中采用单调版本头 <code>Stamp</code> 隔离过期回复，并确保 <em>zero full-viewport readbacks</em>（全视口像素回读为 0）。</p>
+      <p id="p-56">段落 [P-56]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 <code>CSS pixels</code> 统一维护文档坐标，避免在 Blitz、<code>anyrender</code> 与 GPUI 间重复乘以缩放系数；合成检查点 <code>CHK-10-02</code> 的模拟局部缓存切片为 342 KiB，对应解析窗口目标耗时 ≤ 47 ms，且页面静止 30 秒内主动重绘计数保持 0。</p>
+      <p id="p-57">段落 [P-57]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，<code>TextRun</code> 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 <code>Ctrl+C</code> 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。</p>
+      <p id="p-58">段落 [P-58]：针对「Windows 私有提交字节口径」子系统，多窗口预算管理器按 <code>Owner / Tab / Resource / Generation</code> 四元组记账，并在超过软预算时依既定优先级触发限量 <code>trim</code>；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 <a href="#sec-01">跳转至下一节 sec-01</a>）。</p>
+      <p id="p-59">段落 [P-59]：当用户把标签从 <code>Active</code> 切出至 <code>Warm</code> 或 <code>Cold</code> 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 <code>revision</code> 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。</p>
+      <p id="p-60">段落 [P-60]：安全边界方面，离线语料默认配置 <code>remote = &quot;deny&quot;</code> 与 <code>project_files = &quot;granted_only&quot;</code>，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 10 的合成校验码为 <code>SYN-JZYT9VLD</code>，专用于验证静态排版与纯文本逐字复制稳定性。</p>
+      <ul class="report-list" id="list-sec-10">
+        <li>要点 10.1：PrivateUsage 阶段核查项（目标无溢出、PushClip/PopClip 严格平衡）。
+          <ol>
+            <li>子项 10.1.a：验证 Document 与 Reader 主题切换后文本换行与容器边界稳定。</li>
+            <li>子项 10.1.b：确认离线相对资源不触发远程网络请求或工作区越界读取。</li>
+          </ol>
+        </li>
+        <li>要点 10.2：跨行选择本节列表与上方段落 p-59..p-60，按 Ctrl+C 比对纯文本。</li>
+      </ul>
+      <div class="section-footer">
+        <a href="#top">返回顶部目录 (#top)</a>
+        <a href="#sec-01">下一章节 (#sec-01)</a>
+      </div>
+    </section>
+  </article>
+</body>
+</html>

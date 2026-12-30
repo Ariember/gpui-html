@@ -1,0 +1,575 @@
+{
+  "page_id": "01-report",
+  "entry": "01-report/index.html",
+  "plaintext_file": "expected/01-report-plaintext.txt",
+  "plaintext_sha256": "0f04aaad27f2310f472ab9d9a2d6aae6883d04ae90d2a810541c6f0fdc32aaf4",
+  "paragraph_count": 60,
+  "anchor_count": 10,
+  "anchors": [
+    "sec-01",
+    "sec-02",
+    "sec-03",
+    "sec-04",
+    "sec-05",
+    "sec-06",
+    "sec-07",
+    "sec-08",
+    "sec-09",
+    "sec-10"
+  ],
+  "relative_links": [
+    {
+      "href": "../02-table/index.html",
+      "label": "02 宽表格页 (200×8)"
+    },
+    {
+      "href": "../03-layout/index.html",
+      "label": "03 响应式布局页 (40 Cards)"
+    },
+    {
+      "href": "../04-images/index.html",
+      "label": "04 本地图片与破图页 (1600×900)"
+    },
+    {
+      "href": "../05-code/index.html",
+      "label": "05 长代码与字素页 (1,500 Lines)"
+    },
+    {
+      "href": "../06-interactive/static.html",
+      "label": "06 静态公平对照页 (static.html)"
+    },
+    {
+      "href": "../06-interactive/index.html",
+      "label": "06 交互最小冒烟页 (index.html)"
+    }
+  ],
+  "cross_line_copy_cases": [
+    {
+      "id": "copy-sec01-p01-p02",
+      "description": "跨段拖选：首节加粗中英文基线段落 p-01 至 p-02",
+      "start_id": "p-01",
+      "end_id": "p-02",
+      "expected_text": "段落 [P-01]：加粗中英文基线对齐检查 SceneSnapshot Native Baseline 验证 不可变绘制场景快照 在 125% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 crates/gpui-html-protocol 中采用单调版本头 Stamp 隔离过期回复，并确保 zero full-viewport readbacks（全视口像素回读为 0）。\n段落 [P-02]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 CSS pixels 统一维护文档坐标，避免在 Blitz、anyrender 与 GPUI 间重复乘以缩放系数；合成检查点 CHK-01-02 的模拟局部缓存切片为 255 KiB，对应解析窗口目标耗时 ≤ 26 ms，且页面静止 30 秒内主动重绘计数保持 0。",
+      "utf8_bytes": 708,
+      "utf16_units": 380
+    },
+    {
+      "id": "copy-sec01-p03-punctuation",
+      "description": "单段多行全角标点与中英混排复制（p-03）",
+      "start_id": "p-03",
+      "end_id": "p-03",
+      "expected_text": "段落 [P-03]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，TextRun 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 Ctrl+C 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。",
+      "utf8_bytes": 403,
+      "utf16_units": 175
+    },
+    {
+      "id": "copy-sec03-p17-p18-and-list",
+      "description": "跨段落与嵌套列表拖选（p-18 + list-sec-03）",
+      "start_id": "p-18",
+      "end_id": "list-sec-03",
+      "expected_text": "段落 [P-18]：安全边界方面，离线语料默认配置 remote = \"deny\" 与 project_files = \"granted_only\"，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 03 的合成校验码为 SYN-8HCKWTXC，专用于验证静态排版与纯文本逐字复制稳定性。\n要点 3.1：HtmlSession 阶段核查项（目标无溢出、PushClip/PopClip 严格平衡）。\n子项 3.1.a：验证 Document 与 Reader 主题切换后文本换行与容器边界稳定。\n子项 3.1.b：确认离线相对资源不触发远程网络请求或工作区越界读取。\n要点 3.2：跨行选择本节列表与上方段落 p-17..p-18，按 Ctrl+C 比对纯文本。",
+      "utf8_bytes": 684,
+      "utf16_units": 336
+    },
+    {
+      "id": "copy-mid-boundary-p30-p31",
+      "description": "跨章节边界拖选：sec-05 末段 p-30 跨至 sec-06 标题与 p-31",
+      "start_id": "p-30",
+      "end_id": "p-31",
+      "expected_text": "段落 [P-30]：安全边界方面，离线语料默认配置 remote = \"deny\" 与 project_files = \"granted_only\"，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 05 的合成校验码为 SYN-VC29V4KT，专用于验证静态排版与纯文本逐字复制稳定性。\n要点 5.1：TextSelectionLayer 阶段核查项（目标无溢出、PushClip/PopClip 严格平衡）。\n子项 5.1.a：验证 Document 与 Reader 主题切换后文本换行与容器边界稳定。\n子项 5.1.b：确认离线相对资源不触发远程网络请求或工作区越界读取。\n要点 5.2：跨行选择本节列表与上方段落 p-29..p-30，按 Ctrl+C 比对纯文本。\n返回顶部目录 (#top) 下一章节 (#sec-06)\n六、图像按档解码与纹理回收 (Image Decoding & Texture Drop)\nDeduplication & Window Atlas Eviction — 模块路径 crates/gpui-html/src/tabs.rs\n段落 [P-31]：加粗中英文基线对齐检查 WarmTabEviction Native Baseline 验证 十五秒温存到期淘汰路径 在 100% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 crates/gpui-html/src/tabs.rs 中采用单调版本头 Stamp 隔离过期回复，并确保 zero full-viewport readbacks（全视口像素回读为 0）。",
+      "utf8_bytes": 1254,
+      "utf16_units": 696
+    },
+    {
+      "id": "copy-tail-p59-p60",
+      "description": "文末跨段拖选：p-59 至 p-60",
+      "start_id": "p-59",
+      "end_id": "p-60",
+      "expected_text": "段落 [P-59]：当用户把标签从 Active 切出至 Warm 或 Cold 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 revision 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。\n段落 [P-60]：安全边界方面，离线语料默认配置 remote = \"deny\" 与 project_files = \"granted_only\"，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 10 的合成校验码为 SYN-JZYT9VLD，专用于验证静态排版与纯文本逐字复制稳定性。",
+      "utf8_bytes": 650,
+      "utf16_units": 294
+    }
+  ],
+  "paragraphs": [
+    {
+      "index": 1,
+      "id": "p-01",
+      "section_id": "sec-01",
+      "text": "段落 [P-01]：加粗中英文基线对齐检查 SceneSnapshot Native Baseline 验证 不可变绘制场景快照 在 125% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 crates/gpui-html-protocol 中采用单调版本头 Stamp 隔离过期回复，并确保 zero full-viewport readbacks（全视口像素回读为 0）。",
+      "utf8_bytes": 346,
+      "utf16_units": 196
+    },
+    {
+      "index": 2,
+      "id": "p-02",
+      "section_id": "sec-01",
+      "text": "段落 [P-02]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 CSS pixels 统一维护文档坐标，避免在 Blitz、anyrender 与 GPUI 间重复乘以缩放系数；合成检查点 CHK-01-02 的模拟局部缓存切片为 255 KiB，对应解析窗口目标耗时 ≤ 26 ms，且页面静止 30 秒内主动重绘计数保持 0。",
+      "utf8_bytes": 361,
+      "utf16_units": 183
+    },
+    {
+      "index": 3,
+      "id": "p-03",
+      "section_id": "sec-01",
+      "text": "段落 [P-03]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，TextRun 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 Ctrl+C 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。",
+      "utf8_bytes": 403,
+      "utf16_units": 175
+    },
+    {
+      "index": 4,
+      "id": "p-04",
+      "section_id": "sec-01",
+      "text": "段落 [P-04]：针对「不可变绘制场景快照」子系统，多窗口预算管理器按 Owner / Tab / Resource / Generation 四元组记账，并在超过软预算时依既定优先级触发限量 trim；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 跳转至下一节 sec-02）。",
+      "utf8_bytes": 365,
+      "utf16_units": 163
+    },
+    {
+      "index": 5,
+      "id": "p-05",
+      "section_id": "sec-01",
+      "text": "段落 [P-05]：当用户把标签从 Active 切出至 Warm 或 Cold 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 revision 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。",
+      "utf8_bytes": 346,
+      "utf16_units": 144
+    },
+    {
+      "index": 6,
+      "id": "p-06",
+      "section_id": "sec-01",
+      "text": "段落 [P-06]：安全边界方面，离线语料默认配置 remote = \"deny\" 与 project_files = \"granted_only\"，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 01 的合成校验码为 SYN-N8V8DXT3，专用于验证静态排版与纯文本逐字复制稳定性。",
+      "utf8_bytes": 303,
+      "utf16_units": 149
+    },
+    {
+      "index": 7,
+      "id": "p-07",
+      "section_id": "sec-02",
+      "text": "段落 [P-07]：加粗中英文基线对齐检查 RecordingBackend Native Baseline 验证 无窗口录制断言后端 在 100% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 crates/gpui-html-engine 中采用单调版本头 Stamp 隔离过期回复，并确保 zero full-viewport readbacks（全视口像素回读为 0）。",
+      "utf8_bytes": 347,
+      "utf16_units": 197
+    },
+    {
+      "index": 8,
+      "id": "p-08",
+      "section_id": "sec-02",
+      "text": "段落 [P-08]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 CSS pixels 统一维护文档坐标，避免在 Blitz、anyrender 与 GPUI 间重复乘以缩放系数；合成检查点 CHK-02-02 的模拟局部缓存切片为 303 KiB，对应解析窗口目标耗时 ≤ 51 ms，且页面静止 30 秒内主动重绘计数保持 0。",
+      "utf8_bytes": 361,
+      "utf16_units": 183
+    },
+    {
+      "index": 9,
+      "id": "p-09",
+      "section_id": "sec-02",
+      "text": "段落 [P-09]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，TextRun 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 Ctrl+C 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。",
+      "utf8_bytes": 403,
+      "utf16_units": 175
+    },
+    {
+      "index": 10,
+      "id": "p-10",
+      "section_id": "sec-02",
+      "text": "段落 [P-10]：针对「无窗口录制断言后端」子系统，多窗口预算管理器按 Owner / Tab / Resource / Generation 四元组记账，并在超过软预算时依既定优先级触发限量 trim；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 跳转至下一节 sec-03）。",
+      "utf8_bytes": 365,
+      "utf16_units": 163
+    },
+    {
+      "index": 11,
+      "id": "p-11",
+      "section_id": "sec-02",
+      "text": "段落 [P-11]：当用户把标签从 Active 切出至 Warm 或 Cold 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 revision 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。",
+      "utf8_bytes": 346,
+      "utf16_units": 144
+    },
+    {
+      "index": 12,
+      "id": "p-12",
+      "section_id": "sec-02",
+      "text": "段落 [P-12]：安全边界方面，离线语料默认配置 remote = \"deny\" 与 project_files = \"granted_only\"，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 02 的合成校验码为 SYN-3KN37C2G，专用于验证静态排版与纯文本逐字复制稳定性。",
+      "utf8_bytes": 303,
+      "utf16_units": 149
+    },
+    {
+      "index": 13,
+      "id": "p-13",
+      "section_id": "sec-03",
+      "text": "段落 [P-13]：加粗中英文基线对齐检查 HtmlSession Native Baseline 验证 单窗口多标签持久实体 在 200% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 crates/gpui-html 中采用单调版本头 Stamp 隔离过期回复，并确保 zero full-viewport readbacks（全视口像素回读为 0）。",
+      "utf8_bytes": 338,
+      "utf16_units": 186
+    },
+    {
+      "index": 14,
+      "id": "p-14",
+      "section_id": "sec-03",
+      "text": "段落 [P-14]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 CSS pixels 统一维护文档坐标，避免在 Blitz、anyrender 与 GPUI 间重复乘以缩放系数；合成检查点 CHK-03-02 的模拟局部缓存切片为 322 KiB，对应解析窗口目标耗时 ≤ 49 ms，且页面静止 30 秒内主动重绘计数保持 0。",
+      "utf8_bytes": 361,
+      "utf16_units": 183
+    },
+    {
+      "index": 15,
+      "id": "p-15",
+      "section_id": "sec-03",
+      "text": "段落 [P-15]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，TextRun 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 Ctrl+C 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。",
+      "utf8_bytes": 403,
+      "utf16_units": 175
+    },
+    {
+      "index": 16,
+      "id": "p-16",
+      "section_id": "sec-03",
+      "text": "段落 [P-16]：针对「单窗口多标签持久实体」子系统，多窗口预算管理器按 Owner / Tab / Resource / Generation 四元组记账，并在超过软预算时依既定优先级触发限量 trim；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 跳转至下一节 sec-04）。",
+      "utf8_bytes": 368,
+      "utf16_units": 164
+    },
+    {
+      "index": 17,
+      "id": "p-17",
+      "section_id": "sec-03",
+      "text": "段落 [P-17]：当用户把标签从 Active 切出至 Warm 或 Cold 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 revision 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。",
+      "utf8_bytes": 346,
+      "utf16_units": 144
+    },
+    {
+      "index": 18,
+      "id": "p-18",
+      "section_id": "sec-03",
+      "text": "段落 [P-18]：安全边界方面，离线语料默认配置 remote = \"deny\" 与 project_files = \"granted_only\"，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 03 的合成校验码为 SYN-8HCKWTXC，专用于验证静态排版与纯文本逐字复制稳定性。",
+      "utf8_bytes": 303,
+      "utf16_units": 149
+    },
+    {
+      "index": 19,
+      "id": "p-19",
+      "section_id": "sec-04",
+      "text": "段落 [P-19]：加粗中英文基线对齐检查 ResourceResolver Native Baseline 验证 受控离线资源解析接口 在 150% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 crates/gpui-html/src/services.rs 中采用单调版本头 Stamp 隔离过期回复，并确保 zero full-viewport readbacks（全视口像素回读为 0）。",
+      "utf8_bytes": 359,
+      "utf16_units": 207
+    },
+    {
+      "index": 20,
+      "id": "p-20",
+      "section_id": "sec-04",
+      "text": "段落 [P-20]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 CSS pixels 统一维护文档坐标，避免在 Blitz、anyrender 与 GPUI 间重复乘以缩放系数；合成检查点 CHK-04-02 的模拟局部缓存切片为 152 KiB，对应解析窗口目标耗时 ≤ 32 ms，且页面静止 30 秒内主动重绘计数保持 0。",
+      "utf8_bytes": 361,
+      "utf16_units": 183
+    },
+    {
+      "index": 21,
+      "id": "p-21",
+      "section_id": "sec-04",
+      "text": "段落 [P-21]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，TextRun 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 Ctrl+C 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。",
+      "utf8_bytes": 403,
+      "utf16_units": 175
+    },
+    {
+      "index": 22,
+      "id": "p-22",
+      "section_id": "sec-04",
+      "text": "段落 [P-22]：针对「受控离线资源解析接口」子系统，多窗口预算管理器按 Owner / Tab / Resource / Generation 四元组记账，并在超过软预算时依既定优先级触发限量 trim；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 跳转至下一节 sec-05）。",
+      "utf8_bytes": 368,
+      "utf16_units": 164
+    },
+    {
+      "index": 23,
+      "id": "p-23",
+      "section_id": "sec-04",
+      "text": "段落 [P-23]：当用户把标签从 Active 切出至 Warm 或 Cold 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 revision 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。",
+      "utf8_bytes": 346,
+      "utf16_units": 144
+    },
+    {
+      "index": 24,
+      "id": "p-24",
+      "section_id": "sec-04",
+      "text": "段落 [P-24]：安全边界方面，离线语料默认配置 remote = \"deny\" 与 project_files = \"granted_only\"，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 04 的合成校验码为 SYN-VHMKC4TD，专用于验证静态排版与纯文本逐字复制稳定性。",
+      "utf8_bytes": 303,
+      "utf16_units": 149
+    },
+    {
+      "index": 25,
+      "id": "p-25",
+      "section_id": "sec-05",
+      "text": "段落 [P-25]：加粗中英文基线对齐检查 TextSelectionLayer Native Baseline 验证 窗口级文本选择适配层 在 125% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 crates/gpui-html/src/kit/selection.rs 中采用单调版本头 Stamp 隔离过期回复，并确保 zero full-viewport readbacks（全视口像素回读为 0）。",
+      "utf8_bytes": 366,
+      "utf16_units": 214
+    },
+    {
+      "index": 26,
+      "id": "p-26",
+      "section_id": "sec-05",
+      "text": "段落 [P-26]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 CSS pixels 统一维护文档坐标，避免在 Blitz、anyrender 与 GPUI 间重复乘以缩放系数；合成检查点 CHK-05-02 的模拟局部缓存切片为 234 KiB，对应解析窗口目标耗时 ≤ 17 ms，且页面静止 30 秒内主动重绘计数保持 0。",
+      "utf8_bytes": 361,
+      "utf16_units": 183
+    },
+    {
+      "index": 27,
+      "id": "p-27",
+      "section_id": "sec-05",
+      "text": "段落 [P-27]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，TextRun 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 Ctrl+C 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。",
+      "utf8_bytes": 403,
+      "utf16_units": 175
+    },
+    {
+      "index": 28,
+      "id": "p-28",
+      "section_id": "sec-05",
+      "text": "段落 [P-28]：针对「窗口级文本选择适配层」子系统，多窗口预算管理器按 Owner / Tab / Resource / Generation 四元组记账，并在超过软预算时依既定优先级触发限量 trim；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 跳转至下一节 sec-06）。",
+      "utf8_bytes": 368,
+      "utf16_units": 164
+    },
+    {
+      "index": 29,
+      "id": "p-29",
+      "section_id": "sec-05",
+      "text": "段落 [P-29]：当用户把标签从 Active 切出至 Warm 或 Cold 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 revision 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。",
+      "utf8_bytes": 346,
+      "utf16_units": 144
+    },
+    {
+      "index": 30,
+      "id": "p-30",
+      "section_id": "sec-05",
+      "text": "段落 [P-30]：安全边界方面，离线语料默认配置 remote = \"deny\" 与 project_files = \"granted_only\"，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 05 的合成校验码为 SYN-VC29V4KT，专用于验证静态排版与纯文本逐字复制稳定性。",
+      "utf8_bytes": 303,
+      "utf16_units": 149
+    },
+    {
+      "index": 31,
+      "id": "p-31",
+      "section_id": "sec-06",
+      "text": "段落 [P-31]：加粗中英文基线对齐检查 WarmTabEviction Native Baseline 验证 十五秒温存到期淘汰路径 在 100% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 crates/gpui-html/src/tabs.rs 中采用单调版本头 Stamp 隔离过期回复，并确保 zero full-viewport readbacks（全视口像素回读为 0）。",
+      "utf8_bytes": 357,
+      "utf16_units": 203
+    },
+    {
+      "index": 32,
+      "id": "p-32",
+      "section_id": "sec-06",
+      "text": "段落 [P-32]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 CSS pixels 统一维护文档坐标，避免在 Blitz、anyrender 与 GPUI 间重复乘以缩放系数；合成检查点 CHK-06-02 的模拟局部缓存切片为 330 KiB，对应解析窗口目标耗时 ≤ 16 ms，且页面静止 30 秒内主动重绘计数保持 0。",
+      "utf8_bytes": 361,
+      "utf16_units": 183
+    },
+    {
+      "index": 33,
+      "id": "p-33",
+      "section_id": "sec-06",
+      "text": "段落 [P-33]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，TextRun 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 Ctrl+C 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。",
+      "utf8_bytes": 403,
+      "utf16_units": 175
+    },
+    {
+      "index": 34,
+      "id": "p-34",
+      "section_id": "sec-06",
+      "text": "段落 [P-34]：针对「十五秒温存到期淘汰路径」子系统，多窗口预算管理器按 Owner / Tab / Resource / Generation 四元组记账，并在超过软预算时依既定优先级触发限量 trim；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 跳转至下一节 sec-07）。",
+      "utf8_bytes": 371,
+      "utf16_units": 165
+    },
+    {
+      "index": 35,
+      "id": "p-35",
+      "section_id": "sec-06",
+      "text": "段落 [P-35]：当用户把标签从 Active 切出至 Warm 或 Cold 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 revision 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。",
+      "utf8_bytes": 346,
+      "utf16_units": 144
+    },
+    {
+      "index": 36,
+      "id": "p-36",
+      "section_id": "sec-06",
+      "text": "段落 [P-36]：安全边界方面，离线语料默认配置 remote = \"deny\" 与 project_files = \"granted_only\"，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 06 的合成校验码为 SYN-9CNMW3R3，专用于验证静态排版与纯文本逐字复制稳定性。",
+      "utf8_bytes": 303,
+      "utf16_units": 149
+    },
+    {
+      "index": 37,
+      "id": "p-37",
+      "section_id": "sec-07",
+      "text": "段落 [P-37]：加粗中英文基线对齐检查 BudgetLedger Native Baseline 验证 四元组多窗口字节记账表 在 200% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 crates/gpui-html/src/budget.rs 中采用单调版本头 Stamp 隔离过期回复，并确保 zero full-viewport readbacks（全视口像素回读为 0）。",
+      "utf8_bytes": 356,
+      "utf16_units": 202
+    },
+    {
+      "index": 38,
+      "id": "p-38",
+      "section_id": "sec-07",
+      "text": "段落 [P-38]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 CSS pixels 统一维护文档坐标，避免在 Blitz、anyrender 与 GPUI 间重复乘以缩放系数；合成检查点 CHK-07-02 的模拟局部缓存切片为 275 KiB，对应解析窗口目标耗时 ≤ 13 ms，且页面静止 30 秒内主动重绘计数保持 0。",
+      "utf8_bytes": 361,
+      "utf16_units": 183
+    },
+    {
+      "index": 39,
+      "id": "p-39",
+      "section_id": "sec-07",
+      "text": "段落 [P-39]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，TextRun 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 Ctrl+C 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。",
+      "utf8_bytes": 403,
+      "utf16_units": 175
+    },
+    {
+      "index": 40,
+      "id": "p-40",
+      "section_id": "sec-07",
+      "text": "段落 [P-40]：针对「四元组多窗口字节记账表」子系统，多窗口预算管理器按 Owner / Tab / Resource / Generation 四元组记账，并在超过软预算时依既定优先级触发限量 trim；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 跳转至下一节 sec-08）。",
+      "utf8_bytes": 371,
+      "utf16_units": 165
+    },
+    {
+      "index": 41,
+      "id": "p-41",
+      "section_id": "sec-07",
+      "text": "段落 [P-41]：当用户把标签从 Active 切出至 Warm 或 Cold 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 revision 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。",
+      "utf8_bytes": 346,
+      "utf16_units": 144
+    },
+    {
+      "index": 42,
+      "id": "p-42",
+      "section_id": "sec-07",
+      "text": "段落 [P-42]：安全边界方面，离线语料默认配置 remote = \"deny\" 与 project_files = \"granted_only\"，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 07 的合成校验码为 SYN-K89FK3NT，专用于验证静态排版与纯文本逐字复制稳定性。",
+      "utf8_bytes": 303,
+      "utf16_units": 149
+    },
+    {
+      "index": 43,
+      "id": "p-43",
+      "section_id": "sec-08",
+      "text": "段落 [P-43]：加粗中英文基线对齐检查 Window::drop_image Native Baseline 验证 窗口图集纹理显式回收 在 150% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 crates/gpui-html/src/kit/images.rs 中采用单调版本头 Stamp 隔离过期回复，并确保 zero full-viewport readbacks（全视口像素回读为 0）。",
+      "utf8_bytes": 363,
+      "utf16_units": 211
+    },
+    {
+      "index": 44,
+      "id": "p-44",
+      "section_id": "sec-08",
+      "text": "段落 [P-44]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 CSS pixels 统一维护文档坐标，避免在 Blitz、anyrender 与 GPUI 间重复乘以缩放系数；合成检查点 CHK-08-02 的模拟局部缓存切片为 454 KiB，对应解析窗口目标耗时 ≤ 78 ms，且页面静止 30 秒内主动重绘计数保持 0。",
+      "utf8_bytes": 361,
+      "utf16_units": 183
+    },
+    {
+      "index": 45,
+      "id": "p-45",
+      "section_id": "sec-08",
+      "text": "段落 [P-45]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，TextRun 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 Ctrl+C 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。",
+      "utf8_bytes": 403,
+      "utf16_units": 175
+    },
+    {
+      "index": 46,
+      "id": "p-46",
+      "section_id": "sec-08",
+      "text": "段落 [P-46]：针对「窗口图集纹理显式回收」子系统，多窗口预算管理器按 Owner / Tab / Resource / Generation 四元组记账，并在超过软预算时依既定优先级触发限量 trim；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 跳转至下一节 sec-09）。",
+      "utf8_bytes": 368,
+      "utf16_units": 164
+    },
+    {
+      "index": 47,
+      "id": "p-47",
+      "section_id": "sec-08",
+      "text": "段落 [P-47]：当用户把标签从 Active 切出至 Warm 或 Cold 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 revision 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。",
+      "utf8_bytes": 346,
+      "utf16_units": 144
+    },
+    {
+      "index": 48,
+      "id": "p-48",
+      "section_id": "sec-08",
+      "text": "段落 [P-48]：安全边界方面，离线语料默认配置 remote = \"deny\" 与 project_files = \"granted_only\"，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 08 的合成校验码为 SYN-V6TYN93K，专用于验证静态排版与纯文本逐字复制稳定性。",
+      "utf8_bytes": 303,
+      "utf16_units": 149
+    },
+    {
+      "index": 49,
+      "id": "p-49",
+      "section_id": "sec-09",
+      "text": "段落 [P-49]：加粗中英文基线对齐检查 ScriptHostIpc Native Baseline 验证 匿名管道受限交互通信 在 125% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 crates/gpui-html-script-host 中采用单调版本头 Stamp 隔离过期回复，并确保 zero full-viewport readbacks（全视口像素回读为 0）。",
+      "utf8_bytes": 352,
+      "utf16_units": 200
+    },
+    {
+      "index": 50,
+      "id": "p-50",
+      "section_id": "sec-09",
+      "text": "段落 [P-50]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 CSS pixels 统一维护文档坐标，避免在 Blitz、anyrender 与 GPUI 间重复乘以缩放系数；合成检查点 CHK-09-02 的模拟局部缓存切片为 446 KiB，对应解析窗口目标耗时 ≤ 18 ms，且页面静止 30 秒内主动重绘计数保持 0。",
+      "utf8_bytes": 361,
+      "utf16_units": 183
+    },
+    {
+      "index": 51,
+      "id": "p-51",
+      "section_id": "sec-09",
+      "text": "段落 [P-51]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，TextRun 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 Ctrl+C 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。",
+      "utf8_bytes": 403,
+      "utf16_units": 175
+    },
+    {
+      "index": 52,
+      "id": "p-52",
+      "section_id": "sec-09",
+      "text": "段落 [P-52]：针对「匿名管道受限交互通信」子系统，多窗口预算管理器按 Owner / Tab / Resource / Generation 四元组记账，并在超过软预算时依既定优先级触发限量 trim；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 跳转至下一节 sec-10）。",
+      "utf8_bytes": 368,
+      "utf16_units": 164
+    },
+    {
+      "index": 53,
+      "id": "p-53",
+      "section_id": "sec-09",
+      "text": "段落 [P-53]：当用户把标签从 Active 切出至 Warm 或 Cold 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 revision 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。",
+      "utf8_bytes": 346,
+      "utf16_units": 144
+    },
+    {
+      "index": 54,
+      "id": "p-54",
+      "section_id": "sec-09",
+      "text": "段落 [P-54]：安全边界方面，离线语料默认配置 remote = \"deny\" 与 project_files = \"granted_only\"，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 09 的合成校验码为 SYN-QPT86PHF，专用于验证静态排版与纯文本逐字复制稳定性。",
+      "utf8_bytes": 303,
+      "utf16_units": 149
+    },
+    {
+      "index": 55,
+      "id": "p-55",
+      "section_id": "sec-10",
+      "text": "段落 [P-55]：加粗中英文基线对齐检查 PrivateUsage Native Baseline 验证 Windows 私有提交字节口径 在 100% DPI 与 125% 页面缩放下的行高一致性；当前合成样例在 tools/html-bench/src/sampler/windows.rs 中采用单调版本头 Stamp 隔离过期回复，并确保 zero full-viewport readbacks（全视口像素回读为 0）。",
+      "utf8_bytes": 364,
+      "utf16_units": 216
+    },
+    {
+      "index": 56,
+      "id": "p-56",
+      "section_id": "sec-10",
+      "text": "段落 [P-56]：在 1920×1080 物理视口与 3840×2160 压力视口切换时，引擎以 CSS pixels 统一维护文档坐标，避免在 Blitz、anyrender 与 GPUI 间重复乘以缩放系数；合成检查点 CHK-10-02 的模拟局部缓存切片为 342 KiB，对应解析窗口目标耗时 ≤ 47 ms，且页面静止 30 秒内主动重绘计数保持 0。",
+      "utf8_bytes": 361,
+      "utf16_units": 183
+    },
+    {
+      "index": 57,
+      "id": "p-57",
+      "section_id": "sec-10",
+      "text": "段落 [P-57]：中文全角标点「引号」、『双引号』、破折号——以及英文括号 (parentheses) 与斜杠 / 在同一行内连续混排时，TextRun 必须保持 UTF-8 字节偏移、字素簇边界与 IME 所需 UTF-16 索引的无损双向映射；跨行拖选按 Ctrl+C 复制后，应严格按文档逻辑顺序输出规范空白，绝不依赖截图或绘制顺序猜测选区。",
+      "utf8_bytes": 403,
+      "utf16_units": 175
+    },
+    {
+      "index": 58,
+      "id": "p-58",
+      "section_id": "sec-10",
+      "text": "段落 [P-58]：针对「Windows 私有提交字节口径」子系统，多窗口预算管理器按 Owner / Tab / Resource / Generation 四元组记账，并在超过软预算时依既定优先级触发限量 trim；待占用回落至预算 80% 以下后才恢复上下半屏预取，防止在阈值边缘出现频繁震荡（参考锚点 跳转至下一节 sec-01）。",
+      "utf8_bytes": 370,
+      "utf16_units": 170
+    },
+    {
+      "index": 59,
+      "id": "p-59",
+      "section_id": "sec-10",
+      "text": "段落 [P-59]：当用户把标签从 Active 切出至 Warm 或 Cold 状态时，系统立即清空容量为 1 的待展示场景覆盖槽并释放窗口图集引用，仅保留标签 ID、源内容摘要与语义滚动锚点；若源内容 revision 递增，旧版选区与旧脚本授权令牌同步失效，确保不会发生跨版本串帧。",
+      "utf8_bytes": 346,
+      "utf16_units": 144
+    },
+    {
+      "index": 60,
+      "id": "p-60",
+      "section_id": "sec-10",
+      "text": "段落 [P-60]：安全边界方面，离线语料默认配置 remote = \"deny\" 与 project_files = \"granted_only\"，所有相对路径在打开句柄后均须二次校验工作区边界；本节编号 10 的合成校验码为 SYN-JZYT9VLD，专用于验证静态排版与纯文本逐字复制稳定性。",
+      "utf8_bytes": 303,
+      "utf16_units": 149
+    }
+  ]
+}

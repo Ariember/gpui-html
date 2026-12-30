@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>06 交互基准页 — 计数器、文本输入、Promise 与定时器</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="interactive-shell" id="interactive-root">
+    <section class="panel-card">
+      <div class="status-row">
+        <h1>06 交互基准测试页（QuickJS D 组验收）</h1>
+        <p id="status">静态预览</p>
+      </div>
+      <p class="hint-text">未授权静态模式下全部按钮与输入框保持初始值且零脚本进程；经宿主受信 UI 授权后进入交互，停止/撤权后必须彻底归零。</p>
+    </section>
+
+    <section class="panel-card" aria-label="计数器测试">
+      <h2>1. 计数器与样式切换（沿用 #inc / #n / #status）</h2>
+      <div class="control-row">
+        <button id="inc" type="button">增加一次</button>
+        <button id="reset" type="button">重置交互状态</button>
+        <span>当前计数：</span>
+        <span id="n" class="metric-value">0</span>
+      </div>
+    </section>
+
+    <section class="panel-card" aria-label="中文文本输入测试">
+      <h2>2. 文本框输入与回显（input#name）</h2>
+      <div class="control-row">
+        <label for="name">备注输入：</label>
+        <input id="name" type="text" value="" placeholder="输入中文或标签备注，例如：窗口验收测试">
+        <span id="name-mirror" class="hint-text">未输入</span>
+      </div>
+    </section>
+
+    <section class="panel-card" aria-label="显示隐藏切换测试">
+      <h2>3. 显示 / 隐藏详情按钮</h2>
+      <div class="control-row">
+        <button id="toggle-details" type="button" aria-expanded="false">显示详情面板</button>
+        <span id="details-state" class="hint-text">已折叠</span>
+      </div>
+      <div id="details-panel" class="details-panel is-hidden">
+        <p>本详情区由最小 DOM 子集的 <code>classList.toggle</code> 与 <code>setAttribute</code> 控制显隐，不使用 <code>innerHTML</code> 或外部脚本。</p>
+      </div>
+    </section>
+
+    <section class="panel-card" aria-label="Promise 微任务测试">
+      <h2>4. Promise 微任务队列校验</h2>
+      <div class="control-row">
+        <button id="trigger-promise" type="button">触发 Promise 微任务</button>
+        <span>完成次数：</span>
+        <span id="promise-count" class="metric-value">0</span>
+      </div>
+      <p id="promise-status" class="hint-text">尚未触发 Promise</p>
+    </section>
+
+    <section class="panel-card" aria-label="受控定时器测试">
+      <h2>5. 定时器调度与后台暂停 / 停止归零（setTimeout / clearTimeout）</h2>
+      <div class="control-row">
+        <button id="timer-toggle" type="button">启动定时器</button>
+        <button id="timer-once" type="button">单次延时 (120ms)</button>
+        <span>定时器状态：</span>
+        <span id="timer-state" class="metric-value">已停止</span>
+        <span>跳动计数：</span>
+        <span id="timer-ticks" class="metric-value">0</span>
+      </div>
+    </section>
+
+    <section class="panel-card" aria-label="有界事件日志">
+      <h2>6. 最小 DOM 节点增删日志（最多保留 8 条）</h2>
+      <ul id="event-log" class="log-list">
+        <li id="log-initial">等待用户交互（静态模式不产生脚本日志）</li>
+      </ul>
+    </section>
+  </main>
+  <script>
+    (function () {
+      const statusNode = document.getElementById("status");
+      const incBtn = document.getElementById("inc");
+      const resetBtn = document.getElementById("reset");
+      const countNode = document.getElementById("n");
+      const nameInput = document.getElementById("name");
+      const nameMirror = document.getElementById("name-mirror");
+      const toggleDetailsBtn = document.getElementById("toggle-details");
+      const detailsState = document.getElementById("details-state");
+      const detailsPanel = document.getElementById("details-panel");
+      const promiseBtn = document.getElementById("trigger-promise");
+      const promiseCountNode = document.getElementById("promise-count");
+      const promiseStatusNode = document.getElementById("promise-status");
+      const timerToggleBtn = document.getElementById("timer-toggle");
+      const timerOnceBtn = document.getElementById("timer-once");
+      const timerStateNode = document.getElementById("timer-state");
+      const timerTicksNode = document.getElementById("timer-ticks");
+      const eventLog = document.getElementById("event-log");
+      const initialLogItem = document.getElementById("log-initial");
+
+      let count = 0;
+      let promiseCount = 0;
+      let timerTicks = 0;
+      let timerRunning = false;
+      let loopTimerId = null;
+      let onceTimerId = null;
+      let initialLogRemoved = false;
+      const logNodes = [];
+
+      function appendLog(message) {
+        if (!initialLogRemoved && initialLogItem) {
+          initialLogItem.remove();
+          initialLogRemoved = true;
+        }
+        const item = document.createElement("li");
+        item.textContent = message;
+        eventLog.appendChild(item);
+        logNodes.push(item);
+        while (logNodes.length > 8) {
+          const oldest = logNodes.shift();
+          oldest.remove();
+        }
+      }
+
+      function stopLoopTimer() {
+        timerRunning = false;
+        if (loopTimerId !== null) {
+          clearTimeout(loopTimerId);
+          loopTimerId = null;
+        }
+        timerToggleBtn.textContent = "启动定时器";
+        timerStateNode.textContent = "已停止";
+        timerStateNode.classList.remove("changed");
+      }
+
+      function scheduleNextTick() {
+        if (!timerRunning) {
+          return;
+        }
+        loopTimerId = setTimeout(() => {
+          loopTimerId = null;
+          if (!timerRunning) {
+            return;
+          }
+          timerTicks += 1;
+          timerTicksNode.textContent = String(timerTicks);
+          timerTicksNode.classList.add("changed");
+          appendLog("timer:tick #" + String(timerTicks));
+          scheduleNextTick();
+        }, 250);
+      }
+
+      statusNode.textContent = "交互已启用";
+      statusNode.classList.add("active-mode");
+      appendLog("init:交互已启用");
+
+      incBtn.addEventListener("click", () => {
+        count += 1;
+        countNode.textContent = String(count);
+        countNode.classList.add("changed");
+        appendLog("click:#inc -> " + String(count));
+      });
+
+      function syncNameMirror() {
+        const val = nameInput.value;
+        if (val.length === 0) {
+          nameMirror.textContent = "未输入";
+          nameMirror.classList.remove("changed");
+        } else {
+          nameMirror.textContent = "当前输入：" + val + "（字符数 " + String(val.length) + "）";
+          nameMirror.classList.add("changed");
+        }
+      }
+
+      nameInput.addEventListener("input", () => {
+        syncNameMirror();
+        appendLog("input:#name len=" + String(nameInput.value.length));
+      });
+
+      nameInput.addEventListener("change", () => {
+        syncNameMirror();
+        appendLog("change:#name");
+      });
+
+      toggleDetailsBtn.addEventListener("click", () => {
+        const hidden = detailsPanel.classList.toggle("is-hidden");
+        if (hidden) {
+          toggleDetailsBtn.textContent = "显示详情面板";
+          toggleDetailsBtn.setAttribute("aria-expanded", "false");
+          detailsState.textContent = "已折叠";
+          detailsState.classList.remove("changed");
+          appendLog("toggle:#details-panel -> hidden");
+        } else {
+          toggleDetailsBtn.textContent = "隐藏详情面板";
+          toggleDetailsBtn.setAttribute("aria-expanded", "true");
+          detailsState.textContent = "已展开";
+          detailsState.classList.add("changed");
+          appendLog("toggle:#details-panel -> visible");
+        }
+      });
+
+      promiseBtn.addEventListener("click", () => {
+        const seq = promiseCount + 1;
+        promiseStatusNode.textContent = "Promise #" + String(seq) + " 排队中...";
+        Promise.resolve(seq)
+          .then((stepOne) => stepOne * 10 + 1)
+          .then((checksum) => {
+            promiseCount = seq;
+            promiseCountNode.textContent = String(promiseCount);
+            promiseCountNode.classList.add("changed");
+            promiseStatusNode.textContent =
+              "Promise #" + String(promiseCount) + " 已完成（校验=" + String(checksum) + "）";
+            promiseStatusNode.classList.add("changed");
+            appendLog("promise:#" + String(promiseCount) + " ok=" + String(checksum));
+          });
+      });
+
+      timerToggleBtn.addEventListener("click", () => {
+        if (timerRunning) {
+          stopLoopTimer();
+          appendLog("timer:stopped");
+        } else {
+          timerRunning = true;
+          timerToggleBtn.textContent = "停止定时器";
+          timerStateNode.textContent = "运行中";
+          timerStateNode.classList.add("changed");
+          appendLog("timer:started");
+          scheduleNextTick();
+        }
+      });
+
+      timerOnceBtn.addEventListener("click", () => {
+        if (onceTimerId !== null) {
+          clearTimeout(onceTimerId);
+        }
+        timerStateNode.textContent = "单次等待中";
+        onceTimerId = setTimeout(() => {
+          onceTimerId = null;
+          timerTicks += 1;
+          timerTicksNode.textContent = String(timerTicks);
+          timerTicksNode.classList.add("changed");
+          if (!timerRunning) {
+            timerStateNode.textContent = "单次完成";
+          }
+          appendLog("timer:once -> #" + String(timerTicks));
+        }, 120);
+      });
+
+      resetBtn.addEventListener("click", () => {
+        stopLoopTimer();
+        if (onceTimerId !== null) {
+          clearTimeout(onceTimerId);
+          onceTimerId = null;
+        }
+        count = 0;
+        promiseCount = 0;
+        timerTicks = 0;
+        countNode.textContent = "0";
+        countNode.classList.remove("changed");
+        nameInput.value = "";
+        syncNameMirror();
+        detailsPanel.classList.add("is-hidden");
+        toggleDetailsBtn.textContent = "显示详情面板";
+        toggleDetailsBtn.setAttribute("aria-expanded", "false");
+        detailsState.textContent = "已折叠";
+        detailsState.classList.remove("changed");
+        promiseCountNode.textContent = "0";
+        promiseCountNode.classList.remove("changed");
+        promiseStatusNode.textContent = "尚未触发 Promise";
+        promiseStatusNode.classList.remove("changed");
+        timerTicksNode.textContent = "0";
+        timerTicksNode.classList.remove("changed");
+        while (logNodes.length > 0) {
+          const node = logNodes.pop();
+          node.remove();
+        }
+        appendLog("reset:状态已归零");
+      });
+    })();
+  </script>
+</body>
+</html>

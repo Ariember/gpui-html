@@ -1,0 +1,365 @@
+{
+  "page_id": "03-layout",
+  "entry": "03-layout/index.html",
+  "card_count": 40,
+  "grid_id": "card-grid",
+  "split_id": "responsive-split",
+  "high_z_probe": {
+    "element_id": "high-z-banner",
+    "css_z_index": 9999,
+    "assertion": "Host Kit popups, context menus, and modal backdrops must always render above #high-z-banner and block pointer/keyboard bleed-through."
+  },
+  "css_features": [
+    "flexbox",
+    "css-grid",
+    "css-custom-properties",
+    "border-radius",
+    "box-shadow",
+    "media-queries",
+    "position-sticky"
+  ],
+  "responsive_breakpoints": [
+    {
+      "viewport_width_px": 480,
+      "expected_grid_columns": 1,
+      "expected_split_mode": "stacked",
+      "active_chip": "bp-chip--xs"
+    },
+    {
+      "viewport_width_px": 639,
+      "expected_grid_columns": 1,
+      "expected_split_mode": "stacked",
+      "active_chip": "bp-chip--xs"
+    },
+    {
+      "viewport_width_px": 640,
+      "expected_grid_columns": 2,
+      "expected_split_mode": "stacked",
+      "active_chip": "bp-chip--sm"
+    },
+    {
+      "viewport_width_px": 899,
+      "expected_grid_columns": 2,
+      "expected_split_mode": "stacked",
+      "active_chip": "bp-chip--sm"
+    },
+    {
+      "viewport_width_px": 900,
+      "expected_grid_columns": 2,
+      "expected_split_mode": "side-by-side",
+      "active_chip": "bp-chip--sm"
+    },
+    {
+      "viewport_width_px": 1023,
+      "expected_grid_columns": 2,
+      "expected_split_mode": "side-by-side",
+      "active_chip": "bp-chip--sm"
+    },
+    {
+      "viewport_width_px": 1024,
+      "expected_grid_columns": 3,
+      "expected_split_mode": "side-by-side",
+      "active_chip": "bp-chip--md"
+    },
+    {
+      "viewport_width_px": 1439,
+      "expected_grid_columns": 3,
+      "expected_split_mode": "side-by-side",
+      "active_chip": "bp-chip--md"
+    },
+    {
+      "viewport_width_px": 1440,
+      "expected_grid_columns": 4,
+      "expected_split_mode": "side-by-side",
+      "active_chip": "bp-chip--lg"
+    },
+    {
+      "viewport_width_px": 1920,
+      "expected_grid_columns": 4,
+      "expected_split_mode": "side-by-side",
+      "active_chip": "bp-chip--lg"
+    }
+  ],
+  "cards": [
+    {
+      "index": 1,
+      "id": "card-01",
+      "title": "卡片 #01 · Flex 对齐与弹性伸缩",
+      "meter_percent": 80,
+      "link_href": "../01-report/index.html#sec-01"
+    },
+    {
+      "index": 2,
+      "id": "card-02",
+      "title": "卡片 #02 · Grid 响应式列轨道",
+      "meter_percent": 83,
+      "link_href": "../01-report/index.html#sec-02"
+    },
+    {
+      "index": 3,
+      "id": "card-03",
+      "title": "卡片 #03 · CSS 变量主题映射",
+      "meter_percent": 65,
+      "link_href": "../01-report/index.html#sec-03"
+    },
+    {
+      "index": 4,
+      "id": "card-04",
+      "title": "卡片 #04 · 圆角裁剪与阴影层次",
+      "meter_percent": 58,
+      "link_href": "../01-report/index.html#sec-04"
+    },
+    {
+      "index": 5,
+      "id": "card-05",
+      "title": "卡片 #05 · 嵌套容器最小宽度",
+      "meter_percent": 23,
+      "link_href": "../01-report/index.html#sec-05"
+    },
+    {
+      "index": 6,
+      "id": "card-06",
+      "title": "卡片 #06 · 宿主弹窗层级隔离",
+      "meter_percent": 58,
+      "link_href": "../01-report/index.html#sec-06"
+    },
+    {
+      "index": 7,
+      "id": "card-07",
+      "title": "卡片 #07 · 明暗主题色板切换",
+      "meter_percent": 46,
+      "link_href": "../01-report/index.html#sec-07"
+    },
+    {
+      "index": 8,
+      "id": "card-08",
+      "title": "卡片 #08 · 分隔条拖拽重排",
+      "meter_percent": 36,
+      "link_href": "../01-report/index.html#sec-08"
+    },
+    {
+      "index": 9,
+      "id": "card-09",
+      "title": "卡片 #09 · Flex 对齐与弹性伸缩",
+      "meter_percent": 23,
+      "link_href": "../01-report/index.html#sec-09"
+    },
+    {
+      "index": 10,
+      "id": "card-10",
+      "title": "卡片 #10 · Grid 响应式列轨道",
+      "meter_percent": 86,
+      "link_href": "../01-report/index.html#sec-10"
+    },
+    {
+      "index": 11,
+      "id": "card-11",
+      "title": "卡片 #11 · CSS 变量主题映射",
+      "meter_percent": 66,
+      "link_href": "../01-report/index.html#sec-01"
+    },
+    {
+      "index": 12,
+      "id": "card-12",
+      "title": "卡片 #12 · 圆角裁剪与阴影层次",
+      "meter_percent": 37,
+      "link_href": "../01-report/index.html#sec-02"
+    },
+    {
+      "index": 13,
+      "id": "card-13",
+      "title": "卡片 #13 · 嵌套容器最小宽度",
+      "meter_percent": 23,
+      "link_href": "../01-report/index.html#sec-03"
+    },
+    {
+      "index": 14,
+      "id": "card-14",
+      "title": "卡片 #14 · 宿主弹窗层级隔离",
+      "meter_percent": 32,
+      "link_href": "../01-report/index.html#sec-04"
+    },
+    {
+      "index": 15,
+      "id": "card-15",
+      "title": "卡片 #15 · 明暗主题色板切换",
+      "meter_percent": 37,
+      "link_href": "../01-report/index.html#sec-05"
+    },
+    {
+      "index": 16,
+      "id": "card-16",
+      "title": "卡片 #16 · 分隔条拖拽重排",
+      "meter_percent": 50,
+      "link_href": "../01-report/index.html#sec-06"
+    },
+    {
+      "index": 17,
+      "id": "card-17",
+      "title": "卡片 #17 · Flex 对齐与弹性伸缩",
+      "meter_percent": 58,
+      "link_href": "../01-report/index.html#sec-07"
+    },
+    {
+      "index": 18,
+      "id": "card-18",
+      "title": "卡片 #18 · Grid 响应式列轨道",
+      "meter_percent": 54,
+      "link_href": "../01-report/index.html#sec-08"
+    },
+    {
+      "index": 19,
+      "id": "card-19",
+      "title": "卡片 #19 · CSS 变量主题映射",
+      "meter_percent": 41,
+      "link_href": "../01-report/index.html#sec-09"
+    },
+    {
+      "index": 20,
+      "id": "card-20",
+      "title": "卡片 #20 · 圆角裁剪与阴影层次",
+      "meter_percent": 50,
+      "link_href": "../01-report/index.html#sec-10"
+    },
+    {
+      "index": 21,
+      "id": "card-21",
+      "title": "卡片 #21 · 嵌套容器最小宽度",
+      "meter_percent": 33,
+      "link_href": "../01-report/index.html#sec-01"
+    },
+    {
+      "index": 22,
+      "id": "card-22",
+      "title": "卡片 #22 · 宿主弹窗层级隔离",
+      "meter_percent": 88,
+      "link_href": "../01-report/index.html#sec-02"
+    },
+    {
+      "index": 23,
+      "id": "card-23",
+      "title": "卡片 #23 · 明暗主题色板切换",
+      "meter_percent": 76,
+      "link_href": "../01-report/index.html#sec-03"
+    },
+    {
+      "index": 24,
+      "id": "card-24",
+      "title": "卡片 #24 · 分隔条拖拽重排",
+      "meter_percent": 21,
+      "link_href": "../01-report/index.html#sec-04"
+    },
+    {
+      "index": 25,
+      "id": "card-25",
+      "title": "卡片 #25 · Flex 对齐与弹性伸缩",
+      "meter_percent": 44,
+      "link_href": "../01-report/index.html#sec-05"
+    },
+    {
+      "index": 26,
+      "id": "card-26",
+      "title": "卡片 #26 · Grid 响应式列轨道",
+      "meter_percent": 80,
+      "link_href": "../01-report/index.html#sec-06"
+    },
+    {
+      "index": 27,
+      "id": "card-27",
+      "title": "卡片 #27 · CSS 变量主题映射",
+      "meter_percent": 45,
+      "link_href": "../01-report/index.html#sec-07"
+    },
+    {
+      "index": 28,
+      "id": "card-28",
+      "title": "卡片 #28 · 圆角裁剪与阴影层次",
+      "meter_percent": 71,
+      "link_href": "../01-report/index.html#sec-08"
+    },
+    {
+      "index": 29,
+      "id": "card-29",
+      "title": "卡片 #29 · 嵌套容器最小宽度",
+      "meter_percent": 82,
+      "link_href": "../01-report/index.html#sec-09"
+    },
+    {
+      "index": 30,
+      "id": "card-30",
+      "title": "卡片 #30 · 宿主弹窗层级隔离",
+      "meter_percent": 55,
+      "link_href": "../01-report/index.html#sec-10"
+    },
+    {
+      "index": 31,
+      "id": "card-31",
+      "title": "卡片 #31 · 明暗主题色板切换",
+      "meter_percent": 85,
+      "link_href": "../01-report/index.html#sec-01"
+    },
+    {
+      "index": 32,
+      "id": "card-32",
+      "title": "卡片 #32 · 分隔条拖拽重排",
+      "meter_percent": 78,
+      "link_href": "../01-report/index.html#sec-02"
+    },
+    {
+      "index": 33,
+      "id": "card-33",
+      "title": "卡片 #33 · Flex 对齐与弹性伸缩",
+      "meter_percent": 37,
+      "link_href": "../01-report/index.html#sec-03"
+    },
+    {
+      "index": 34,
+      "id": "card-34",
+      "title": "卡片 #34 · Grid 响应式列轨道",
+      "meter_percent": 28,
+      "link_href": "../01-report/index.html#sec-04"
+    },
+    {
+      "index": 35,
+      "id": "card-35",
+      "title": "卡片 #35 · CSS 变量主题映射",
+      "meter_percent": 64,
+      "link_href": "../01-report/index.html#sec-05"
+    },
+    {
+      "index": 36,
+      "id": "card-36",
+      "title": "卡片 #36 · 圆角裁剪与阴影层次",
+      "meter_percent": 61,
+      "link_href": "../01-report/index.html#sec-06"
+    },
+    {
+      "index": 37,
+      "id": "card-37",
+      "title": "卡片 #37 · 嵌套容器最小宽度",
+      "meter_percent": 49,
+      "link_href": "../01-report/index.html#sec-07"
+    },
+    {
+      "index": 38,
+      "id": "card-38",
+      "title": "卡片 #38 · 宿主弹窗层级隔离",
+      "meter_percent": 75,
+      "link_href": "../01-report/index.html#sec-08"
+    },
+    {
+      "index": 39,
+      "id": "card-39",
+      "title": "卡片 #39 · 明暗主题色板切换",
+      "meter_percent": 67,
+      "link_href": "../01-report/index.html#sec-09"
+    },
+    {
+      "index": 40,
+      "id": "card-40",
+      "title": "卡片 #40 · 分隔条拖拽重排",
+      "meter_percent": 28,
+      "link_href": "../01-report/index.html#sec-10"
+    }
+  ]
+}

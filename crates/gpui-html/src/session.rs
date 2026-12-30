@@ -1,0 +1,1092 @@
+use crate::{
+    ipc::ScriptEvent,
+    worker::{Desired, Jump, Reply, Request, Worker},
+    *,
+};
+use gpui_kit::{ClipboardItem, Context, EventEmitter, FocusHandle, Task};
+use std::{
+    collections::{HashMap, HashSet, VecDeque},
+    ops::Range,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Duration,
+};
+
+static NEXT: AtomicU64 = AtomicU64::new(1);
+fn unique() -> u64 {
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+pub trait BrowserDelegate: Send + Sync {
+    fn open(&self, stamp: Stamp, url: &str) -> Result<(), HtmlError>;
+}
+pub trait PermissionBroker: Send + Sync {
+    fn allows(&self, workspace: u64, stamp: Stamp, digest: [u8; 32]) -> bool;
+}
+pub struct HtmlServices {
+    pub resolver: Arc<dyn ResourceResolver>,
+    pub workspace: u64,
+    pub browser: Option<Arc<dyn BrowserDelegate>>,
+    pub permissions: Option<Arc<dyn PermissionBroker>>,
+}
+impl HtmlServices {
+    pub fn new(resolver: Arc<dyn ResourceResolver>) -> Self {
+        Self {
+            resolver,
+            workspace: unique(),
+            browser: None,
+            permissions: None,
+        }
+    }
+}
+pub enum HtmlSource {
+    Inline(Arc<str>),
+    ProjectFile(String),
+    Snapshot([u8; 32], Arc<str>),
+}
+impl HtmlSource {
+    /// Resolve files before posting the immutable source to the UI.
+    pub fn resolve(self, resolver: &dyn ResourceResolver) -> Result<Arc<str>, HtmlError> {
+        match self {
+            Self::Inline(s) => Ok(s),
+            Self::ProjectFile(path) => String::from_utf8(resolver.read(&path, MAX_HTML)?)
+                .map(Arc::from)
+                .map_err(|_| HtmlError::EngineError("HTML must be UTF-8".into())),
+            Self::Snapshot(hash, s) => {
+                use sha2::{Digest, Sha256};
+                if s.len() > MAX_HTML || hash != <[u8; 32]>::from(Sha256::digest(s.as_bytes())) {
+                    return Err(HtmlError::StaleReply);
+                }
+                Ok(s)
+            }
+        }
+    }
+}
+#[derive(Default, Clone)]
+pub struct OpenOptions {
+    pub base: String,
+    pub revision: u64,
+    pub streaming: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TabState {
+    Cold,
+    Loading,
+    Active,
+    Warm,
+    PausedScript,
+}
+#[derive(Clone, Debug)]
+pub enum EventKind {
+    Ready,
+    Released,
+    LinkRequested(String),
+    TitleChanged(String),
+    ScriptStateChanged(bool),
+    SelectionChanged,
+    Diagnostic(HtmlError),
+    FindRequested,
+    NeedsBrowser,
+    ResourceDenied,
+}
+#[derive(Clone, Debug)]
+pub struct HtmlEvent {
+    pub stamp: Stamp,
+    pub kind: EventKind,
+}
+/// Not clonable. Issued only by native host code and consumed by one request.
+pub struct ScriptGrant {
+    workspace: u64,
+    stamp: Stamp,
+    digest: [u8; 32],
+}
+impl ScriptGrant {
+    fn matches(&self, workspace: u64, stamp: Stamp, digest: [u8; 32]) -> bool {
+        self.stamp == stamp && self.workspace == workspace && self.digest == digest
+    }
+}
+struct Tab {
+    req: Request,
+    digest: [u8; 32],
+    state: TabState,
+    selection: Option<Range<usize>>,
+    error: Option<HtmlError>,
+    title: String,
+    streaming: bool,
+    expiry: Option<Task<()>>,
+    stream: Option<Task<()>>,
+    restore: Option<Jump>,
+    dirty_input: bool,
+}
+impl Tab {
+    fn reset(&mut self) {
+        self.req.stamp.generation = unique();
+        self.req.script = false;
+        self.dirty_input = false;
+        self.req.jump = None;
+        self.selection = None;
+        self.restore = None;
+        self.error = None;
+    }
+}
+
+pub struct HtmlSession {
+    id: u64,
+    config: HtmlConfig,
+    services: HtmlServices,
+    focus: FocusHandle,
+    tabs: HashMap<TabId, Tab>,
+    active: Option<TabId>,
+    warm: VecDeque<TabId>,
+    closing: HashSet<Stamp>,
+    worker: Option<Worker>,
+    scene: Option<Arc<SceneSnapshot>>,
+    painted: Option<SceneHeader>,
+    metrics: HtmlMetricsSnapshot,
+}
+impl EventEmitter<HtmlEvent> for HtmlSession {}
+impl Drop for HtmlSession {
+    fn drop(&mut self) {
+        budget::replace_scene(self.id, None, self.config.cache.scene_mib * MIB_BYTES);
+    }
+}
+impl HtmlSession {
+    pub fn new(config: HtmlConfig, services: HtmlServices, cx: &mut Context<Self>) -> Self {
+        Self {
+            id: unique(),
+            config,
+            services,
+            focus: cx.focus_handle().tab_stop(true),
+            tabs: Default::default(),
+            warm: Default::default(),
+            closing: Default::default(),
+            active: None,
+            worker: None,
+            scene: None,
+            painted: None,
+            metrics: Default::default(),
+        }
+    }
+    pub(crate) fn generation(&self, id: TabId) -> Option<u64> {
+        Some(self.tabs.get(&id)?.req.stamp.generation)
+    }
+    pub fn focus_handle(&self) -> FocusHandle {
+        self.focus.clone()
+    }
+    pub fn scene(&self, id: TabId) -> Option<Arc<SceneSnapshot>> {
+        self.scene
+            .as_ref()
+            .filter(|s| s.header.stamp.tab == id)
+            .cloned()
+    }
+    pub fn viewport(&self, id: TabId) -> Viewport {
+        self.tabs.get(&id).map(|t| t.req.view).unwrap_or_default()
+    }
+    pub fn selection(&self, id: TabId) -> Option<Range<usize>> {
+        self.tabs.get(&id)?.selection.clone()
+    }
+    pub fn state(&self, id: TabId) -> Option<TabState> {
+        Some(self.tabs.get(&id)?.state)
+    }
+    pub fn source(&self, id: TabId) -> Option<Arc<str>> {
+        Some(self.tabs.get(&id)?.req.html.clone())
+    }
+    pub fn error(&self, id: TabId) -> Option<HtmlError> {
+        self.tabs.get(&id)?.error.clone()
+    }
+    pub fn is_interactive(&self, id: TabId) -> bool {
+        self.tabs.get(&id).is_some_and(|t| t.req.script)
+    }
+    pub fn reader(&self, id: TabId) -> bool {
+        self.tabs.get(&id).is_some_and(|t| t.req.theme.reader)
+    }
+    pub fn gpu_budget(&self) -> usize {
+        self.config.cache.gpu_mib * MIB_BYTES
+    }
+    pub fn pending_releases(&self) -> usize {
+        self.closing.len()
+    }
+    pub fn is_painted(&self, id: TabId) -> bool {
+        self.painted.is_some_and(|h| {
+            self.active == Some(id)
+                && self
+                    .tabs
+                    .get(&id)
+                    .is_some_and(|t| t.req.stamp == h.stamp && t.req.epoch == h.scroll_epoch)
+        })
+    }
+    pub fn painted(&mut self, id: TabId, h: SceneHeader) {
+        if self.scene(id).is_some_and(|s| s.header == h) {
+            self.painted = Some(h);
+            self.metrics.paints += 1;
+        }
+    }
+    pub fn metrics(&self) -> HtmlMetricsSnapshot {
+        let mut m = self.metrics.clone();
+        if let Some(scene) = &self.scene {
+            let v = scene.viewport;
+            m.device_scale_milli = Some((v.scale * 1000.).round() as u32);
+            m.viewport_physical_px = Some([
+                (v.width * v.zoom * v.scale).round() as u32,
+                (v.height * v.zoom * v.scale).round() as u32,
+            ]);
+        }
+        m.active_docs = usize::from(self.scene.is_some());
+        if let Some(w) = &self.worker {
+            w.metrics(&mut m);
+        }
+        m.cold_tabs = self
+            .tabs
+            .values()
+            .filter(|t| t.state == TabState::Cold)
+            .count();
+        m.decoded_live_bytes = Some(images::live_bytes() as u64);
+        m.scene_live_bytes = Some(self.scene.as_ref().map_or(0, |s| s.estimated_bytes as u64));
+        m
+    }
+    pub fn global_pools(&self) -> (HtmlPoolMetrics, HtmlPoolMetrics) {
+        budget::pools()
+    }
+    fn start(&mut self, cx: &mut Context<Self>) -> Result<(), HtmlError> {
+        if self.worker.is_some() {
+            return Ok(());
+        }
+        let (worker, rx) = Worker::start(self.services.resolver.clone(), self.services.workspace)?;
+        self.worker = Some(worker);
+        cx.spawn(async move |this, cx| {
+            while rx.recv().await.is_ok() {
+                if this.update(cx, |s, cx| s.receive(cx)).is_err() {
+                    return;
+                }
+            }
+            let _ = this.update(cx, |s, cx| {
+                s.worker = None;
+                if let Some(id) = s.active {
+                    s.diagnose(id, HtmlError::WorkerClosed, cx);
+                }
+            });
+        })
+        .detach();
+        Ok(())
+    }
+    fn emit(&self, id: TabId, kind: EventKind, cx: &mut Context<Self>) {
+        if let Some(t) = self.tabs.get(&id) {
+            cx.emit(HtmlEvent {
+                stamp: t.req.stamp,
+                kind,
+            });
+        }
+    }
+    fn diagnose(&mut self, id: TabId, e: HtmlError, cx: &mut Context<Self>) {
+        if let Some(t) = self.tabs.get_mut(&id) {
+            t.error = Some(e.clone());
+        }
+        self.emit(id, EventKind::Diagnostic(e), cx);
+        cx.notify();
+    }
+    fn clear(&mut self) {
+        self.scene = None;
+        self.painted = None;
+        budget::replace_scene(self.id, None, self.config.cache.scene_mib * MIB_BYTES);
+    }
+    fn sync(&self, release: Option<Stamp>) {
+        if let Some(w) = &self.worker {
+            let current = self
+                .active
+                .and_then(|id| self.tabs.get(&id))
+                .filter(|t| t.stream.is_none())
+                .map(|t| t.req.clone());
+            let retain = self
+                .warm
+                .iter()
+                .copied()
+                .chain(self.active)
+                .filter_map(|id| self.tabs.get(&id).map(|t| (id, t.req.stamp.generation)))
+                .collect();
+            w.update(
+                Desired {
+                    current,
+                    retain,
+                    config: self.config.clone(),
+                },
+                release,
+            );
+        }
+    }
+    fn receive(&mut self, cx: &mut Context<Self>) {
+        let Some(w) = &self.worker else { return };
+        let (reply, released) = w.drain();
+        for stamp in released {
+            if self.closing.remove(&stamp) {
+                cx.emit(HtmlEvent {
+                    stamp,
+                    kind: EventKind::Released,
+                });
+            }
+        }
+        let Some(Reply {
+            stamp,
+            epoch,
+            scene,
+            found,
+        }) = reply
+        else {
+            cx.notify();
+            return;
+        };
+        let id = stamp.tab;
+        if self.active != Some(id)
+            || self
+                .tabs
+                .get(&id)
+                .is_none_or(|t| t.req.stamp != stamp || t.req.epoch != epoch)
+        {
+            self.metrics.stale_replies_dropped += 1;
+            return;
+        }
+        let scene = match scene {
+            Ok(s) => s,
+            Err(e) => {
+                if self.is_interactive(id) {
+                    self.static_mode(id, cx);
+                } else {
+                    self.clear();
+                    if let Some(t) = self.tabs.get_mut(&id) {
+                        t.state = TabState::Cold;
+                    }
+                }
+                self.diagnose(id, e, cx);
+                return;
+            }
+        };
+        if scene.header.stamp != stamp
+            || scene.header.resource_epoch != stamp.generation
+            || scene.header.scroll_epoch != epoch
+            || self
+                .scene
+                .as_ref()
+                .is_some_and(|old| old.header.sequence >= scene.header.sequence)
+        {
+            self.metrics.stale_replies_dropped += 1;
+            return;
+        }
+        let t = self.tabs.get_mut(&id).unwrap();
+        let ready = t.state != TabState::Active;
+        t.state = TabState::Active;
+        t.req.view = scene.viewport;
+        if matches!(t.req.jump, Some(Jump::Find(..))) {
+            t.selection = found;
+        }
+        t.req.jump = None;
+        let title_changed = t.title != scene.title;
+        t.title.clone_from(&scene.title);
+        let script = t.req.script;
+        if title_changed {
+            self.emit(id, EventKind::TitleChanged(scene.title.clone()), cx);
+        }
+        if scene
+            .diagnostics
+            .iter()
+            .any(|d| d.starts_with("ResourceDenied"))
+        {
+            self.emit(id, EventKind::ResourceDenied, cx);
+        }
+        let pressure = budget::replace_scene(
+            self.id,
+            Some((stamp, scene.estimated_bytes)),
+            self.config.cache.scene_mib * MIB_BYTES,
+        );
+        self.scene = Some(Arc::new(scene));
+        self.metrics.frames += 1;
+        if pressure {
+            self.diagnose(id, HtmlError::ResourceLimit("scene budget".into()), cx);
+            if self.warm.iter().any(|id| !self.tabs[id].dirty_input) {
+                self.trim(cx);
+            }
+        }
+        if ready {
+            self.emit(id, EventKind::Ready, cx);
+            if script {
+                self.emit(id, EventKind::ScriptStateChanged(true), cx);
+            }
+        }
+        cx.notify();
+    }
+    fn snapshot(&self, source: HtmlSource) -> Result<(Arc<str>, [u8; 32]), HtmlError> {
+        if matches!(source, HtmlSource::ProjectFile(_))
+            && !self.config.resources.allows_project_files()
+        {
+            return Err(HtmlError::ResourceDenied);
+        }
+        let html = source.resolve(&*self.services.resolver)?;
+        if html.len() > MAX_HTML {
+            return Err(HtmlError::ParseLimit(format!(
+                "HTML bytes {} > {MAX_HTML}",
+                html.len()
+            )));
+        }
+        budget::source(
+            self.services.workspace,
+            html,
+            self.config.cache.source_mib * MIB_BYTES,
+        )
+    }
+    pub fn open(
+        &mut self,
+        id: TabId,
+        source: HtmlSource,
+        options: OpenOptions,
+        cx: &mut Context<Self>,
+    ) -> Result<(), HtmlError> {
+        self.config.validate()?;
+        if self.tabs.contains_key(&id) {
+            return Err(HtmlError::DuplicateTab);
+        }
+        let (html, digest) = self.snapshot(source)?;
+        let stamp = Stamp {
+            session: self.id,
+            tab: id,
+            generation: unique(),
+            revision: options.revision,
+            layout: 1,
+        };
+        let req = Request {
+            stamp,
+            html,
+            base: options.base,
+            script: false,
+            view: Default::default(),
+            theme: Default::default(),
+            jump: None,
+            epoch: 0,
+        };
+        self.tabs.insert(
+            id,
+            Tab {
+                req,
+                digest,
+                state: TabState::Cold,
+                selection: None,
+                error: None,
+                title: String::new(),
+                streaming: options.streaming,
+                expiry: None,
+                stream: None,
+                restore: None,
+                dirty_input: false,
+            },
+        );
+        cx.notify();
+        Ok(())
+    }
+    fn evict(&mut self, id: TabId) {
+        self.warm.retain(|&tab| tab != id);
+        if let Some(t) = self.tabs.get_mut(&id) {
+            if t.req.script {
+                t.reset();
+            }
+            t.state = TabState::Cold;
+            t.expiry = None;
+        }
+    }
+    fn trim_to(&mut self, max: usize) {
+        while self.warm.len() > max {
+            let next = self
+                .warm
+                .iter()
+                .copied()
+                .find(|&id| !self.is_interactive(id))
+                .or_else(|| {
+                    self.warm
+                        .iter()
+                        .copied()
+                        .find(|id| !self.tabs[id].dirty_input)
+                });
+            let Some(id) = next else { break };
+            self.evict(id);
+        }
+    }
+    fn hide(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.active.take() else { return };
+        let t = self.tabs.get_mut(&id).unwrap();
+        if let Some(scene) = &self.scene {
+            let v = scene.viewport;
+            let ratio = v.scroll_y / (scene.doc_height - v.height).max(1.);
+            let anchor = scene
+                .hits
+                .iter()
+                .filter(|h| !h.id.is_empty() && h.rect.y <= v.scroll_y)
+                .max_by(|a, b| a.rect.y.total_cmp(&b.rect.y));
+            t.restore = Some(Jump::Restore(
+                anchor.map(|h| h.id.clone()).unwrap_or_default(),
+                anchor.map_or(0., |h| v.scroll_y - h.rect.y),
+                ratio,
+            ));
+        }
+        if t.state == TabState::Active {
+            let timeout = if t.req.script {
+                t.state = TabState::PausedScript;
+                self.config.javascript.paused_ttl_ms
+            } else {
+                t.state = TabState::Warm;
+                self.config.warm_ttl_ms
+            };
+            let stamp = t.req.stamp;
+            let timer = cx
+                .background_executor()
+                .timer(Duration::from_millis(timeout));
+            t.expiry = Some(cx.spawn(async move |this, cx| {
+                timer.await;
+                let _ = this.update(cx, |s, cx| {
+                    if s.warm.contains(&id)
+                        && s.tabs
+                            .get(&id)
+                            .is_some_and(|t| t.req.stamp == stamp && !t.dirty_input)
+                    {
+                        s.evict(id);
+                        s.sync(None);
+                        cx.notify();
+                    }
+                });
+            }));
+            self.warm.push_back(id);
+            self.trim_to(self.config.max_warm_tabs);
+        } else {
+            self.evict(id);
+        }
+        self.clear();
+    }
+    pub fn activate(&mut self, id: TabId, cx: &mut Context<Self>) -> Result<(), HtmlError> {
+        if !self.tabs.contains_key(&id) {
+            return Err(HtmlError::UnknownTab);
+        }
+        if self.active == Some(id) {
+            return Ok(());
+        }
+        self.start(cx)?;
+        self.warm.retain(|&v| v != id);
+        self.hide(cx);
+        let t = self.tabs.get_mut(&id).unwrap();
+        t.expiry = None;
+        if t.state == TabState::Cold {
+            t.req.jump = t.restore.take();
+        }
+        t.state = TabState::Loading;
+        t.req.epoch += 1;
+        self.active = Some(id);
+        self.sync(None);
+        cx.notify();
+        Ok(())
+    }
+    pub fn set_visible(
+        &mut self,
+        id: TabId,
+        visible: bool,
+        cx: &mut Context<Self>,
+    ) -> Result<(), HtmlError> {
+        if visible {
+            return self.activate(id, cx);
+        }
+        if self.active == Some(id) {
+            self.hide(cx);
+            self.sync(None);
+            cx.notify();
+        }
+        Ok(())
+    }
+    pub fn close(&mut self, id: TabId, cx: &mut Context<Self>) -> Result<(), HtmlError> {
+        if self.tabs.contains_key(&id) && self.closing.len() >= 128 {
+            return Err(HtmlError::Busy);
+        }
+        let Some(t) = self.tabs.remove(&id) else {
+            return Ok(());
+        };
+        self.warm.retain(|tab| *tab != id);
+        if self.active == Some(id) {
+            self.active = None;
+            self.clear();
+        }
+        let stamp = t.req.stamp;
+        if self.worker.is_some() {
+            self.closing.insert(stamp);
+            self.sync(Some(stamp));
+        } else {
+            cx.emit(HtmlEvent {
+                stamp,
+                kind: EventKind::Released,
+            });
+        }
+        cx.notify();
+        Ok(())
+    }
+
+    pub fn update_source(
+        &mut self,
+        id: TabId,
+        revision: u64,
+        source: HtmlSource,
+        cx: &mut Context<Self>,
+    ) -> Result<(), HtmlError> {
+        self.update_stream(id, revision, source, true, cx)
+    }
+    pub fn update_stream(
+        &mut self,
+        id: TabId,
+        revision: u64,
+        source: HtmlSource,
+        finished: bool,
+        cx: &mut Context<Self>,
+    ) -> Result<(), HtmlError> {
+        if self
+            .tabs
+            .get(&id)
+            .ok_or(HtmlError::UnknownTab)?
+            .req
+            .stamp
+            .revision
+            >= revision
+        {
+            return Err(HtmlError::StaleReply);
+        }
+        let (html, digest) = self.snapshot(source)?;
+        let t = self.tabs.get_mut(&id).unwrap();
+        t.reset();
+        t.req.stamp.revision = revision;
+        t.req.html = html;
+        t.digest = digest;
+        t.streaming = !finished;
+        if finished {
+            t.stream = None;
+        } else if t.stream.is_none() {
+            let timer = cx
+                .background_executor()
+                .timer(Duration::from_millis(self.config.stream_coalesce_ms));
+            t.stream = Some(cx.spawn(async move |this, cx| {
+                timer.await;
+                let _ = this.update(cx, |s, cx| {
+                    if let Some(t) = s.tabs.get_mut(&id) {
+                        t.stream = None;
+                    }
+                    if s.active == Some(id) {
+                        s.sync(None);
+                        cx.notify();
+                    }
+                });
+            }));
+        }
+        if self.active == Some(id) {
+            t.state = TabState::Loading;
+            self.clear();
+        } else {
+            self.evict(id);
+        }
+        self.sync(None);
+        cx.notify();
+        Ok(())
+    }
+    pub fn refresh(&mut self, id: TabId, cx: &mut Context<Self>) -> Result<(), HtmlError> {
+        let t = self.tabs.get_mut(&id).ok_or(HtmlError::UnknownTab)?;
+        t.reset();
+        t.stream = None;
+        if self.active == Some(id) {
+            t.state = TabState::Loading;
+            self.clear();
+        } else {
+            self.evict(id);
+        }
+        self.sync(None);
+        cx.notify();
+        Ok(())
+    }
+    pub fn grant(&self, id: TabId) -> Result<ScriptGrant, HtmlError> {
+        let t = self.tabs.get(&id).ok_or(HtmlError::UnknownTab)?;
+        if self.active != Some(id)
+            || t.streaming
+            || t.req.script
+            || t.state != TabState::Active
+            || !self.config.javascript.allows_explicit_activation()
+        {
+            return Err(HtmlError::ScriptDenied);
+        }
+        Ok(ScriptGrant {
+            workspace: self.services.workspace,
+            stamp: t.req.stamp,
+            digest: t.digest,
+        })
+    }
+    pub fn request_interactive(
+        &mut self,
+        id: TabId,
+        grant: ScriptGrant,
+        cx: &mut Context<Self>,
+    ) -> Result<(), HtmlError> {
+        if !cfg!(feature = "script-client") {
+            return Err(HtmlError::ScriptUnavailable);
+        }
+        let expected = self.grant(id)?;
+        if !grant.matches(expected.workspace, expected.stamp, expected.digest)
+            || self
+                .services
+                .permissions
+                .as_ref()
+                .is_some_and(|p| !p.allows(grant.workspace, grant.stamp, grant.digest))
+        {
+            return Err(HtmlError::ScriptDenied);
+        }
+        if self.tabs.values().filter(|t| t.req.script).count()
+            >= self.config.javascript.max_sessions
+        {
+            return Err(HtmlError::Busy);
+        }
+        let t = self.tabs.get_mut(&id).unwrap();
+        t.reset();
+        t.req.script = true;
+        t.state = TabState::Loading;
+        self.clear();
+        self.sync(None);
+        cx.notify();
+        Ok(())
+    }
+    fn static_mode(&mut self, id: TabId, cx: &mut Context<Self>) {
+        if let Some(t) = self.tabs.get_mut(&id) {
+            t.reset();
+            if self.active == Some(id) {
+                t.state = TabState::Loading;
+                self.clear();
+            } else {
+                self.evict(id);
+            }
+            self.sync(None);
+            self.emit(id, EventKind::ScriptStateChanged(false), cx);
+            cx.notify();
+        }
+    }
+    pub fn return_to_static(&mut self, id: TabId, cx: &mut Context<Self>) -> Result<(), HtmlError> {
+        if !self.tabs.contains_key(&id) {
+            return Err(HtmlError::UnknownTab);
+        }
+        if self.is_interactive(id) {
+            self.static_mode(id, cx);
+        }
+        Ok(())
+    }
+    pub fn trim(&mut self, cx: &mut Context<Self>) {
+        images::trim();
+        self.trim_to(0);
+        self.sync(None);
+        cx.notify();
+    }
+    pub fn configure(&mut self, next: HtmlConfig, cx: &mut Context<Self>) -> Result<(), HtmlError> {
+        next.validate()?;
+        let impact = self.config.change_impact(&next);
+        self.config = next;
+        if impact.revokes_scripts || impact.revokes_project_files || impact.revokes_remote_resources
+        {
+            let revoke: Vec<_> = self
+                .tabs
+                .iter()
+                .filter(|(_, t)| t.req.script)
+                .map(|(&id, _)| id)
+                .collect();
+            for id in revoke {
+                self.static_mode(id, cx);
+            }
+            if let Some(id) = self.active {
+                self.tabs.get_mut(&id).unwrap().req.epoch += 1;
+            }
+            self.clear();
+        }
+        if impact.requires_trim {
+            images::trim();
+        }
+        self.trim_to(self.config.max_warm_tabs);
+        self.sync(None);
+        cx.notify();
+        Ok(())
+    }
+    fn layout(&mut self, id: TabId, cx: &mut Context<Self>) {
+        let t = self.tabs.get_mut(&id).unwrap();
+        t.req.stamp.layout += 1;
+        if self.active == Some(id) {
+            self.sync(None);
+            cx.notify();
+        }
+    }
+    pub fn resize(
+        &mut self,
+        id: TabId,
+        width: f32,
+        height: f32,
+        scale: f32,
+        theme: HtmlTheme,
+        cx: &mut Context<Self>,
+    ) {
+        if self.active != Some(id)
+            || ![width, height, scale]
+                .iter()
+                .all(|v| v.is_finite() && *v > 0.)
+        {
+            return;
+        }
+        let t = self.tabs.get_mut(&id).unwrap();
+        let v = t.req.view;
+        let view = Viewport {
+            width: width / v.zoom,
+            height: height / v.zoom,
+            scale,
+            ..v
+        };
+        if view == v && theme == t.req.theme {
+            return;
+        }
+        t.req.view = view;
+        t.req.theme = theme;
+        self.layout(id, cx);
+    }
+    pub fn set_zoom(
+        &mut self,
+        id: TabId,
+        ratio: f32,
+        cx: &mut Context<Self>,
+    ) -> Result<(), HtmlError> {
+        if !(0.5..=3.).contains(&ratio) {
+            return Err(HtmlError::InvalidConfig("zoom".into()));
+        }
+        let v = &mut self
+            .tabs
+            .get_mut(&id)
+            .ok_or(HtmlError::UnknownTab)?
+            .req
+            .view;
+        if v.zoom != ratio {
+            v.width *= v.zoom / ratio;
+            v.height *= v.zoom / ratio;
+            v.zoom = ratio;
+            self.layout(id, cx);
+        }
+        Ok(())
+    }
+    pub fn set_reader(
+        &mut self,
+        id: TabId,
+        reader: bool,
+        cx: &mut Context<Self>,
+    ) -> Result<(), HtmlError> {
+        let t = self.tabs.get_mut(&id).ok_or(HtmlError::UnknownTab)?;
+        if reader != t.req.theme.reader {
+            t.req.theme.reader = reader;
+            self.layout(id, cx);
+        }
+        Ok(())
+    }
+    fn jump(&mut self, id: TabId, jump: Option<Jump>, cx: &mut Context<Self>) {
+        if self.active != Some(id) {
+            return;
+        }
+        let r = &mut self.tabs.get_mut(&id).unwrap().req;
+        r.jump = jump;
+        r.epoch += 1;
+        self.sync(None);
+        cx.notify();
+    }
+    pub fn scroll_to(&mut self, id: TabId, x: f32, y: f32, cx: &mut Context<Self>) {
+        if self.active != Some(id) || !x.is_finite() || !y.is_finite() {
+            return;
+        }
+        let v = &mut self.tabs.get_mut(&id).unwrap().req.view;
+        let (x, y) = if let Some(scene) = &self.scene {
+            (
+                x.clamp(0., (scene.doc_width - v.width).max(0.)),
+                y.clamp(0., (scene.doc_height - v.height).max(0.)),
+            )
+        } else {
+            (x.max(0.), y.max(0.))
+        };
+        if (v.scroll_x, v.scroll_y) == (x, y) {
+            return;
+        }
+        v.scroll_x = x;
+        v.scroll_y = y;
+        self.jump(id, None, cx);
+    }
+    pub fn scroll_nested(
+        &mut self,
+        id: TabId,
+        key: NodeKey,
+        dx: f32,
+        dy: f32,
+        cx: &mut Context<Self>,
+    ) {
+        if !dx.is_finite()
+            || !dy.is_finite()
+            || !self
+                .scene(id)
+                .is_some_and(|s| s.hits.iter().any(|h| h.node == key))
+        {
+            return;
+        }
+        self.jump(id, Some(Jump::Scroll(key, dx, dy)), cx);
+    }
+    pub fn find(
+        &mut self,
+        id: TabId,
+        query: &str,
+        cx: &mut Context<Self>,
+    ) -> Result<(), HtmlError> {
+        if self.active != Some(id) {
+            return Err(HtmlError::UnknownTab);
+        }
+        if self.is_interactive(id) {
+            return Err(HtmlError::NeedsBrowser);
+        }
+        if query.is_empty() {
+            self.select(id, None, cx);
+        } else {
+            let after = self.selection(id).map_or(0, |r| r.end);
+            self.jump(id, Some(Jump::Find(query.to_string(), after)), cx);
+        }
+        Ok(())
+    }
+    pub fn request_find(&self, id: TabId, cx: &mut Context<Self>) {
+        self.emit(id, EventKind::FindRequested, cx);
+    }
+    pub fn select(&mut self, id: TabId, range: Option<Range<usize>>, cx: &mut Context<Self>) {
+        if self.active != Some(id)
+            || range.as_ref().is_some_and(|r| {
+                self.scene
+                    .as_ref()
+                    .is_none_or(|s| s.text.get(r.clone()).is_none())
+            })
+        {
+            return;
+        }
+        let t = self.tabs.get_mut(&id).unwrap();
+        if t.selection != range {
+            t.selection = range;
+            self.emit(id, EventKind::SelectionChanged, cx);
+            cx.notify();
+        }
+    }
+    pub fn copy(&self, id: TabId, cx: &mut Context<Self>) {
+        if let Some(s) = self.scene(id)
+            && let Some(range) = self.selection(id)
+            && let Some(text) = s.text.get(range)
+            && !text.is_empty()
+        {
+            cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
+        }
+    }
+    pub fn click(
+        &mut self,
+        id: TabId,
+        header: SceneHeader,
+        hit: HitRegion,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .scene(id)
+            .is_none_or(|s| s.header != header || !s.hits.contains(&hit))
+            || self.tabs[&id].req.stamp != header.stamp
+        {
+            return;
+        }
+        if let Some(href) = hit.href {
+            match services::validate_link(&href) {
+                Ok(url) if url.starts_with('#') => self.jump(id, Some(Jump::Anchor(url)), cx),
+                Ok(url) => self.emit(id, EventKind::LinkRequested(url), cx),
+                Err(e) => self.diagnose(id, e, cx),
+            }
+        } else if self.is_interactive(id) {
+            self.input(id, hit.node, "click".into(), String::new(), cx);
+        }
+    }
+    pub fn open_browser(
+        &self,
+        id: TabId,
+        href: &str,
+        cx: &mut Context<Self>,
+    ) -> Result<(), HtmlError> {
+        let stamp = self.tabs.get(&id).ok_or(HtmlError::UnknownTab)?.req.stamp;
+        let url = services::validate_link(href)?;
+        if url.starts_with('#') {
+            return Err(HtmlError::ResourceDenied);
+        }
+        if let Some(browser) = &self.services.browser {
+            browser.open(stamp, &url)
+        } else {
+            self.emit(id, EventKind::NeedsBrowser, cx);
+            Err(HtmlError::NeedsBrowser)
+        }
+    }
+    pub fn input(
+        &mut self,
+        id: TabId,
+        node: NodeKey,
+        kind: String,
+        value: String,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.is_interactive(id)
+            || self.scene(id).is_none_or(|s| {
+                s.header.stamp != self.tabs[&id].req.stamp || !s.hits.iter().any(|h| h.node == node)
+            })
+        {
+            return;
+        }
+        let t = self.tabs.get_mut(&id).unwrap();
+        let dirty = kind == "input";
+        let res = self
+            .worker
+            .as_ref()
+            .ok_or(HtmlError::WorkerClosed)
+            .and_then(|w| w.event(t.req.stamp, ScriptEvent { node, kind, value }));
+        match res {
+            Ok(()) => {
+                t.dirty_input |= dirty;
+                t.req.epoch += 1;
+                self.painted = None;
+            }
+            Err(e) => self.diagnose(id, e, cx),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn grants_never_survive_reopen_source_change_or_workspace_switch() {
+        let stamp = Stamp {
+            generation: 5,
+            revision: 3,
+            ..Stamp::default()
+        };
+        let grant = ScriptGrant {
+            stamp,
+            workspace: 7,
+            digest: [1; 32],
+        };
+        assert!(grant.matches(7, stamp, [1; 32]));
+        assert!(!grant.matches(
+            7,
+            Stamp {
+                generation: 6,
+                ..stamp
+            },
+            [1; 32]
+        ));
+        assert!(!grant.matches(
+            7,
+            Stamp {
+                revision: 4,
+                ..stamp
+            },
+            [1; 32]
+        ));
+        assert!(!grant.matches(8, stamp, [1; 32]));
+        assert!(!grant.matches(7, stamp, [2; 32]));
+    }
+}

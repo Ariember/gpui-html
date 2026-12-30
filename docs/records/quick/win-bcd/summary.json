@@ -1,0 +1,2786 @@
+{
+  "run_mode": "Quick",
+  "official_eligible": false,
+  "disqualification_reasons": [
+    "--quick 模式压缩了等待时长、切换次数与回收轮数（仅用于快速验证，不可替代正式成绩）",
+    "每组仅运行 1 轮，低于正式验收要求的至少 5 轮"
+  ],
+  "command_line": "target\\release\\html-bench.exe --scenario all --quick --runs 1 --out target/win-bcd",
+  "scenario_selector": "all",
+  "runs_per_group": 1,
+  "execution_order": [
+    "B#1",
+    "C#1",
+    "D#1"
+  ],
+  "out_dir": "target/win-bcd",
+  "machine": {
+    "os_version": "Microsoft Windows 11 专业版 10.0.26200 (Build 26200)",
+    "architecture": "x86_64",
+    "cpu_model": "Intel(R) Core(TM) i9-14900HX",
+    "logical_cores": 32,
+    "total_ram_bytes": 33954418688,
+    "gpu_info": "GameViewer Virtual Display Adapter (driver 15.6.5.199, x); MuMu Virtual Display Adapter (driver 20.36.41.498, x); NVIDIA GeForce RTX 4080 Laptop GPU (driver 32.0.16.2140, 2560x1440)",
+    "rust_allocator": "system (default Rust allocator)",
+    "git_commit": "无 Git 仓库 / 未采集",
+    "host_binary_path": "target\\release\\html-gallery.exe",
+    "host_build_profile": "release",
+    "script_host_present": true,
+    "script_host_path": "target\\release\\gpui-html-script-host.exe",
+    "display_info": "GameViewer Virtual Display Adapter (driver 15.6.5.199, x); MuMu Virtual Display Adapter (driver 20.36.41.498, x); NVIDIA GeForce RTX 4080 Laptop GPU (driver 32.0.16.2140, 2560x1440)",
+    "collected_at_utc": "2026-12-30T04:10:13Z"
+  },
+  "corpus": {
+    "fixtures_dir": "fixtures\\html",
+    "manifest_path": "fixtures\\html\\manifest.json",
+    "manifest_sha256": "75bb10028ae00515a169356a40432482537ae0fbf922d4be8a4be7062127dd58",
+    "corpus_id": "gpui-html-win-6tab-v1",
+    "corpus_kind": "synthetic",
+    "seed": 20260401,
+    "corpus_tree_sha256": "996a83ac748b602cfbb135934c77b63a4fed107cbd98fd2f3174f3e2b8a455d1",
+    "computed_tree_sha256": "996a83ac748b602cfbb135934c77b63a4fed107cbd98fd2f3174f3e2b8a455d1",
+    "total_files": 48,
+    "verified_files": 48,
+    "mismatches": []
+  },
+  "groups": [
+    {
+      "group_code": "B",
+      "group_label": "B 六文档常驻（--retain-all）",
+      "scenario": "six-static",
+      "retain_all": true,
+      "interactive_flag": false,
+      "total_runs": 1,
+      "valid_runs": 1,
+      "failed_runs": 0,
+      "c0": {
+        "count": 1,
+        "min": 85139456,
+        "median": 85139456,
+        "worst": 85139456,
+        "raw": [
+          85139456
+        ]
+      },
+      "delta1": {
+        "count": 1,
+        "min": 17457152,
+        "median": 17457152,
+        "worst": 17457152,
+        "raw": [
+          17457152
+        ]
+      },
+      "delta6_warm": {
+        "count": 1,
+        "min": 105086976,
+        "median": 105086976,
+        "worst": 105086976,
+        "raw": [
+          105086976
+        ]
+      },
+      "delta6_settled": {
+        "count": 1,
+        "min": 98254848,
+        "median": 98254848,
+        "worst": 98254848,
+        "raw": [
+          98254848
+        ]
+      },
+      "incremental_per_tab": {
+        "count": 1,
+        "min": 16159539.2,
+        "median": 16159539.2,
+        "p95": 16159539.2,
+        "worst": 16159539.2,
+        "raw": [
+          16159539.2
+        ]
+      },
+      "peak_delta": {
+        "count": 1,
+        "min": 170307584,
+        "median": 170307584,
+        "worst": 170307584,
+        "raw": [
+          170307584
+        ]
+      },
+      "private_working_set_settled": {
+        "count": 1,
+        "min": 96342016,
+        "median": 96342016,
+        "worst": 96342016,
+        "raw": [
+          96342016
+        ]
+      },
+      "private_working_set_peak": {
+        "count": 1,
+        "min": 151007232,
+        "median": 151007232,
+        "worst": 151007232,
+        "raw": [
+          151007232
+        ]
+      },
+      "gpu_dedicated_settled": {
+        "count": 1,
+        "min": 72835072,
+        "median": 72835072,
+        "worst": 72835072,
+        "raw": [
+          72835072
+        ]
+      },
+      "gpu_dedicated_peak": {
+        "count": 1,
+        "min": 99708928,
+        "median": 99708928,
+        "worst": 99708928,
+        "raw": [
+          99708928
+        ]
+      },
+      "gpu_shared_settled": {
+        "count": 1,
+        "min": 6459392,
+        "median": 6459392,
+        "worst": 6459392,
+        "raw": [
+          6459392
+        ]
+      },
+      "gpu_shared_peak": {
+        "count": 1,
+        "min": 22417408,
+        "median": 22417408,
+        "worst": 22417408,
+        "raw": [
+          22417408
+        ]
+      },
+      "warm_switch_ms": {
+        "count": 12,
+        "min": 8.6359,
+        "median": 30.434250000000002,
+        "p95": 45.6381,
+        "worst": 45.6381,
+        "raw": [
+          8.6359,
+          45.6381,
+          30.0662,
+          32.054100000000005,
+          30.7044,
+          30.2988,
+          30.344800000000003,
+          45.4847,
+          14.6572,
+          30.5237,
+          30.2456,
+          36.2459
+        ]
+      },
+      "cold_switch_ms": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "worst": null,
+        "raw": []
+      },
+      "active_switch_ms": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "worst": null,
+        "raw": []
+      },
+      "other_switch_ms": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "worst": null,
+        "raw": []
+      },
+      "idle_cpu_single_core_pct": {
+        "count": 1,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "worst": 0.0,
+        "raw": [
+          0.0
+        ]
+      },
+      "idle_cpu_machine_pct": {
+        "count": 1,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "worst": 0.0,
+        "raw": [
+          0.0
+        ]
+      },
+      "run_cpu_single_core_pct": {
+        "count": 1,
+        "min": 17.73672032591069,
+        "median": 17.73672032591069,
+        "p95": 17.73672032591069,
+        "worst": 17.73672032591069,
+        "raw": [
+          17.73672032591069
+        ]
+      },
+      "run_cpu_machine_pct": {
+        "count": 1,
+        "min": 0.554272510184709,
+        "median": 0.554272510184709,
+        "p95": 0.554272510184709,
+        "worst": 0.554272510184709,
+        "raw": [
+          0.554272510184709
+        ]
+      },
+      "idle_zero_all_passed": true,
+      "idle_max_delta_frames": 0,
+      "idle_max_delta_layouts": 0,
+      "idle_max_delta_readbacks": 0,
+      "reclaim_drift_6_10_vs_2_5": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "worst": null,
+        "raw": []
+      },
+      "reclaim_drift_short": {
+        "count": 1,
+        "min": -8921088,
+        "median": -8921088,
+        "worst": -8921088,
+        "raw": [
+          -8921088
+        ]
+      },
+      "max_pending_scenes": 0,
+      "max_full_viewport_readbacks": 0,
+      "static_max_helper_starts": 0,
+      "static_max_helper_processes": 0,
+      "static_max_js_runtimes": 0,
+      "helper_cold_start_ms": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "worst": null,
+        "raw": []
+      },
+      "helper_running_commit_bytes": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "worst": null,
+        "raw": []
+      },
+      "helper_stop_cleanup_ms": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "worst": null,
+        "raw": []
+      },
+      "helper_stop_all_zero": null,
+      "assertion_failure_count": 0,
+      "unattributed_process_count": 0,
+      "gates": [
+        {
+          "name": "01 单页静态增量 (Δ1)",
+          "threshold": "目标 <= 50 MB，上限 <= 100,000,000 B",
+          "observed": "17.46 MB (17457152 B)",
+          "status": "QuickOnly",
+          "note": "达成 <= 50 MB 理想目标"
+        },
+        {
+          "name": "六份 DOM 常驻/控制组 Δ6 记录",
+          "threshold": "完整记录并独立对照（不可拿 C 组替代 B 组）",
+          "observed": "93.70 MiB (98254848 B)",
+          "status": "QuickOnly",
+          "note": "B 组 / 控制组独立汇报"
+        },
+        {
+          "name": "空闲零开销（稳定期主动帧/无变化布局/全视口回读）",
+          "threshold": "30s 内 frames=0, layouts=0, readbacks=0",
+          "observed": "max Δframes=0, Δlayouts=0, Δreadbacks=0",
+          "status": "QuickOnly",
+          "note": "空闲期零主动绘制与零像素回读"
+        },
+        {
+          "name": "静态路径脚本零开销隔离",
+          "threshold": "helper_starts=0, helper_processes=0, js_runtimes=0",
+          "observed": "starts=0, procs=0, runtimes=0",
+          "status": "QuickOnly",
+          "note": "静态路径零 helper 与零 JS VM 创建"
+        },
+        {
+          "name": "导航切换响应（温存切回 P95）",
+          "threshold": "1080p P95 <= 100 ms",
+          "observed": "45.64 ms (N=12)",
+          "status": "QuickOnly",
+          "note": "median=30.43 ms, max=45.64 ms"
+        },
+        {
+          "name": "导航切换响应（冷存重建 P95）",
+          "threshold": "1080p P95 <= 500 ms",
+          "observed": "N/A (--retain-all, N=0)",
+          "status": "NotApplicable",
+          "note": "B 组常驻所有文档，不触发冷存淘汰"
+        },
+        {
+          "name": "多轮关闭回收（第 6–10 轮 vs 第 2–5 轮）",
+          "threshold": "增长 <= 16 MiB (需 >= 10 轮)",
+          "observed": "待测 (快速模式短曲线 -8.51 MiB)",
+          "status": "Unmeasured",
+          "note": "不足 10 轮关闭/重开循环，不能替代正式 10 轮回收门槛"
+        },
+        {
+          "name": "资源有界上界与零全视口回读",
+          "threshold": "pending_scenes <= 1, full_viewport_readbacks = 0, 断言失败 = 0",
+          "observed": "max_pending_scenes=0, max_readbacks=0, assertion_failures=0",
+          "status": "QuickOnly",
+          "note": "覆盖槽上限与零像素回读全部满足"
+        }
+      ]
+    },
+    {
+      "group_code": "C",
+      "group_label": "C 日常策略（一热一温冷存）",
+      "scenario": "six-static",
+      "retain_all": false,
+      "interactive_flag": false,
+      "total_runs": 1,
+      "valid_runs": 1,
+      "failed_runs": 0,
+      "c0": {
+        "count": 1,
+        "min": 84848640,
+        "median": 84848640,
+        "worst": 84848640,
+        "raw": [
+          84848640
+        ]
+      },
+      "delta1": {
+        "count": 1,
+        "min": 18825216,
+        "median": 18825216,
+        "worst": 18825216,
+        "raw": [
+          18825216
+        ]
+      },
+      "delta6_warm": {
+        "count": 1,
+        "min": 55488512,
+        "median": 55488512,
+        "worst": 55488512,
+        "raw": [
+          55488512
+        ]
+      },
+      "delta6_settled": {
+        "count": 1,
+        "min": 50837504,
+        "median": 50837504,
+        "worst": 50837504,
+        "raw": [
+          50837504
+        ]
+      },
+      "incremental_per_tab": {
+        "count": 1,
+        "min": 6402457.6,
+        "median": 6402457.6,
+        "p95": 6402457.6,
+        "worst": 6402457.6,
+        "raw": [
+          6402457.6
+        ]
+      },
+      "peak_delta": {
+        "count": 1,
+        "min": 135131136,
+        "median": 135131136,
+        "worst": 135131136,
+        "raw": [
+          135131136
+        ]
+      },
+      "private_working_set_settled": {
+        "count": 1,
+        "min": 59242496,
+        "median": 59242496,
+        "worst": 59242496,
+        "raw": [
+          59242496
+        ]
+      },
+      "private_working_set_peak": {
+        "count": 1,
+        "min": 119144448,
+        "median": 119144448,
+        "worst": 119144448,
+        "raw": [
+          119144448
+        ]
+      },
+      "gpu_dedicated_settled": {
+        "count": 1,
+        "min": 72830976,
+        "median": 72830976,
+        "worst": 72830976,
+        "raw": [
+          72830976
+        ]
+      },
+      "gpu_dedicated_peak": {
+        "count": 1,
+        "min": 99717120,
+        "median": 99717120,
+        "worst": 99717120,
+        "raw": [
+          99717120
+        ]
+      },
+      "gpu_shared_settled": {
+        "count": 1,
+        "min": 6524928,
+        "median": 6524928,
+        "worst": 6524928,
+        "raw": [
+          6524928
+        ]
+      },
+      "gpu_shared_peak": {
+        "count": 1,
+        "min": 27680768,
+        "median": 27680768,
+        "worst": 27680768,
+        "raw": [
+          27680768
+        ]
+      },
+      "warm_switch_ms": {
+        "count": 6,
+        "min": 29.5698,
+        "median": 30.73675,
+        "p95": 43.079899999999995,
+        "worst": 43.079899999999995,
+        "raw": [
+          29.5698,
+          29.7395,
+          30.5932,
+          32.3445,
+          43.079899999999995,
+          30.8803
+        ]
+      },
+      "cold_switch_ms": {
+        "count": 6,
+        "min": 43.592,
+        "median": 69.60544999999999,
+        "p95": 133.4927,
+        "worst": 133.4927,
+        "raw": [
+          116.7078,
+          75.9614,
+          43.592,
+          133.4927,
+          45.1202,
+          63.2495
+        ]
+      },
+      "active_switch_ms": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "worst": null,
+        "raw": []
+      },
+      "other_switch_ms": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "worst": null,
+        "raw": []
+      },
+      "idle_cpu_single_core_pct": {
+        "count": 1,
+        "min": 1.0357971494862446,
+        "median": 1.0357971494862446,
+        "p95": 1.0357971494862446,
+        "worst": 1.0357971494862446,
+        "raw": [
+          1.0357971494862446
+        ]
+      },
+      "idle_cpu_machine_pct": {
+        "count": 1,
+        "min": 0.03236866092144514,
+        "median": 0.03236866092144514,
+        "p95": 0.03236866092144514,
+        "worst": 0.03236866092144514,
+        "raw": [
+          0.03236866092144514
+        ]
+      },
+      "run_cpu_single_core_pct": {
+        "count": 1,
+        "min": 21.1555894152137,
+        "median": 21.1555894152137,
+        "p95": 21.1555894152137,
+        "worst": 21.1555894152137,
+        "raw": [
+          21.1555894152137
+        ]
+      },
+      "run_cpu_machine_pct": {
+        "count": 1,
+        "min": 0.6611121692254281,
+        "median": 0.6611121692254281,
+        "p95": 0.6611121692254281,
+        "worst": 0.6611121692254281,
+        "raw": [
+          0.6611121692254281
+        ]
+      },
+      "idle_zero_all_passed": true,
+      "idle_max_delta_frames": 0,
+      "idle_max_delta_layouts": 0,
+      "idle_max_delta_readbacks": 0,
+      "reclaim_drift_6_10_vs_2_5": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "worst": null,
+        "raw": []
+      },
+      "reclaim_drift_short": {
+        "count": 1,
+        "min": -25290752,
+        "median": -25290752,
+        "worst": -25290752,
+        "raw": [
+          -25290752
+        ]
+      },
+      "max_pending_scenes": 0,
+      "max_full_viewport_readbacks": 0,
+      "static_max_helper_starts": 0,
+      "static_max_helper_processes": 0,
+      "static_max_js_runtimes": 0,
+      "helper_cold_start_ms": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "worst": null,
+        "raw": []
+      },
+      "helper_running_commit_bytes": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "worst": null,
+        "raw": []
+      },
+      "helper_stop_cleanup_ms": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "worst": null,
+        "raw": []
+      },
+      "helper_stop_all_zero": null,
+      "assertion_failure_count": 0,
+      "unattributed_process_count": 0,
+      "gates": [
+        {
+          "name": "01 单页静态增量 (Δ1)",
+          "threshold": "目标 <= 50 MB，上限 <= 100,000,000 B",
+          "observed": "18.83 MB (18825216 B)",
+          "status": "QuickOnly",
+          "note": "达成 <= 50 MB 理想目标"
+        },
+        {
+          "name": "六页静态日常策略稳定增量 (Δ6)",
+          "threshold": "1080p <= 200 MiB (4K <= 300 MiB)",
+          "observed": "48.48 MiB (50837504 B)",
+          "status": "QuickOnly",
+          "note": "低于 1080p 门槛 151.52 MiB"
+        },
+        {
+          "name": "空闲零开销（稳定期主动帧/无变化布局/全视口回读）",
+          "threshold": "30s 内 frames=0, layouts=0, readbacks=0",
+          "observed": "max Δframes=0, Δlayouts=0, Δreadbacks=0",
+          "status": "QuickOnly",
+          "note": "空闲期零主动绘制与零像素回读"
+        },
+        {
+          "name": "静态路径脚本零开销隔离",
+          "threshold": "helper_starts=0, helper_processes=0, js_runtimes=0",
+          "observed": "starts=0, procs=0, runtimes=0",
+          "status": "QuickOnly",
+          "note": "静态路径零 helper 与零 JS VM 创建"
+        },
+        {
+          "name": "导航切换响应（温存切回 P95）",
+          "threshold": "1080p P95 <= 100 ms",
+          "observed": "43.08 ms (N=6)",
+          "status": "QuickOnly",
+          "note": "median=30.74 ms, max=43.08 ms"
+        },
+        {
+          "name": "导航切换响应（冷存重建 P95）",
+          "threshold": "1080p P95 <= 500 ms",
+          "observed": "133.49 ms (N=6)",
+          "status": "QuickOnly",
+          "note": "median=69.61 ms, max=133.49 ms"
+        },
+        {
+          "name": "多轮关闭回收（第 6–10 轮 vs 第 2–5 轮）",
+          "threshold": "增长 <= 16 MiB (需 >= 10 轮)",
+          "observed": "待测 (快速模式短曲线 -24.12 MiB)",
+          "status": "Unmeasured",
+          "note": "不足 10 轮关闭/重开循环，不能替代正式 10 轮回收门槛"
+        },
+        {
+          "name": "资源有界上界与零全视口回读",
+          "threshold": "pending_scenes <= 1, full_viewport_readbacks = 0, 断言失败 = 0",
+          "observed": "max_pending_scenes=0, max_readbacks=0, assertion_failures=0",
+          "status": "QuickOnly",
+          "note": "覆盖槽上限与零像素回读全部满足"
+        }
+      ]
+    },
+    {
+      "group_code": "D",
+      "group_label": "D 单交互会话（含 06 页 QuickJS）",
+      "scenario": "interactive-cycle",
+      "retain_all": false,
+      "interactive_flag": true,
+      "total_runs": 1,
+      "valid_runs": 1,
+      "failed_runs": 0,
+      "c0": {
+        "count": 1,
+        "min": 84942848,
+        "median": 84942848,
+        "worst": 84942848,
+        "raw": [
+          84942848
+        ]
+      },
+      "delta1": {
+        "count": 1,
+        "min": 17416192,
+        "median": 17416192,
+        "worst": 17416192,
+        "raw": [
+          17416192
+        ]
+      },
+      "delta6_warm": {
+        "count": 1,
+        "min": 50327552,
+        "median": 50327552,
+        "worst": 50327552,
+        "raw": [
+          50327552
+        ]
+      },
+      "delta6_settled": {
+        "count": 1,
+        "min": 47505408,
+        "median": 47505408,
+        "worst": 47505408,
+        "raw": [
+          47505408
+        ]
+      },
+      "incremental_per_tab": {
+        "count": 1,
+        "min": 6017843.2,
+        "median": 6017843.2,
+        "p95": 6017843.2,
+        "worst": 6017843.2,
+        "raw": [
+          6017843.2
+        ]
+      },
+      "peak_delta": {
+        "count": 1,
+        "min": 136417280,
+        "median": 136417280,
+        "worst": 136417280,
+        "raw": [
+          136417280
+        ]
+      },
+      "private_working_set_settled": {
+        "count": 1,
+        "min": 54296576,
+        "median": 54296576,
+        "worst": 54296576,
+        "raw": [
+          54296576
+        ]
+      },
+      "private_working_set_peak": {
+        "count": 1,
+        "min": 123936768,
+        "median": 123936768,
+        "worst": 123936768,
+        "raw": [
+          123936768
+        ]
+      },
+      "gpu_dedicated_settled": {
+        "count": 1,
+        "min": 72847360,
+        "median": 72847360,
+        "worst": 72847360,
+        "raw": [
+          72847360
+        ]
+      },
+      "gpu_dedicated_peak": {
+        "count": 1,
+        "min": 99708928,
+        "median": 99708928,
+        "worst": 99708928,
+        "raw": [
+          99708928
+        ]
+      },
+      "gpu_shared_settled": {
+        "count": 1,
+        "min": 6459392,
+        "median": 6459392,
+        "worst": 6459392,
+        "raw": [
+          6459392
+        ]
+      },
+      "gpu_shared_peak": {
+        "count": 1,
+        "min": 22417408,
+        "median": 22417408,
+        "worst": 22417408,
+        "raw": [
+          22417408
+        ]
+      },
+      "warm_switch_ms": {
+        "count": 6,
+        "min": 13.6131,
+        "median": 31.4193,
+        "p95": 45.0102,
+        "worst": 45.0102,
+        "raw": [
+          32.357299999999995,
+          43.373000000000005,
+          13.6131,
+          45.0102,
+          30.4813,
+          15.2576
+        ]
+      },
+      "cold_switch_ms": {
+        "count": 6,
+        "min": 29.5164,
+        "median": 52.74925,
+        "p95": 122.3488,
+        "worst": 122.3488,
+        "raw": [
+          111.2552,
+          61.227700000000006,
+          29.5164,
+          122.3488,
+          44.2708,
+          35.7588
+        ]
+      },
+      "active_switch_ms": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "worst": null,
+        "raw": []
+      },
+      "other_switch_ms": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "worst": null,
+        "raw": []
+      },
+      "idle_cpu_single_core_pct": {
+        "count": 1,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "worst": 0.0,
+        "raw": [
+          0.0
+        ]
+      },
+      "idle_cpu_machine_pct": {
+        "count": 1,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "worst": 0.0,
+        "raw": [
+          0.0
+        ]
+      },
+      "run_cpu_single_core_pct": {
+        "count": 1,
+        "min": 18.19063788503517,
+        "median": 18.19063788503517,
+        "p95": 18.19063788503517,
+        "worst": 18.19063788503517,
+        "raw": [
+          18.19063788503517
+        ]
+      },
+      "run_cpu_machine_pct": {
+        "count": 1,
+        "min": 0.568457433907349,
+        "median": 0.568457433907349,
+        "p95": 0.568457433907349,
+        "worst": 0.568457433907349,
+        "raw": [
+          0.568457433907349
+        ]
+      },
+      "idle_zero_all_passed": true,
+      "idle_max_delta_frames": 0,
+      "idle_max_delta_layouts": 0,
+      "idle_max_delta_readbacks": 0,
+      "reclaim_drift_6_10_vs_2_5": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "worst": null,
+        "raw": []
+      },
+      "reclaim_drift_short": {
+        "count": 1,
+        "min": -5931008,
+        "median": -5931008,
+        "worst": -5931008,
+        "raw": [
+          -5931008
+        ]
+      },
+      "max_pending_scenes": 0,
+      "max_full_viewport_readbacks": 0,
+      "static_max_helper_starts": 0,
+      "static_max_helper_processes": 0,
+      "static_max_js_runtimes": 0,
+      "helper_cold_start_ms": {
+        "count": 3,
+        "min": 45.0216,
+        "median": 60.1148,
+        "p95": 74.4447,
+        "worst": 74.4447,
+        "raw": [
+          45.0216,
+          74.4447,
+          60.1148
+        ]
+      },
+      "helper_running_commit_bytes": {
+        "count": 3,
+        "min": 3837952,
+        "median": 4091904,
+        "worst": 4104192,
+        "raw": [
+          4104192,
+          3837952,
+          4091904
+        ]
+      },
+      "helper_stop_cleanup_ms": {
+        "count": 3,
+        "min": 60.3339,
+        "median": 61.337,
+        "p95": 64.77860000000001,
+        "worst": 64.77860000000001,
+        "raw": [
+          60.3339,
+          61.337,
+          64.77860000000001
+        ]
+      },
+      "helper_stop_all_zero": true,
+      "assertion_failure_count": 0,
+      "unattributed_process_count": 0,
+      "gates": [
+        {
+          "name": "01 单页静态增量 (Δ1)",
+          "threshold": "目标 <= 50 MB，上限 <= 100,000,000 B",
+          "observed": "17.42 MB (17416192 B)",
+          "status": "QuickOnly",
+          "note": "达成 <= 50 MB 理想目标"
+        },
+        {
+          "name": "六页静态日常策略稳定增量 (Δ6)",
+          "threshold": "1080p <= 200 MiB (4K <= 300 MiB)",
+          "observed": "45.30 MiB (47505408 B)",
+          "status": "QuickOnly",
+          "note": "低于 1080p 门槛 154.70 MiB"
+        },
+        {
+          "name": "空闲零开销（稳定期主动帧/无变化布局/全视口回读）",
+          "threshold": "30s 内 frames=0, layouts=0, readbacks=0",
+          "observed": "max Δframes=0, Δlayouts=0, Δreadbacks=0",
+          "status": "QuickOnly",
+          "note": "空闲期零主动绘制与零像素回读"
+        },
+        {
+          "name": "脚本按需与彻底清理",
+          "threshold": "静态零 helper；交互停止后 <= 2000 ms 归 0",
+          "observed": "静态 helper_starts=0, 停止最坏 64.8 ms, 全部归零=true",
+          "status": "QuickOnly",
+          "note": "静态阶段零启动，交互停止后进程与运行时均归零"
+        },
+        {
+          "name": "导航切换响应（温存切回 P95）",
+          "threshold": "1080p P95 <= 100 ms",
+          "observed": "45.01 ms (N=6)",
+          "status": "QuickOnly",
+          "note": "median=31.42 ms, max=45.01 ms"
+        },
+        {
+          "name": "导航切换响应（冷存重建 P95）",
+          "threshold": "1080p P95 <= 500 ms",
+          "observed": "122.35 ms (N=6)",
+          "status": "QuickOnly",
+          "note": "median=52.75 ms, max=122.35 ms"
+        },
+        {
+          "name": "多轮关闭回收（第 6–10 轮 vs 第 2–5 轮）",
+          "threshold": "增长 <= 16 MiB (需 >= 10 轮)",
+          "observed": "待测 (快速模式短曲线 -5.66 MiB)",
+          "status": "Unmeasured",
+          "note": "不足 10 轮关闭/重开循环，不能替代正式 10 轮回收门槛"
+        },
+        {
+          "name": "资源有界上界与零全视口回读",
+          "threshold": "pending_scenes <= 1, full_viewport_readbacks = 0, 断言失败 = 0",
+          "observed": "max_pending_scenes=0, max_readbacks=0, assertion_failures=0",
+          "status": "QuickOnly",
+          "note": "覆盖槽上限与零像素回读全部满足"
+        }
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "run_mode": "quick",
+      "group": "B",
+      "scenario": "six-static",
+      "run": 1,
+      "retain_all": true,
+      "interactive_flag": false,
+      "valid": true,
+      "failure_reason": null,
+      "total_duration_ms": 25283,
+      "sample_count": 135,
+      "c0_bytes": 85139456,
+      "delta1_bytes": 17457152,
+      "delta6_warm_bytes": 105086976,
+      "delta6_settled_bytes": 98254848,
+      "incremental_per_tab_bytes": 16159539.2,
+      "peak_commit_bytes": 255447040,
+      "peak_delta_bytes": 170307584,
+      "private_working_set_settled_bytes": 96342016,
+      "private_working_set_peak_bytes": 151007232,
+      "gpu_dedicated_settled_bytes": 72835072,
+      "gpu_dedicated_peak_bytes": 99708928,
+      "gpu_shared_settled_bytes": 6459392,
+      "gpu_shared_peak_bytes": 22417408,
+      "run_cpu_single_core_pct": 17.73672032591069,
+      "run_cpu_machine_pct": 0.554272510184709,
+      "idle_check": {
+        "duration_ms": 3019,
+        "delta_frames": 0,
+        "delta_layouts": 0,
+        "delta_paints": 0,
+        "delta_full_viewport_readbacks": 0,
+        "idle_cpu_single_core_pct": 0.0,
+        "idle_cpu_machine_pct": 0.0,
+        "passed": true
+      },
+      "max_pending_scenes": 0,
+      "max_full_viewport_readbacks": 0,
+      "static_helper_starts": 0,
+      "static_max_helper_processes_host": 0,
+      "static_max_helper_processes_os": 0,
+      "static_max_js_runtimes": 0,
+      "warm_phase_active_docs": 1,
+      "warm_phase_warm_docs": 5,
+      "warm_phase_cold_tabs": 0,
+      "settled_phase_active_docs": 1,
+      "settled_phase_warm_docs": 5,
+      "settled_phase_cold_tabs": 0,
+      "fast_switch_stale_dropped_delta": 0,
+      "page_open_steps": [
+        {
+          "page_index": 1,
+          "pre_state": "Unknown",
+          "effective_ms": 123.9973,
+          "commit_bytes": 107143168,
+          "delta_from_c0_bytes": 22003712,
+          "active_docs": 1,
+          "warm_docs": 0,
+          "cold_tabs": 0
+        },
+        {
+          "page_index": 2,
+          "pre_state": "Unknown",
+          "effective_ms": 191.382,
+          "commit_bytes": 132390912,
+          "delta_from_c0_bytes": 47251456,
+          "active_docs": 1,
+          "warm_docs": 1,
+          "cold_tabs": 0
+        },
+        {
+          "page_index": 3,
+          "pre_state": "Unknown",
+          "effective_ms": 91.2869,
+          "commit_bytes": 136736768,
+          "delta_from_c0_bytes": 51597312,
+          "active_docs": 1,
+          "warm_docs": 2,
+          "cold_tabs": 0
+        },
+        {
+          "page_index": 4,
+          "pre_state": "Unknown",
+          "effective_ms": 322.4964,
+          "commit_bytes": 172253184,
+          "delta_from_c0_bytes": 87113728,
+          "active_docs": 1,
+          "warm_docs": 3,
+          "cold_tabs": 0
+        },
+        {
+          "page_index": 5,
+          "pre_state": "Unknown",
+          "effective_ms": 215.7209,
+          "commit_bytes": 196583424,
+          "delta_from_c0_bytes": 111443968,
+          "active_docs": 1,
+          "warm_docs": 4,
+          "cold_tabs": 0
+        },
+        {
+          "page_index": 6,
+          "pre_state": "Unknown",
+          "effective_ms": 59.8991,
+          "commit_bytes": 198418432,
+          "delta_from_c0_bytes": 113278976,
+          "active_docs": 1,
+          "warm_docs": 5,
+          "cold_tabs": 0
+        }
+      ],
+      "switch_events": [
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 1,
+          "target_tab": 2,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 8.6359,
+          "wall_elapsed_ms": 8.763200000000001,
+          "effective_ms": 8.6359,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 2,
+          "target_tab": 1,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 45.6381,
+          "wall_elapsed_ms": 45.771699999999996,
+          "effective_ms": 45.6381,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 3,
+          "target_tab": 2,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 30.0662,
+          "wall_elapsed_ms": 30.1914,
+          "effective_ms": 30.0662,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 4,
+          "target_tab": 3,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 32.054100000000005,
+          "wall_elapsed_ms": 32.2107,
+          "effective_ms": 32.054100000000005,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 5,
+          "target_tab": 4,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 30.7044,
+          "wall_elapsed_ms": 30.828999999999997,
+          "effective_ms": 30.7044,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 6,
+          "target_tab": 3,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 30.2988,
+          "wall_elapsed_ms": 30.421799999999998,
+          "effective_ms": 30.2988,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 7,
+          "target_tab": 4,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 30.344800000000003,
+          "wall_elapsed_ms": 30.461599999999997,
+          "effective_ms": 30.344800000000003,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 8,
+          "target_tab": 5,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 45.4847,
+          "wall_elapsed_ms": 45.6325,
+          "effective_ms": 45.4847,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 9,
+          "target_tab": 6,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 14.6572,
+          "wall_elapsed_ms": 15.1599,
+          "effective_ms": 14.6572,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 10,
+          "target_tab": 5,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 30.5237,
+          "wall_elapsed_ms": 30.734,
+          "effective_ms": 30.5237,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 11,
+          "target_tab": 6,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 30.2456,
+          "wall_elapsed_ms": 30.462400000000002,
+          "effective_ms": 30.2456,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 12,
+          "target_tab": 1,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 36.2459,
+          "wall_elapsed_ms": 36.3951,
+          "effective_ms": 36.2459,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 1,
+          "target_tab": 1,
+          "pre_state": "Active",
+          "pre_state_raw": "Active",
+          "host_elapsed_ms": 0.0126,
+          "wall_elapsed_ms": 1.2044,
+          "effective_ms": 0.0126,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 2,
+          "target_tab": 2,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 0.0374,
+          "wall_elapsed_ms": 0.1889,
+          "effective_ms": 0.0374,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 3,
+          "target_tab": 3,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 0.0356,
+          "wall_elapsed_ms": 0.19039999999999999,
+          "effective_ms": 0.0356,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 4,
+          "target_tab": 4,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 0.0368,
+          "wall_elapsed_ms": 0.1786,
+          "effective_ms": 0.0368,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 5,
+          "target_tab": 5,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 0.0329,
+          "wall_elapsed_ms": 0.3433,
+          "effective_ms": 0.0329,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 6,
+          "target_tab": 6,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 0.036399999999999995,
+          "wall_elapsed_ms": 0.6199,
+          "effective_ms": 0.036399999999999995,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 7,
+          "target_tab": 1,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 0.1218,
+          "wall_elapsed_ms": 0.5042,
+          "effective_ms": 0.1218,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 8,
+          "target_tab": 2,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 0.0378,
+          "wall_elapsed_ms": 0.1886,
+          "effective_ms": 0.0378,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 9,
+          "target_tab": 3,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 0.0295,
+          "wall_elapsed_ms": 0.7694000000000001,
+          "effective_ms": 0.0295,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 10,
+          "target_tab": 4,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 0.032,
+          "wall_elapsed_ms": 0.3046,
+          "effective_ms": 0.032,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 11,
+          "target_tab": 5,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 0.0534,
+          "wall_elapsed_ms": 0.2797,
+          "effective_ms": 0.0534,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "B",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 12,
+          "target_tab": 6,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 0.1216,
+          "wall_elapsed_ms": 0.5362,
+          "effective_ms": 0.1216,
+          "is_fast": true,
+          "error": null
+        }
+      ],
+      "interactive_cycles": [],
+      "helper_kill_recovery": null,
+      "reclaim_rounds": [
+        {
+          "round": 1,
+          "post_close_commit_bytes": 151494656,
+          "post_close_delta_from_c0_bytes": 66355200,
+          "post_close_working_set_bytes": 59748352,
+          "active_docs": 0,
+          "warm_docs": 0,
+          "cold_tabs": 0,
+          "pending_scenes": 0,
+          "js_runtimes": 0,
+          "helper_processes_host": 0,
+          "helper_processes_os": 0,
+          "decoded_live_bytes": 0,
+          "scene_live_bytes": 0
+        },
+        {
+          "round": 2,
+          "post_close_commit_bytes": 145080320,
+          "post_close_delta_from_c0_bytes": 59940864,
+          "post_close_working_set_bytes": 59645952,
+          "active_docs": 0,
+          "warm_docs": 0,
+          "cold_tabs": 0,
+          "pending_scenes": 0,
+          "js_runtimes": 0,
+          "helper_processes_host": 0,
+          "helper_processes_os": 0,
+          "decoded_live_bytes": 0,
+          "scene_live_bytes": 0
+        },
+        {
+          "round": 3,
+          "post_close_commit_bytes": 136159232,
+          "post_close_delta_from_c0_bytes": 51019776,
+          "post_close_working_set_bytes": 54198272,
+          "active_docs": 0,
+          "warm_docs": 0,
+          "cold_tabs": 0,
+          "pending_scenes": 0,
+          "js_runtimes": 0,
+          "helper_processes_host": 0,
+          "helper_processes_os": 0,
+          "decoded_live_bytes": 0,
+          "scene_live_bytes": 0
+        }
+      ],
+      "reclaim_drift_6_10_vs_2_5_bytes": null,
+      "reclaim_drift_short_bytes": -8921088,
+      "assertion_failures": [],
+      "observed_processes": [
+        [
+          {
+            "pid": 13360,
+            "creation_time_100ns": 134430774136672192
+          },
+          "html-gallery.exe"
+        ]
+      ],
+      "unattributed_processes": [],
+      "notes": []
+    },
+    {
+      "run_mode": "quick",
+      "group": "C",
+      "scenario": "six-static",
+      "run": 1,
+      "retain_all": false,
+      "interactive_flag": false,
+      "valid": true,
+      "failure_reason": null,
+      "total_duration_ms": 25924,
+      "sample_count": 136,
+      "c0_bytes": 84848640,
+      "delta1_bytes": 18825216,
+      "delta6_warm_bytes": 55488512,
+      "delta6_settled_bytes": 50837504,
+      "incremental_per_tab_bytes": 6402457.6,
+      "peak_commit_bytes": 219979776,
+      "peak_delta_bytes": 135131136,
+      "private_working_set_settled_bytes": 59242496,
+      "private_working_set_peak_bytes": 119144448,
+      "gpu_dedicated_settled_bytes": 72830976,
+      "gpu_dedicated_peak_bytes": 99717120,
+      "gpu_shared_settled_bytes": 6524928,
+      "gpu_shared_peak_bytes": 27680768,
+      "run_cpu_single_core_pct": 21.1555894152137,
+      "run_cpu_machine_pct": 0.6611121692254281,
+      "idle_check": {
+        "duration_ms": 3017,
+        "delta_frames": 0,
+        "delta_layouts": 0,
+        "delta_paints": 0,
+        "delta_full_viewport_readbacks": 0,
+        "idle_cpu_single_core_pct": 1.0357971494862446,
+        "idle_cpu_machine_pct": 0.03236866092144514,
+        "passed": true
+      },
+      "max_pending_scenes": 0,
+      "max_full_viewport_readbacks": 0,
+      "static_helper_starts": 0,
+      "static_max_helper_processes_host": 0,
+      "static_max_helper_processes_os": 0,
+      "static_max_js_runtimes": 0,
+      "warm_phase_active_docs": 1,
+      "warm_phase_warm_docs": 1,
+      "warm_phase_cold_tabs": 4,
+      "settled_phase_active_docs": 1,
+      "settled_phase_warm_docs": 1,
+      "settled_phase_cold_tabs": 4,
+      "fast_switch_stale_dropped_delta": 5,
+      "page_open_steps": [
+        {
+          "page_index": 1,
+          "pre_state": "Unknown",
+          "effective_ms": 113.6656,
+          "commit_bytes": 107188224,
+          "delta_from_c0_bytes": 22339584,
+          "active_docs": 1,
+          "warm_docs": 0,
+          "cold_tabs": 0
+        },
+        {
+          "page_index": 2,
+          "pre_state": "Unknown",
+          "effective_ms": 174.5081,
+          "commit_bytes": 132702208,
+          "delta_from_c0_bytes": 47853568,
+          "active_docs": 1,
+          "warm_docs": 1,
+          "cold_tabs": 0
+        },
+        {
+          "page_index": 3,
+          "pre_state": "Unknown",
+          "effective_ms": 105.9382,
+          "commit_bytes": 139259904,
+          "delta_from_c0_bytes": 54411264,
+          "active_docs": 1,
+          "warm_docs": 1,
+          "cold_tabs": 1
+        },
+        {
+          "page_index": 4,
+          "pre_state": "Unknown",
+          "effective_ms": 334.23199999999997,
+          "commit_bytes": 157556736,
+          "delta_from_c0_bytes": 72708096,
+          "active_docs": 1,
+          "warm_docs": 1,
+          "cold_tabs": 2
+        },
+        {
+          "page_index": 5,
+          "pre_state": "Unknown",
+          "effective_ms": 216.0639,
+          "commit_bytes": 162529280,
+          "delta_from_c0_bytes": 77680640,
+          "active_docs": 1,
+          "warm_docs": 1,
+          "cold_tabs": 3
+        },
+        {
+          "page_index": 6,
+          "pre_state": "Unknown",
+          "effective_ms": 59.7729,
+          "commit_bytes": 165142528,
+          "delta_from_c0_bytes": 80293888,
+          "active_docs": 1,
+          "warm_docs": 1,
+          "cold_tabs": 4
+        }
+      ],
+      "switch_events": [
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 1,
+          "target_tab": 2,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 116.7078,
+          "wall_elapsed_ms": 116.8346,
+          "effective_ms": 116.7078,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 2,
+          "target_tab": 1,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 29.5698,
+          "wall_elapsed_ms": 29.7795,
+          "effective_ms": 29.5698,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 3,
+          "target_tab": 2,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 29.7395,
+          "wall_elapsed_ms": 29.876199999999997,
+          "effective_ms": 29.7395,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 4,
+          "target_tab": 3,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 75.9614,
+          "wall_elapsed_ms": 76.0863,
+          "effective_ms": 75.9614,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 5,
+          "target_tab": 4,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 43.592,
+          "wall_elapsed_ms": 43.727599999999995,
+          "effective_ms": 43.592,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 6,
+          "target_tab": 3,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 30.5932,
+          "wall_elapsed_ms": 30.8568,
+          "effective_ms": 30.5932,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 7,
+          "target_tab": 4,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 32.3445,
+          "wall_elapsed_ms": 32.4998,
+          "effective_ms": 32.3445,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 8,
+          "target_tab": 5,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 133.4927,
+          "wall_elapsed_ms": 133.6154,
+          "effective_ms": 133.4927,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 9,
+          "target_tab": 6,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 45.1202,
+          "wall_elapsed_ms": 45.4103,
+          "effective_ms": 45.1202,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 10,
+          "target_tab": 5,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 43.079899999999995,
+          "wall_elapsed_ms": 43.3309,
+          "effective_ms": 43.079899999999995,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 11,
+          "target_tab": 6,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 30.8803,
+          "wall_elapsed_ms": 31.034599999999998,
+          "effective_ms": 30.8803,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 12,
+          "target_tab": 1,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 63.2495,
+          "wall_elapsed_ms": 63.3726,
+          "effective_ms": 63.2495,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 1,
+          "target_tab": 1,
+          "pre_state": "Active",
+          "pre_state_raw": "Active",
+          "host_elapsed_ms": 0.0359,
+          "wall_elapsed_ms": 0.1453,
+          "effective_ms": 0.0359,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 2,
+          "target_tab": 2,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0382,
+          "wall_elapsed_ms": 0.2216,
+          "effective_ms": 0.0382,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 3,
+          "target_tab": 3,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0212,
+          "wall_elapsed_ms": 0.7521,
+          "effective_ms": 0.0212,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 4,
+          "target_tab": 4,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.02,
+          "wall_elapsed_ms": 0.13799999999999998,
+          "effective_ms": 0.02,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 5,
+          "target_tab": 5,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0259,
+          "wall_elapsed_ms": 0.14300000000000002,
+          "effective_ms": 0.0259,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 6,
+          "target_tab": 6,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0193,
+          "wall_elapsed_ms": 0.1422,
+          "effective_ms": 0.0193,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 7,
+          "target_tab": 1,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0185,
+          "wall_elapsed_ms": 0.177,
+          "effective_ms": 0.0185,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 8,
+          "target_tab": 2,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0159,
+          "wall_elapsed_ms": 0.19619999999999999,
+          "effective_ms": 0.0159,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 9,
+          "target_tab": 3,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0236,
+          "wall_elapsed_ms": 0.1629,
+          "effective_ms": 0.0236,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 10,
+          "target_tab": 4,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 0.0567,
+          "wall_elapsed_ms": 0.2619,
+          "effective_ms": 0.0567,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 11,
+          "target_tab": 5,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0491,
+          "wall_elapsed_ms": 0.7083,
+          "effective_ms": 0.0491,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "C",
+          "scenario": "six-static",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 12,
+          "target_tab": 6,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0422,
+          "wall_elapsed_ms": 0.22,
+          "effective_ms": 0.0422,
+          "is_fast": true,
+          "error": null
+        }
+      ],
+      "interactive_cycles": [],
+      "helper_kill_recovery": null,
+      "reclaim_rounds": [
+        {
+          "round": 1,
+          "post_close_commit_bytes": 161599488,
+          "post_close_delta_from_c0_bytes": 76750848,
+          "post_close_working_set_bytes": 64249856,
+          "active_docs": 0,
+          "warm_docs": 0,
+          "cold_tabs": 0,
+          "pending_scenes": 0,
+          "js_runtimes": 0,
+          "helper_processes_host": 0,
+          "helper_processes_os": 0,
+          "decoded_live_bytes": 0,
+          "scene_live_bytes": 0
+        },
+        {
+          "round": 2,
+          "post_close_commit_bytes": 156082176,
+          "post_close_delta_from_c0_bytes": 71233536,
+          "post_close_working_set_bytes": 59080704,
+          "active_docs": 0,
+          "warm_docs": 0,
+          "cold_tabs": 0,
+          "pending_scenes": 0,
+          "js_runtimes": 0,
+          "helper_processes_host": 0,
+          "helper_processes_os": 0,
+          "decoded_live_bytes": 0,
+          "scene_live_bytes": 0
+        },
+        {
+          "round": 3,
+          "post_close_commit_bytes": 130791424,
+          "post_close_delta_from_c0_bytes": 45942784,
+          "post_close_working_set_bytes": 48470016,
+          "active_docs": 0,
+          "warm_docs": 0,
+          "cold_tabs": 0,
+          "pending_scenes": 0,
+          "js_runtimes": 0,
+          "helper_processes_host": 0,
+          "helper_processes_os": 0,
+          "decoded_live_bytes": 0,
+          "scene_live_bytes": 0
+        }
+      ],
+      "reclaim_drift_6_10_vs_2_5_bytes": null,
+      "reclaim_drift_short_bytes": -25290752,
+      "assertion_failures": [],
+      "observed_processes": [
+        [
+          {
+            "pid": 41000,
+            "creation_time_100ns": 134430774392423493
+          },
+          "html-gallery.exe"
+        ]
+      ],
+      "unattributed_processes": [],
+      "notes": [
+        "--quick compressed settle wait (2500 ms) < warm_ttl_ms (15000 ms); warm_docs=1 remained warm"
+      ]
+    },
+    {
+      "run_mode": "quick",
+      "group": "D",
+      "scenario": "interactive-cycle",
+      "run": 1,
+      "retain_all": false,
+      "interactive_flag": true,
+      "valid": true,
+      "failure_reason": null,
+      "total_duration_ms": 28861,
+      "sample_count": 162,
+      "c0_bytes": 84942848,
+      "delta1_bytes": 17416192,
+      "delta6_warm_bytes": 50327552,
+      "delta6_settled_bytes": 47505408,
+      "incremental_per_tab_bytes": 6017843.2,
+      "peak_commit_bytes": 221360128,
+      "peak_delta_bytes": 136417280,
+      "private_working_set_settled_bytes": 54296576,
+      "private_working_set_peak_bytes": 123936768,
+      "gpu_dedicated_settled_bytes": 72847360,
+      "gpu_dedicated_peak_bytes": 99708928,
+      "gpu_shared_settled_bytes": 6459392,
+      "gpu_shared_peak_bytes": 22417408,
+      "run_cpu_single_core_pct": 18.19063788503517,
+      "run_cpu_machine_pct": 0.568457433907349,
+      "idle_check": {
+        "duration_ms": 3015,
+        "delta_frames": 0,
+        "delta_layouts": 0,
+        "delta_paints": 0,
+        "delta_full_viewport_readbacks": 0,
+        "idle_cpu_single_core_pct": 0.0,
+        "idle_cpu_machine_pct": 0.0,
+        "passed": true
+      },
+      "max_pending_scenes": 0,
+      "max_full_viewport_readbacks": 0,
+      "static_helper_starts": 0,
+      "static_max_helper_processes_host": 0,
+      "static_max_helper_processes_os": 0,
+      "static_max_js_runtimes": 0,
+      "warm_phase_active_docs": 1,
+      "warm_phase_warm_docs": 1,
+      "warm_phase_cold_tabs": 4,
+      "settled_phase_active_docs": 1,
+      "settled_phase_warm_docs": 1,
+      "settled_phase_cold_tabs": 4,
+      "fast_switch_stale_dropped_delta": 5,
+      "page_open_steps": [
+        {
+          "page_index": 1,
+          "pre_state": "Unknown",
+          "effective_ms": 99.9283,
+          "commit_bytes": 106893312,
+          "delta_from_c0_bytes": 21950464,
+          "active_docs": 1,
+          "warm_docs": 0,
+          "cold_tabs": 0
+        },
+        {
+          "page_index": 2,
+          "pre_state": "Unknown",
+          "effective_ms": 180.4994,
+          "commit_bytes": 131551232,
+          "delta_from_c0_bytes": 46608384,
+          "active_docs": 1,
+          "warm_docs": 1,
+          "cold_tabs": 0
+        },
+        {
+          "page_index": 3,
+          "pre_state": "Unknown",
+          "effective_ms": 88.58149999999999,
+          "commit_bytes": 137523200,
+          "delta_from_c0_bytes": 52580352,
+          "active_docs": 1,
+          "warm_docs": 1,
+          "cold_tabs": 1
+        },
+        {
+          "page_index": 4,
+          "pre_state": "Unknown",
+          "effective_ms": 242.0785,
+          "commit_bytes": 152002560,
+          "delta_from_c0_bytes": 67059712,
+          "active_docs": 1,
+          "warm_docs": 1,
+          "cold_tabs": 2
+        },
+        {
+          "page_index": 5,
+          "pre_state": "Unknown",
+          "effective_ms": 215.723,
+          "commit_bytes": 159272960,
+          "delta_from_c0_bytes": 74330112,
+          "active_docs": 1,
+          "warm_docs": 1,
+          "cold_tabs": 3
+        },
+        {
+          "page_index": 6,
+          "pre_state": "Unknown",
+          "effective_ms": 45.157999999999994,
+          "commit_bytes": 161550336,
+          "delta_from_c0_bytes": 76607488,
+          "active_docs": 1,
+          "warm_docs": 1,
+          "cold_tabs": 4
+        }
+      ],
+      "switch_events": [
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 1,
+          "target_tab": 2,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 111.2552,
+          "wall_elapsed_ms": 111.9715,
+          "effective_ms": 111.2552,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 2,
+          "target_tab": 1,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 32.357299999999995,
+          "wall_elapsed_ms": 32.6239,
+          "effective_ms": 32.357299999999995,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 3,
+          "target_tab": 2,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 43.373000000000005,
+          "wall_elapsed_ms": 43.549200000000006,
+          "effective_ms": 43.373000000000005,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 4,
+          "target_tab": 3,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 61.227700000000006,
+          "wall_elapsed_ms": 61.4068,
+          "effective_ms": 61.227700000000006,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 5,
+          "target_tab": 4,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 29.5164,
+          "wall_elapsed_ms": 29.639599999999998,
+          "effective_ms": 29.5164,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 6,
+          "target_tab": 3,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 13.6131,
+          "wall_elapsed_ms": 13.8355,
+          "effective_ms": 13.6131,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 7,
+          "target_tab": 4,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 45.0102,
+          "wall_elapsed_ms": 45.150000000000006,
+          "effective_ms": 45.0102,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 8,
+          "target_tab": 5,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 122.3488,
+          "wall_elapsed_ms": 122.5039,
+          "effective_ms": 122.3488,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 9,
+          "target_tab": 6,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 44.2708,
+          "wall_elapsed_ms": 44.4216,
+          "effective_ms": 44.2708,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 10,
+          "target_tab": 5,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 30.4813,
+          "wall_elapsed_ms": 30.6369,
+          "effective_ms": 30.4813,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 11,
+          "target_tab": 6,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 15.2576,
+          "wall_elapsed_ms": 15.733899999999998,
+          "effective_ms": 15.2576,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "switch_100",
+          "step": 12,
+          "target_tab": 1,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 35.7588,
+          "wall_elapsed_ms": 35.943999999999996,
+          "effective_ms": 35.7588,
+          "is_fast": false,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 1,
+          "target_tab": 1,
+          "pre_state": "Active",
+          "pre_state_raw": "Active",
+          "host_elapsed_ms": 0.0105,
+          "wall_elapsed_ms": 0.1583,
+          "effective_ms": 0.0105,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 2,
+          "target_tab": 2,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0353,
+          "wall_elapsed_ms": 0.21350000000000002,
+          "effective_ms": 0.0353,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 3,
+          "target_tab": 3,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0204,
+          "wall_elapsed_ms": 0.3231,
+          "effective_ms": 0.0204,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 4,
+          "target_tab": 4,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0202,
+          "wall_elapsed_ms": 1.4877,
+          "effective_ms": 0.0202,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 5,
+          "target_tab": 5,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0529,
+          "wall_elapsed_ms": 0.7876,
+          "effective_ms": 0.0529,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 6,
+          "target_tab": 6,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0221,
+          "wall_elapsed_ms": 0.21680000000000002,
+          "effective_ms": 0.0221,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 7,
+          "target_tab": 1,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.02,
+          "wall_elapsed_ms": 0.1895,
+          "effective_ms": 0.02,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 8,
+          "target_tab": 2,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0137,
+          "wall_elapsed_ms": 0.1311,
+          "effective_ms": 0.0137,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 9,
+          "target_tab": 3,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0203,
+          "wall_elapsed_ms": 0.2229,
+          "effective_ms": 0.0203,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 10,
+          "target_tab": 4,
+          "pre_state": "Warm",
+          "pre_state_raw": "Warm",
+          "host_elapsed_ms": 0.06499999999999999,
+          "wall_elapsed_ms": 0.3626,
+          "effective_ms": 0.06499999999999999,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 11,
+          "target_tab": 5,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.0318,
+          "wall_elapsed_ms": 0.1847,
+          "effective_ms": 0.0318,
+          "is_fast": true,
+          "error": null
+        },
+        {
+          "run_mode": "quick",
+          "group": "D",
+          "scenario": "interactive-cycle",
+          "run": 1,
+          "phase": "fast_switch_60",
+          "step": 12,
+          "target_tab": 6,
+          "pre_state": "Cold",
+          "pre_state_raw": "Cold",
+          "host_elapsed_ms": 0.017,
+          "wall_elapsed_ms": 0.1386,
+          "effective_ms": 0.017,
+          "is_fast": true,
+          "error": null
+        }
+      ],
+      "interactive_cycles": [
+        {
+          "cycle": 1,
+          "cold_start_ms": 45.0216,
+          "running_helper_commit_bytes": 4104192,
+          "stop_cleanup_ms": 60.3339,
+          "post_stop_js_runtimes": 0,
+          "post_stop_helper_host": 0,
+          "post_stop_helper_os": 0,
+          "error": null
+        },
+        {
+          "cycle": 2,
+          "cold_start_ms": 74.4447,
+          "running_helper_commit_bytes": 3837952,
+          "stop_cleanup_ms": 61.337,
+          "post_stop_js_runtimes": 0,
+          "post_stop_helper_host": 0,
+          "post_stop_helper_os": 0,
+          "error": null
+        },
+        {
+          "cycle": 3,
+          "cold_start_ms": 60.1148,
+          "running_helper_commit_bytes": 4091904,
+          "stop_cleanup_ms": 64.77860000000001,
+          "post_stop_js_runtimes": 0,
+          "post_stop_helper_host": 0,
+          "post_stop_helper_os": 0,
+          "error": null
+        }
+      ],
+      "helper_kill_recovery": {
+        "attempted": true,
+        "killed_helper_pid": 40476,
+        "host_survived": true,
+        "recovered_to_static": true,
+        "manual_retry_succeeded": true,
+        "final_cleanup_zero": true,
+        "detail": "killed helper PID 40476; host_survived=true, recovered_to_static=true, manual_retry=true, final_zero=true"
+      },
+      "reclaim_rounds": [
+        {
+          "round": 1,
+          "post_close_commit_bytes": 143872000,
+          "post_close_delta_from_c0_bytes": 58929152,
+          "post_close_working_set_bytes": 58601472,
+          "active_docs": 0,
+          "warm_docs": 0,
+          "cold_tabs": 0,
+          "pending_scenes": 0,
+          "js_runtimes": 0,
+          "helper_processes_host": 0,
+          "helper_processes_os": 0,
+          "decoded_live_bytes": 0,
+          "scene_live_bytes": 0
+        },
+        {
+          "round": 2,
+          "post_close_commit_bytes": 140812288,
+          "post_close_delta_from_c0_bytes": 55869440,
+          "post_close_working_set_bytes": 55721984,
+          "active_docs": 0,
+          "warm_docs": 0,
+          "cold_tabs": 0,
+          "pending_scenes": 0,
+          "js_runtimes": 0,
+          "helper_processes_host": 0,
+          "helper_processes_os": 0,
+          "decoded_live_bytes": 0,
+          "scene_live_bytes": 0
+        },
+        {
+          "round": 3,
+          "post_close_commit_bytes": 134881280,
+          "post_close_delta_from_c0_bytes": 49938432,
+          "post_close_working_set_bytes": 49803264,
+          "active_docs": 0,
+          "warm_docs": 0,
+          "cold_tabs": 0,
+          "pending_scenes": 0,
+          "js_runtimes": 0,
+          "helper_processes_host": 0,
+          "helper_processes_os": 0,
+          "decoded_live_bytes": 0,
+          "scene_live_bytes": 0
+        }
+      ],
+      "reclaim_drift_6_10_vs_2_5_bytes": null,
+      "reclaim_drift_short_bytes": -5931008,
+      "assertion_failures": [],
+      "observed_processes": [
+        [
+          {
+            "pid": 9128,
+            "creation_time_100ns": 134430774830889465
+          },
+          "conhost.exe"
+        ],
+        [
+          {
+            "pid": 11744,
+            "creation_time_100ns": 134430774651702623
+          },
+          "html-gallery.exe"
+        ],
+        [
+          {
+            "pid": 13136,
+            "creation_time_100ns": 134430774822755616
+          },
+          "gpui-html-script-host.exe"
+        ],
+        [
+          {
+            "pid": 34916,
+            "creation_time_100ns": 134430774830851372
+          },
+          "gpui-html-script-host.exe"
+        ],
+        [
+          {
+            "pid": 36472,
+            "creation_time_100ns": 134430774839452201
+          },
+          "gpui-html-script-host.exe"
+        ],
+        [
+          {
+            "pid": 38736,
+            "creation_time_100ns": 134430774822800464
+          },
+          "conhost.exe"
+        ],
+        [
+          {
+            "pid": 40476,
+            "creation_time_100ns": 134430774848035699
+          },
+          "gpui-html-script-host.exe"
+        ],
+        [
+          {
+            "pid": 40736,
+            "creation_time_100ns": 134430774839494282
+          },
+          "conhost.exe"
+        ],
+        [
+          {
+            "pid": 41116,
+            "creation_time_100ns": 134430774848064352
+          },
+          "conhost.exe"
+        ]
+      ],
+      "unattributed_processes": [],
+      "notes": [
+        "--quick compressed settle wait (2500 ms) < warm_ttl_ms (15000 ms); warm_docs=1 remained warm"
+      ]
+    }
+  ],
+  "anomalies": []
+}
