@@ -14,7 +14,19 @@ use gpui_kit::{
 };
 
 const MAX_LINEAR_SEGMENTS: usize = 64;
-const OPAQUE_SEAM_OVERLAP_PX: f32 = 0.5;
+const OPAQUE_SEAM_OVERLAP_PX: f32 = 1.5;
+const AXIS_ALIGNED_EPS_DEG: f32 = 1e-3;
+
+/// Match W3C/Chromium premultiplied sRGB interpolation when one endpoint is
+/// fully transparent (`alpha == 0`) by carrying the adjacent stop's RGB into
+/// the zero-alpha stop, eliminating muddy dark fringes in straight-sRGB shaders.
+fn normalize_transparent_pair(c0: u32, c1: u32) -> (u32, u32) {
+    match (c0 & 255 == 0, c1 & 255 == 0) {
+        (true, false) => (c1 & 0xffff_ff00, c1),
+        (false, true) => (c0, c0 & 0xffff_ff00),
+        _ => (c0, c1),
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Interval {
@@ -46,11 +58,14 @@ impl BandPaint {
                 q1,
                 c0,
                 c1,
-            } => linear_gradient(
-                gpui_angle,
-                linear_color_stop(rgba(c0), q0),
-                linear_color_stop(rgba(c1), q1),
-            ),
+            } => {
+                let (c0, c1) = normalize_transparent_pair(c0, c1);
+                linear_gradient(
+                    gpui_angle,
+                    linear_color_stop(rgba(c0), q0),
+                    linear_color_stop(rgba(c1), q1),
+                )
+            }
         }
     }
 }
@@ -103,12 +118,16 @@ pub(super) fn emit_linear_gradient(
         return;
     }
 
-    if stops.len() == 2 {
+    if stops.len() == 2 && stops[1].0 > stops[0].0 + 1e-4 {
+        if stops[0].1 & 255 == 0 && stops[1].1 & 255 == 0 {
+            return;
+        }
         let paint = compute_band_paint(
             bounds, angle, stops[0].0, stops[1].0, stops[0].1, stops[1].1, bounds,
         );
         let bg = paint.into_background();
-        let mut border_color: Hsla = rgba(stops[0].1).into();
+        let (c0, _) = normalize_transparent_pair(stops[0].1, stops[1].1);
+        let mut border_color: Hsla = rgba(c0).into();
         border_color.a = 0.;
         items.push((
             clip,
@@ -128,8 +147,11 @@ pub(super) fn emit_linear_gradient(
     // cleanly within the first and last strips; otherwise fall through to the
     // exact rounded-rect polygon path slicer so large border-radii stay smooth.
     let norm = angle.rem_euclid(360.);
-    let vertical = (norm - 180.).abs() < 1. || norm < 1. || (360. - norm) < 1.;
-    let horizontal = (norm - 90.).abs() < 1. || (norm - 270.).abs() < 1.;
+    let vertical = (norm - 180.).abs() < AXIS_ALIGNED_EPS_DEG
+        || norm < AXIS_ALIGNED_EPS_DEG
+        || (360. - norm) < AXIS_ALIGNED_EPS_DEG;
+    let horizontal =
+        (norm - 90.).abs() < AXIS_ALIGNED_EPS_DEG || (norm - 270.).abs() < AXIS_ALIGNED_EPS_DEG;
     if (vertical || horizontal)
         && emit_axis_aligned_strips(items, clip, bounds, norm, vertical, stops, cr)
     {
@@ -163,8 +185,9 @@ fn emit_axis_aligned_strips(
     stops: &[(f32, u32)],
     cr: Corners<Pixels>,
 ) -> bool {
-    let reversed = (vertical && (norm_angle < 1. || (360. - norm_angle) < 1.))
-        || (!vertical && (norm_angle - 270.).abs() < 1.);
+    let reversed = (vertical
+        && (norm_angle < AXIS_ALIGNED_EPS_DEG || (360. - norm_angle) < AXIS_ALIGNED_EPS_DEG))
+        || (!vertical && (norm_angle - 270.).abs() < AXIS_ALIGNED_EPS_DEG);
     let ordered: Vec<(f32, u32)> = if reversed {
         stops.iter().rev().map(|&(p, c)| (1. - p, c)).collect()
     } else {
@@ -199,23 +222,41 @@ fn emit_axis_aligned_strips(
 
     let strip_angle = if vertical { 180. } else { 90. };
     let last_idx = intervals.len().saturating_sub(1);
-    for (idx, seg) in intervals.into_iter().enumerate() {
+    for idx in 0..intervals.len() {
+        let seg = intervals[idx];
         if seg.c0 & 255 == 0 && seg.c1 & 255 == 0 {
             continue;
         }
+        let axis_total = if vertical { total_h } else { total_w };
+        let start = seg.p0 * axis_total;
+        let span = (seg.p1 - seg.p0) * axis_total;
+        if span <= 1e-3 {
+            continue;
+        }
+        // Extend opaque strips slightly beneath the next opaque strip so
+        // fractional-pixel boundaries do not bleed background through seams,
+        // while keeping the gradient stop exact via `q1 = span / draw_span`.
+        let overlap = if idx < last_idx {
+            let next = intervals[idx + 1];
+            if (seg.c1 & 255) == 255 && (next.c0 & 255) == 255 && (next.c1 & 255) == 255 {
+                let next_span = (next.p1 - next.p0) * axis_total;
+                1.0_f32.min(next_span)
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
+        let draw_span = span + overlap;
         let seg_bounds = if vertical {
-            let y0 = seg.p0 * total_h;
-            let y1 = seg.p1 * total_h;
             Bounds::new(
-                bounds.origin + point(px(0.), px(y0)),
-                size(bounds.size.width, px((y1 - y0).max(0.5))),
+                bounds.origin + point(px(0.), px(start)),
+                size(bounds.size.width, px(draw_span)),
             )
         } else {
-            let x0 = seg.p0 * total_w;
-            let x1 = seg.p1 * total_w;
             Bounds::new(
-                bounds.origin + point(px(x0), px(0.)),
-                size(px((x1 - x0).max(0.5)), bounds.size.height),
+                bounds.origin + point(px(start), px(0.)),
+                size(px(draw_span), bounds.size.height),
             )
         };
         if !clip.intersects(&seg_bounds) {
@@ -240,16 +281,18 @@ fn emit_axis_aligned_strips(
             },
         }
         .clamp_radii_for_quad_size(seg_bounds.size);
-        let bg = if seg.c0 == seg.c1 {
-            rgba(seg.c0).into()
+        let (c0, c1) = normalize_transparent_pair(seg.c0, seg.c1);
+        let bg = if c0 == c1 {
+            rgba(c0).into()
         } else {
+            let q1 = (span / draw_span).clamp(1e-4, 1.0);
             linear_gradient(
                 strip_angle,
-                linear_color_stop(rgba(seg.c0), 0.0),
-                linear_color_stop(rgba(seg.c1), 1.0),
+                linear_color_stop(rgba(c0), 0.0),
+                linear_color_stop(rgba(c1), q1),
             )
         };
-        let mut border_color: Hsla = rgba(seg.c0).into();
+        let mut border_color: Hsla = rgba(c0).into();
         border_color.a = 0.;
         items.push((
             clip,
@@ -291,13 +334,24 @@ fn plan_angled_bands(
 
     let last_idx = intervals.len().saturating_sub(1);
     let mut out = Vec::with_capacity(intervals.len());
-    for (idx, seg) in intervals.into_iter().enumerate() {
+    for idx in 0..intervals.len() {
+        let seg = intervals[idx];
         if seg.c0 & 255 == 0 && seg.c1 & 255 == 0 {
             continue;
         }
         let d0 = (seg.p0 - 0.5) * grad_len;
-        let overlap = if idx < last_idx && (seg.c1 & 255) == 255 {
-            OPAQUE_SEAM_OVERLAP_PX
+        let overlap = if idx < last_idx {
+            let next = intervals[idx + 1];
+            if (seg.c1 & 255) == 255 && (next.c0 & 255) == 255 {
+                let next_width = (next.p1 - next.p0) * grad_len;
+                if (next.c1 & 255) == 255 {
+                    OPAQUE_SEAM_OVERLAP_PX.min(next_width)
+                } else {
+                    OPAQUE_SEAM_OVERLAP_PX.min(next_width * 0.25)
+                }
+            } else {
+                0.0
+            }
         } else {
             0.0
         };
@@ -369,9 +423,10 @@ fn compute_band_paint(
 
     let (mut dx, mut dy) = shader_dir(gpui_angle);
     // Avoid CPU/GPU 1-ULP tie-break disagreement on `abs(dir.x) > abs(dir.y)`
-    // for non-square bounds at exact 45°/135°/225°/315° diagonals.
+    // for non-square bounds at exact 45°/135°/225°/315° diagonals. Nudge in CSS
+    // angle space so extreme aspect ratios do not amplify the offset.
     if (bw - bh).abs() > 1e-3 && (dx.abs() - dy.abs()).abs() < 2e-4 {
-        gpui_angle = (gpui_angle + 0.03).rem_euclid(360.0);
+        gpui_angle = gpui_gradient_angle(css_angle_deg + 0.05, target_bounds.size);
         (dx, dy) = shader_dir(gpui_angle);
     }
 
@@ -478,6 +533,7 @@ fn polygon_bounds(poly: &[(f32, f32)]) -> Option<Bounds<Pixels>> {
 }
 
 fn rounded_rect_polygon(bounds: Bounds<Pixels>, cr: Corners<Pixels>) -> Vec<(f32, f32)> {
+    let cr = cr.clamp_radii_for_quad_size(bounds.size);
     let x0 = f32::from(bounds.left());
     let y0 = f32::from(bounds.top());
     let x1 = f32::from(bounds.right());
@@ -486,13 +542,13 @@ fn rounded_rect_polygon(bounds: Bounds<Pixels>, cr: Corners<Pixels>) -> Vec<(f32
     let rtr = f32::from(cr.top_right);
     let rbr = f32::from(cr.bottom_right);
     let rbl = f32::from(cr.bottom_left);
-    let mut pts = Vec::with_capacity(40);
+    let mut pts = Vec::with_capacity(48);
     let mut arc = |cx: f32, cy: f32, r: f32, start: f32, end: f32| {
         if r <= 0.25 {
             pts.push((cx, cy));
             return;
         }
-        let segs = 8usize;
+        let segs = ((r * 0.5).ceil() as usize).clamp(8, 24);
         for i in 0..=segs {
             let a = start + (end - start) * (i as f32 / segs as f32);
             pts.push((cx + r * a.cos(), cy + r * a.sin()));
@@ -962,5 +1018,126 @@ mod tests {
         assert_eq!(uploaded, 2);
         assert_eq!(linear_paths, 2);
         assert!(atlas.bytes() > 0 && atlas.bytes() <= budget);
+    }
+
+    #[test]
+    fn opaque_seam_overlap_exceeds_msaa_diagonal_and_never_leaks_into_transparent() {
+        // css-1 linear gradient: 31deg 4-stop opaque bands must overlap by >= sqrt(2) px
+        // so both adjacent MSAA edges never simultaneously have partial coverage.
+        let bounds = Bounds::new(point(px(0.0), px(0.0)), size(px(320.0), px(140.0)));
+        let stops = [
+            (0.0, 0x112255ff),
+            (0.30, 0x337799ff),
+            (0.78, 0x66eeddff),
+            (1.0, 0xffffeebb | 0xff),
+        ];
+        let bands = plan_angled_bands(bounds, 31.0, &stops, Corners::all(px(24.0)));
+        assert_eq!(bands.len(), 3);
+        let rad = 31.0_f32.to_radians();
+        let (ux, uy) = (rad.sin(), -rad.cos());
+        let grad_len = 320.0 * ux.abs() + 140.0 * uy.abs();
+        let d_30 = (0.30 - 0.5) * grad_len;
+        let max_proj_band0 = bands[0]
+            .poly
+            .iter()
+            .map(|&(x, y)| (x - 160.0) * ux + (y - 70.0) * uy)
+            .fold(f32::NEG_INFINITY, f32::max);
+        let min_proj_band1 = bands[1]
+            .poly
+            .iter()
+            .map(|&(x, y)| (x - 160.0) * ux + (y - 70.0) * uy)
+            .fold(f32::INFINITY, f32::min);
+        assert!(
+            max_proj_band0 - min_proj_band1 >= 1.45,
+            "opaque overlap must exceed sqrt(2) px, got {}",
+            max_proj_band0 - min_proj_band1
+        );
+        assert!((min_proj_band1 - d_30).abs() < 1e-2);
+
+        // Hard stop from opaque red to transparent MUST NOT extend red past 50%.
+        let hard_to_transparent = [
+            (0.0, 0xff0000ff),
+            (0.5, 0xff0000ff),
+            (0.5, 0x0000ff00),
+            (1.0, 0x0000ff80),
+        ];
+        let hbands = plan_angled_bands(bounds, 135.0, &hard_to_transparent, Corners::default());
+        assert_eq!(hbands.len(), 2);
+        let rad135 = 135.0_f32.to_radians();
+        let (u135x, u135y) = (rad135.sin(), -rad135.cos());
+        let max_red = hbands[0]
+            .poly
+            .iter()
+            .map(|&(x, y)| (x - 160.0) * u135x + (y - 70.0) * u135y)
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert!(
+            max_red.abs() < 1e-2,
+            "opaque band must not leak under transparent next band: max_red={max_red}"
+        );
+    }
+
+    #[test]
+    fn near_axis_angles_and_extreme_aspect_tiebreak_preserve_css_direction() {
+        // 0.5deg must NOT snap to vertical axis-aligned strips (would shift stops by ~10px on wide boxes).
+        let wide = Bounds::new(point(px(0.0), px(0.0)), size(px(1000.0), px(40.0)));
+        let stops = [(0.0, 0xff0000ff), (0.5, 0x00ff00ff), (1.0, 0x0000ffff)];
+        let mut items = Vec::new();
+        emit_linear_gradient(&mut items, wide, wide, 0.5, &stops, Corners::default());
+        assert_eq!(items.len(), 2);
+        assert!(
+            items
+                .iter()
+                .all(|(_, p)| matches!(p, Primitive::Path(_, _))),
+            "0.5deg gradient must stay angled, not snap to vertical quads"
+        );
+
+        // Extreme 200:1 ribbon at 135deg: tie-break must keep CSS angle accurate within <0.2deg.
+        let ribbon = Bounds::new(point(px(0.0), px(0.0)), size(px(2000.0), px(10.0)));
+        let paint = compute_band_paint(ribbon, 135.0, 0.0, 1.0, 0xff0000ff, 0x0000ffff, ribbon);
+        let at_left = eval_shader_t(paint, ribbon, 0.0, 5.0, 1.0).unwrap();
+        let at_right = eval_shader_t(paint, ribbon, 2000.0, 5.0, 1.0).unwrap();
+        let rad = 135.0_f32.to_radians();
+        let grad_len = 2000.0 * rad.sin().abs() + 10.0 * rad.cos().abs();
+        let want_left = (-1000.0 * rad.sin()) / grad_len + 0.5;
+        let want_right = (1000.0 * rad.sin()) / grad_len + 0.5;
+        assert!(
+            (at_left - want_left).abs() < 0.01 && (at_right - want_right).abs() < 0.01,
+            "extreme aspect 135deg drifted: left={at_left} (want {want_left}), right={at_right} (want {want_right})"
+        );
+    }
+
+    #[test]
+    fn transparent_endpoints_carry_adjacent_rgb_and_two_stop_hard_stop_uses_smooth_bands() {
+        assert_eq!(
+            normalize_transparent_pair(0xffffffff, 0x00000000),
+            (0xffffffff, 0xffffff00)
+        );
+        assert_eq!(
+            normalize_transparent_pair(0x00000000, 0xff3366ff),
+            (0xff336600, 0xff3366ff)
+        );
+        assert_eq!(
+            normalize_transparent_pair(0xff000080, 0x0000ff80),
+            (0xff000080, 0x0000ff80)
+        );
+
+        let bounds = Bounds::new(point(px(0.0), px(0.0)), size(px(200.0), px(100.0)));
+        let hard_two = [(0.5, 0xff0000ff), (0.5, 0x0000ffff)];
+        let mut items = Vec::new();
+        emit_linear_gradient(
+            &mut items,
+            bounds,
+            bounds,
+            135.0,
+            &hard_two,
+            Corners::default(),
+        );
+        assert_eq!(items.len(), 2);
+        assert!(
+            items
+                .iter()
+                .all(|(_, p)| matches!(p, Primitive::Path(_, _))),
+            "2-stop diagonal hard stop should use smooth MSAA bands"
+        );
     }
 }

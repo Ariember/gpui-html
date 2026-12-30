@@ -199,6 +199,7 @@ fn update_scroll(req: &mut Request, scene: Option<&SceneSnapshot>, x: f32, y: f3
 
 pub struct HtmlSession {
     id: u64,
+    author_defaults: bool,
     config: HtmlConfig,
     services: HtmlServices,
     focus: FocusHandle,
@@ -226,6 +227,7 @@ impl HtmlSession {
     pub fn new(config: HtmlConfig, services: HtmlServices, cx: &mut Context<Self>) -> Self {
         Self {
             id: unique(),
+            author_defaults: false,
             config,
             services,
             focus: cx.focus_handle().tab_stop(true),
@@ -243,6 +245,17 @@ impl HtmlSession {
             metrics: Default::default(),
         }
     }
+    /// Use the page's own CSS fallbacks in light document mode. Dark and
+    /// reader modes still receive the host's theme and font variables.
+    pub fn with_author_defaults(mut self, enabled: bool) -> Self {
+        self.author_defaults = enabled;
+        self
+    }
+
+    pub(crate) fn theme(&self, id: TabId, cx: &gpui_kit::App) -> HtmlTheme {
+        kit::theme::snapshot(cx, self.reader(id), self.author_defaults)
+    }
+
     pub(crate) fn generation(&self, id: TabId) -> Option<u64> {
         Some(self.tabs.get(&id)?.req.stamp.generation)
     }
@@ -658,7 +671,10 @@ impl HtmlSession {
             base: options.base,
             script: false,
             view: Default::default(),
-            theme: Default::default(),
+            theme: HtmlTheme {
+                author_defaults: self.author_defaults,
+                ..Default::default()
+            },
             jump: None,
             pointer: None,
             epoch: 0,
@@ -800,7 +816,8 @@ impl HtmlSession {
         cfg.max_visible_tabs = 1;
         cfg.max_warm_tabs = 0;
         let services = self.services.clone();
-        let panel = cx.new(|cx| Self::new(cfg, services, cx));
+        let panel =
+            cx.new(|cx| Self::new(cfg, services, cx).with_author_defaults(self.author_defaults));
         let options = OpenOptions {
             base: tab.req.base.clone(),
             revision: tab.req.stamp.revision,

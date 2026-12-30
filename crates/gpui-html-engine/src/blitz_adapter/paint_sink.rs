@@ -27,7 +27,6 @@ use style::properties::{
     generated::longhands::{
         background_clip::single_value::computed_value::T as BackgroundClip,
         background_origin::single_value::computed_value::T as BackgroundOrigin,
-        border_collapse::computed_value::T as BorderCollapse,
         object_fit::computed_value::T as ObjectFit, visibility::computed_value::T as Visibility,
     },
 };
@@ -154,12 +153,6 @@ fn inherit_rounded_clip(
         radii[3] = radii[3].max(cradii[3]);
     }
     radii
-}
-
-#[derive(Clone, Copy)]
-struct TableCollapseCtx {
-    table_origin: (f32, f32),
-    cell_edges: bool,
 }
 
 use gpui_html_protocol::RoundedClip;
@@ -325,16 +318,10 @@ impl<'a> Painter<'a> {
             });
         }
 
-        self.paint_node(root.id, (0.0, 0.0), 1.0, None);
+        self.paint_node(root.id, (0.0, 0.0), 1.0);
     }
 
-    fn paint_node(
-        &mut self,
-        node_id: usize,
-        parent: (f64, f64),
-        inherited_opacity: f32,
-        table_ctx: Option<TableCollapseCtx>,
-    ) {
+    fn paint_node(&mut self, node_id: usize, parent: (f64, f64), inherited_opacity: f32) {
         let node = &self.doc.tree()[node_id];
         match &node.data {
             NodeData::Element(_) | NodeData::AnonymousBlock(_) => {}
@@ -445,7 +432,7 @@ impl<'a> Painter<'a> {
             }
 
             // 5. Element borders (with border-style & border-collapse support)
-            self.paint_borders(&style, border_box, b_insets, radii, opacity, table_ctx);
+            self.paint_borders(&style, border_box, b_insets, radii, opacity);
         }
 
         // 6. Overflow clipping (NEVER force-clip merely because opacity < 1.0!)
@@ -491,19 +478,9 @@ impl<'a> Painter<'a> {
         }
 
         // 8. Children in z-index paint order
-        let child_table_ctx = if node.flags.is_table_root() {
-            let collapsed = style.get_inherited_table().border_collapse == BorderCollapse::Collapse;
-            Some(TableCollapseCtx {
-                table_origin: (padding_box.x, padding_box.y),
-                cell_edges: collapsed,
-            })
-        } else {
-            None
-        };
-
         if let Some(children) = node.paint_children.borrow().as_ref() {
             for &child_id in children {
-                self.paint_node(child_id, child_origin, opacity, child_table_ctx);
+                self.paint_node(child_id, child_origin, opacity);
             }
         }
 
@@ -615,7 +592,7 @@ impl<'a> Painter<'a> {
             opacity,
             BackgroundBox::Inline,
         );
-        self.paint_borders(&style, ibox.rect, widths, radii, opacity, None);
+        self.paint_borders(&style, ibox.rect, widths, radii, opacity);
     }
 
     fn paint_box_shadows(
@@ -951,7 +928,7 @@ impl<'a> Painter<'a> {
             bw(b.border_left_style, b.border_left_width.to_f32_px()),
         ];
         if widths.iter().any(|&w| w > 0.) {
-            self.paint_borders(style, rect, widths, [0.; 4], op, None);
+            self.paint_borders(style, rect, widths, [0.; 4], op);
         }
     }
 
@@ -962,7 +939,6 @@ impl<'a> Painter<'a> {
         mut widths: [f32; 4],
         radii: [f32; 4],
         opacity: f32,
-        table_ctx: Option<TableCollapseCtx>,
     ) {
         if !self.visible(rect) || rect.width <= 0. && rect.height <= 0. {
             return;
@@ -977,27 +953,6 @@ impl<'a> Painter<'a> {
         for i in 0..4 {
             if matches!(styles[i], BorderStyle::None | BorderStyle::Hidden) {
                 widths[i] = 0.;
-            }
-        }
-        // In `border-collapse: collapse` tables, adjacent cells abut directly in
-        // Taffy's grid. Suppressing duplicate interior top/left edges when opposite
-        // edges are also bordered turns 2px doubled lines into crisp 1px hairlines.
-        if let Some(ctx) = table_ctx
-            && ctx.cell_edges
-        {
-            if rect.y > ctx.table_origin.1 + 0.5
-                && widths[0] > 0.
-                && widths[2] > 0.
-                && widths[0] <= 1.5
-            {
-                widths[0] = 0.;
-            }
-            if rect.x > ctx.table_origin.0 + 0.5
-                && widths[3] > 0.
-                && widths[1] > 0.
-                && widths[3] <= 1.5
-            {
-                widths[3] = 0.;
             }
         }
         if widths.iter().all(|&w| w <= 0.) {

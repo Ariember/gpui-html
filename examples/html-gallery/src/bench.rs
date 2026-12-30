@@ -290,6 +290,19 @@ pub fn spawn_bench_loop(
     .detach();
 }
 
+// Worker release can precede the frame that drops the old input handlers
+// and their decoded pixels. The standalone benchmark owns the whole pool.
+fn preview_released(m: &HtmlMetricsSnapshot) -> bool {
+    m.active_docs == 0
+        && m.warm_docs == 0
+        && m.cold_tabs == 0
+        && m.helper_processes == 0
+        && m.js_runtimes == 0
+        && m.pending_scenes == 0
+        && m.decoded_live_bytes == Some(0)
+        && m.scene_live_bytes == Some(0)
+}
+
 enum WaitStep {
     Done,
     Pending,
@@ -663,14 +676,7 @@ async fn execute_command(
                 let s = v.session().read(cx);
                 let m = s.metrics();
                 let all_closed = (1..=6).all(|id| s.state(id).is_none());
-                if s.pending_releases() == 0
-                    && all_closed
-                    && m.active_docs == 0
-                    && m.warm_docs == 0
-                    && m.cold_tabs == 0
-                    && m.helper_processes == 0
-                    && m.js_runtimes == 0
-                {
+                if s.pending_releases() == 0 && all_closed && preview_released(&m) {
                     WaitStep::Done
                 } else {
                     WaitStep::Pending
@@ -923,6 +929,19 @@ async fn execute_command(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn close_all_waits_for_the_last_frame_to_retire() {
+        let mut m = super::HtmlMetricsSnapshot {
+            scene_live_bytes: Some(0),
+            ..Default::default()
+        };
+        assert!(!super::preview_released(&m));
+        m.decoded_live_bytes = Some(196_608);
+        assert!(!super::preview_released(&m));
+        m.decoded_live_bytes = Some(0);
+        assert!(super::preview_released(&m));
+    }
 
     #[test]
     fn parses_all_documented_bench_commands() {

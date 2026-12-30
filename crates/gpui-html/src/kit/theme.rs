@@ -13,7 +13,7 @@ fn blend_opaque(base: Hsla, overlay: Hsla, factor: f32) -> Color {
     u32::from_be_bytes([mix(b.r, o.r), mix(b.g, o.g), mix(b.b, o.b), 255])
 }
 
-pub(crate) fn snapshot(cx: &App, reader: bool) -> HtmlTheme {
+pub(crate) fn snapshot(cx: &App, reader: bool, author_defaults: bool) -> HtmlTheme {
     let t = cx.theme();
     let dark = t.is_dark();
 
@@ -73,5 +73,6 @@ pub(crate) fn snapshot(cx: &App, reader: bool) -> HtmlTheme {
         mono: t.mono_font_family.to_string(),
         dark,
         reader,
+        author_defaults,
     }
 }

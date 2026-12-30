@@ -575,18 +575,26 @@ fn quantize_stops(stops: &[ResolvedStop]) -> Vec<(i32, RgbaColor, i32)> {
 fn bounded_texture_size(width: f32, height: f32, scale: f32) -> (u32, u32) {
     let fw = (width * scale).max(1.0);
     let fh = (height * scale).max(1.0);
-    let mut w = fw.min(MAX_GRADIENT_DIM as f32);
-    let mut h = fh.min(MAX_GRADIENT_DIM as f32);
-    let area = w * h;
-    if area > MAX_GRADIENT_PIXELS as f32 {
-        let s = (MAX_GRADIENT_PIXELS as f32 / area).sqrt();
-        w *= s;
-        h *= s;
+    let area = fw * fh;
+    let s = if area > MAX_GRADIENT_PIXELS as f32 {
+        (MAX_GRADIENT_PIXELS as f32 / area).sqrt()
+    } else {
+        1.0
+    };
+    let max_dim = MAX_GRADIENT_DIM as f32;
+    let mut w = (fw * s).min(max_dim);
+    let mut h = (fh * s).min(max_dim);
+    // When one axis hits MAX_GRADIENT_DIM while uniform scaling shrank the other
+    // below its target size, reclaim unused pixel budget on the unclamped axis.
+    if w >= max_dim - 1e-3 && h < fh.min(max_dim) {
+        h = fh.min(max_dim).min(MAX_GRADIENT_PIXELS as f32 / w);
+    } else if h >= max_dim - 1e-3 && w < fw.min(max_dim) {
+        w = fw.min(max_dim).min(MAX_GRADIENT_PIXELS as f32 / h);
     }
     let min_w = if width >= 2.0 { 2 } else { 1 };
     let min_h = if height >= 2.0 { 2 } else { 1 };
-    let mut tex_w = (w.ceil() as u32).clamp(min_w, MAX_GRADIENT_DIM);
-    let mut tex_h = (h.ceil() as u32).clamp(min_h, MAX_GRADIENT_DIM);
+    let mut tex_w = (w.floor() as u32).clamp(min_w, MAX_GRADIENT_DIM);
+    let mut tex_h = (h.floor() as u32).clamp(min_h, MAX_GRADIENT_DIM);
     while (tex_w as usize) * (tex_h as usize) > MAX_GRADIENT_PIXELS {
         if tex_w >= tex_h && tex_w > min_w {
             tex_w -= 1;
@@ -865,9 +873,9 @@ fn average_stops_pm(stops: &[ResolvedStop]) -> PmColor {
 }
 
 fn is_uniform_stops(stops: &[(f32, RgbaColor)]) -> bool {
-    stops
-        .first()
-        .is_some_and(|first| stops.iter().all(|&(_, c)| c == first.1))
+    stops.first().is_some_and(|first| {
+        stops.iter().all(|&(_, c)| c == first.1) || stops.iter().all(|&(_, c)| c & 255 == 0)
+    })
 }
 
 fn degenerate_or_uniform_radial(
@@ -876,6 +884,9 @@ fn degenerate_or_uniform_radial(
     ry: f32,
     repeating: bool,
 ) -> Option<RgbaColor> {
+    if stops.iter().all(|s| s.color & 255 == 0) {
+        return Some(0);
+    }
     let first = stops[0].color;
     if stops.iter().all(|s| s.color == first) {
         return Some(first);
@@ -894,6 +905,9 @@ fn degenerate_or_uniform_radial(
 }
 
 fn degenerate_or_uniform_conic(stops: &[ResolvedStop], repeating: bool) -> Option<RgbaColor> {
+    if stops.iter().all(|s| s.color & 255 == 0) {
+        return Some(0);
+    }
     let first = stops[0].color;
     if stops.iter().all(|s| s.color == first) {
         return Some(first);
@@ -987,12 +1001,15 @@ fn bake_hints(stops: &[ResolvedStop]) -> Vec<(f32, RgbaColor)> {
                 } else if h >= 1.0 {
                     baked.push((next.pos, s.color));
                 } else {
-                    const SUBS: usize = 5;
-                    for k in 1..SUBS {
-                        let frac = k as f32 / SUBS as f32;
+                    // Place 4 interior samples at inverse-curve quantiles so steep hints
+                    // (e.g. 5% / 95%) hit the exact 50% midpoint with low chord error
+                    // and zero extra stop count.
+                    const Y_KNOTS: [f32; 4] = [0.125, 0.25, 0.5, 0.75];
+                    let inv_p = h.ln() / 0.5_f32.ln();
+                    for y in Y_KNOTS {
+                        let frac = y.powf(inv_p).clamp(0.0, 1.0);
                         let pos = s.pos + span * frac;
-                        let curved = hint_curve(frac, Some(h));
-                        baked.push((pos, c0.lerp(c1, curved).to_rgba()));
+                        baked.push((pos, c0.lerp(c1, y).to_rgba()));
                     }
                 }
             }
@@ -1068,10 +1085,11 @@ fn downsample_linear_stops(resolved: &[ResolvedStop], count: usize) -> Vec<(f32,
 }
 
 fn has_sharp_transition(stops: &[ResolvedStop], repeating: bool) -> bool {
-    if stops
-        .windows(2)
-        .any(|w| (w[1].pos - w[0].pos) < 0.015 && w[0].color != w[1].color)
-    {
+    if stops.windows(2).any(|w| {
+        w[0].color != w[1].color
+            && ((w[1].pos - w[0].pos) < 0.015
+                || w[0].hint_after.is_some_and(|h| h <= 0.02 || h >= 0.98))
+    }) {
         return true;
     }
     repeating && stops.first().unwrap().color != stops.last().unwrap().color
@@ -1147,7 +1165,7 @@ fn rasterize_conic(
     let c_zero = sample_stops_pm(stops, 0.0, repeating).to_rgba();
     let c_one = sample_stops_pm(stops, 0.9999, repeating).to_rgba();
     let supersample = has_sharp_transition(stops, repeating) || c_zero != c_one;
-    let apex_r2 = (step_x.max(step_y) * 2.0).powi(2);
+    let apex_r2 = step_x.max(step_y).powi(2);
 
     let eval_at = |x: f32, y: f32| -> PmColor {
         let dx = x - cx;

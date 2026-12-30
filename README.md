@@ -72,9 +72,12 @@ fn preview_panel(session: &Entity<HtmlSession>) -> HtmlView {
 
 ## CSS 与 DOM 能力
 
+Gallery 创建会话时调用 `HtmlSession::new(config, services, cx).with_author_defaults(true)`。浅色文档模式下，宿主不注入 `--gpui-*` 主题变量，页面可以使用自己的字体、配色和 `var(--gpui-link, …)` 等回退值。深色和阅读模式仍使用宿主主题。普通会话默认关闭该选项。直接构造 `HtmlTheme` 时可用 `..Default::default()` 保留原有行为，或显式设置 `author_defaults`。
+
 | 范围 | 当前支持 | 限制与处理 |
 |---|---|---|
 | HTML 与 CSS | 标题、段落、列表、表格、代码块，内联样式、`<style>`、基本 Flex/Grid、CSS 变量和媒体查询。静态组件通过 `ResourceResolver` 按 `OpenOptions.base` 加载本地相对样式表 | 拒绝远程样式表和含 `@import` 的外置样式表。交互进程无文件访问，示例仅对受信交互语料[预先内联](examples/html-gallery/src/fixtures.rs)样式 |
+| 表格 | `colgroup` 与 `col` 列宽、固定布局、跨行跨列、折叠边框、单元格垂直对齐与 `nowrap` | 每表最多 32,767 行和 32,767 列，单页各表行数与列数乘积之和最多 131,072，超限返回 `ResourceLimit`。首行单元格宽度混合百分比和长度的 `calc()` 返回 `EngineError` |
 | 文字与主题 | 系统字体、粗体、斜体、下划线、跨行选择，主题变量如 `--gpui-foreground`、`--gpui-link` | 阅读模式覆盖字号、行高、配色和正文宽度。复杂双向文本、字体回退和字形定位可能与浏览器不同 |
 | 图片 | 本地相对路径及 Base64 `data:image/…` 的 PNG、JPEG、WebP、GIF。静态布局读取固有尺寸。同源图按本场景最大目标尺寸解码，支持透明度、常用背景图尺寸、定位和平铺 | 动图仅显示首帧。背景图不支持固定附着及 `space`、`round` 平铺。交互页建议指定图片宽高 |
 | 图形 | 边框、路径、圆角裁剪、二维仿射命中、线性／椭圆径向／锥形渐变和静态内联 SVG。简单图标走路径，复杂渐变与 SVG 文字按预算局部栅格化 | SVG 禁用外链、脚本、图片、`use`、滤镜与内部样式表。旋转文字与图片按包围盒绘制。组透明度、部分渐变和阴影为近似绘制，滤镜、混合模式及非平面变换会给出诊断。Canvas、媒体和 iframe 交给完整浏览器 |

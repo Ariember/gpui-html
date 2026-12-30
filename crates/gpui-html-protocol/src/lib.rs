@@ -132,6 +132,9 @@ pub struct HtmlTheme {
     pub mono: String,
     pub dark: bool,
     pub reader: bool,
+    /// Let light documents use their own CSS variable fallbacks.
+    #[serde(default)]
+    pub author_defaults: bool,
 }
 impl Default for HtmlTheme {
     fn default() -> Self {
@@ -155,6 +158,7 @@ impl Default for HtmlTheme {
             mono: "Consolas".into(),
             dark: false,
             reader: false,
+            author_defaults: false,
         }
     }
 }

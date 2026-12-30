@@ -146,8 +146,10 @@ fn main() -> Result<()> {
             };
 
             gpui_kit::open_window(options, cx, move |window, cx| {
-                let session =
-                    cx.new(|cx| HtmlSession::new(config, HtmlServices::new(session_root), cx));
+                let session = cx.new(|cx| {
+                    HtmlSession::new(config, HtmlServices::new(session_root), cx)
+                        .with_author_defaults(true)
+                });
                 let view =
                     cx.new(|cx| GalleryView::new(session, root, preloaded, mode, window, cx));
                 if let Some(rx) = bench_rx {

@@ -4,7 +4,7 @@ use crate::{
         images::Images,
         input::{self, Interaction},
         paint::{self, GpuiBackend, Transform},
-        selection, theme,
+        selection,
     },
 };
 use gpui_html_protocol::{HtmlTheme, SceneSnapshot, SemanticKind, TabId, Viewport};
@@ -176,7 +176,7 @@ impl Element for HtmlView {
                 |error| format!("预览失败 · {error}"),
             )
         });
-        let theme = theme::snapshot(cx, session.reader(tab));
+        let theme = session.theme(tab, cx);
         let budget = session.gpu_budget();
         let has_selection = session.selection(tab).is_some();
         let scale = window.scale_factor();

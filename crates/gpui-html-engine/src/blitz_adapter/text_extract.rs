@@ -3,6 +3,7 @@
 use super::font_match::resolve_font_stack;
 use super::paint_sink::transform::{self, Matrix};
 mod inline;
+mod line_breaks;
 use blitz_dom::{
     BaseDocument, Node,
     node::{ListItemLayoutPosition, Marker, TextBrush},
@@ -10,6 +11,7 @@ use blitz_dom::{
 };
 use gpui_html_protocol::*;
 use inline::{Edge, InlineExtent, LineSpacing};
+pub(crate) use line_breaks::reflow;
 use parley::{Layout, Line};
 use std::{
     collections::{HashMap, HashSet},
@@ -96,6 +98,7 @@ pub(super) fn union_rect(a: Option<Rect>, b: Rect) -> Option<Rect> {
 #[derive(Clone, Copy)]
 struct PositionedNode {
     node_id: usize,
+    layout_offset: (f32, f32),
     flow_rect: Rect,
     flow_scroll_scope: Option<usize>,
     cb_rect: Rect,
@@ -158,6 +161,7 @@ fn expand_for_scroll(rect: Rect, range: ScrollRange) -> Rect {
 struct ScrollScope {
     node_id: usize,
     parent: Option<usize>,
+    scrollport: Rect,
     lines: Vec<LineRef>,
     max_line_height: f32,
 }
@@ -203,6 +207,7 @@ struct BoxRef {
 #[derive(Default)]
 pub(crate) struct LayoutIndex {
     anchors: HashMap<String, AnchorPos>,
+    viewport_size: (f32, f32),
     text: Arc<str>,
     lines: Vec<LineRef>,
     positioned_lines: Vec<LineRef>,
@@ -229,6 +234,7 @@ impl LayoutIndex {
         let mut index = Self {
             width: view.width,
             height: view.height,
+            viewport_size: (view.width, view.height),
             ..Default::default()
         };
         let mut text = String::new();
@@ -424,11 +430,11 @@ impl LayoutIndex {
         }
         let self_visible = style.get_inherited_box().visibility == Visibility::Visible;
         let l = node.unrounded_layout;
-        let x = parent.0
+        let mut x = parent.0
             + f64::from(l.location.x)
             + f64::from(*self.inline_shifts.get(&node.id).unwrap_or(&0.));
-        let y = parent.1 + f64::from(l.location.y);
-        let rect = Rect {
+        let mut y = parent.1 + f64::from(l.location.y);
+        let mut rect = Rect {
             x: x as f32,
             y: y as f32,
             width: l.size.width,
@@ -455,18 +461,49 @@ impl LayoutIndex {
                         _ => None,
                     }
                 };
+            let (width, height) = scroll_scope.map_or(self.viewport_size, |scope| {
+                let port = self.scroll_scopes[scope].scrollport;
+                (port.width, port.height)
+            });
+            // stylo_taffy maps sticky to relative. Undo Taffy's displacement
+            // before indexing anchors, children and text. In block layout its
+            // vertical percentage basis for a relative inset is zero.
+            let layout_offset = if pos_kind == Position::Sticky {
+                let basis_y = match node
+                    .layout_parent
+                    .get()
+                    .map(|id| node.with(id).style.display)
+                {
+                    Some(taffy::Display::Block) => 0.,
+                    _ => cb_rect.height,
+                };
+                let dx = resolve_inset(&pos.left, cb_rect.width)
+                    .or_else(|| resolve_inset(&pos.right, cb_rect.width).map(|r| -r))
+                    .unwrap_or_default();
+                let dy = resolve_inset(&pos.top, basis_y)
+                    .or_else(|| resolve_inset(&pos.bottom, basis_y).map(|b| -b))
+                    .unwrap_or_default();
+                x -= f64::from(dx);
+                y -= f64::from(dy);
+                rect.x = x as f32;
+                rect.y = y as f32;
+                (dx, dy)
+            } else {
+                (0., 0.)
+            };
             let idx = self.positioned.len();
             self.positioned.push(PositionedNode {
                 node_id: node.id,
+                layout_offset,
                 flow_rect: rect,
                 flow_scroll_scope: scroll_scope,
                 cb_rect,
                 cb_scroll_scope,
                 is_fixed: pos_kind == Position::Fixed,
-                top: resolve_inset(&pos.top, cb_rect.height),
-                right: resolve_inset(&pos.right, cb_rect.width),
-                bottom: resolve_inset(&pos.bottom, cb_rect.height),
-                left: resolve_inset(&pos.left, cb_rect.width),
+                top: resolve_inset(&pos.top, height),
+                right: resolve_inset(&pos.right, width),
+                bottom: resolve_inset(&pos.bottom, height),
+                left: resolve_inset(&pos.left, width),
             });
             active_positioned = Some(idx);
             subtree_has_positioned = true;
@@ -555,7 +592,9 @@ impl LayoutIndex {
             }
         }
 
-        let border = node.final_layout.border;
+        // Collapsed cell strokes are shared for layout. The final border
+        // stores only the winning paint edges, not the text insets.
+        let border = l.border;
         let padding = node.final_layout.padding;
         let origin = (x, y);
         let content = (
@@ -572,13 +611,13 @@ impl LayoutIndex {
         let ox = style.clone_overflow_x();
         let oy = style.clone_overflow_y();
         let clips_overflow = ox != Overflow::Visible || oy != Overflow::Visible;
+        let inner = Rect {
+            x: rect.x + border.left,
+            y: rect.y + border.top,
+            width: (rect.width - border.left - border.right).max(0.),
+            height: (rect.height - border.top - border.bottom).max(0.),
+        };
         let child_clip = if clips_overflow {
-            let inner = Rect {
-                x: rect.x + border.left,
-                y: rect.y + border.top,
-                width: (rect.width - border.left - border.right).max(0.),
-                height: (rect.height - border.top - border.bottom).max(0.),
-            };
             let radii = super::paint_sink::shrink_radii(
                 super::paint_sink::resolve_radii(&style, rect),
                 [border.top, border.right, border.bottom, border.left],
@@ -624,6 +663,7 @@ impl LayoutIndex {
             self.scroll_scopes.push(ScrollScope {
                 node_id: node.id,
                 parent: scroll_scope,
+                scrollport: inner,
                 lines: Vec::new(),
                 max_line_height: 0.,
             });
@@ -835,8 +875,8 @@ impl LayoutIndex {
         let width = (node.unrounded_layout.size.width
             - node.final_layout.padding.left
             - node.final_layout.padding.right
-            - node.final_layout.border.left
-            - node.final_layout.border.right)
+            - node.unrounded_layout.border.left
+            - node.unrounded_layout.border.right)
             .max(0.);
         let mut decorated = Vec::new();
         for (line_idx, line) in layout.lines().enumerate() {
@@ -1021,30 +1061,49 @@ impl LayoutIndex {
                 let flow_y = (f64::from(p.flow_rect.y) + fsy) as f32;
                 let cb_x = (f64::from(p.cb_rect.x) + csx) as f32;
                 let cb_y = (f64::from(p.cb_rect.y) + csy) as f32;
+                // A nested scrollport moves with its ancestors, but not with
+                // its own content. All coordinates here are document-relative.
+                let port = if let Some(scope) = p.flow_scroll_scope {
+                    let scope = &self.scroll_scopes[scope];
+                    let (x, y) = scope.parent.map_or((0., 0.), |s| scroll_shifts[s]);
+                    Rect {
+                        x: (f64::from(scope.scrollport.x) + x) as f32,
+                        y: (f64::from(scope.scrollport.y) + y) as f32,
+                        ..scope.scrollport
+                    }
+                } else {
+                    Rect {
+                        x: view.scroll_x,
+                        y: view.scroll_y,
+                        width: view.width,
+                        height: view.height,
+                    }
+                };
                 let mut dy = 0.0_f32;
                 if let Some(t) = p.top {
-                    let desired = (view.scroll_y + t).max(flow_y);
+                    let desired = (port.y + t).max(flow_y);
                     let max_y = (cb_y + p.cb_rect.height - p.flow_rect.height).max(flow_y);
                     dy = desired.min(max_y) - flow_y;
                 } else if let Some(b) = p.bottom {
-                    let desired =
-                        (view.scroll_y + view.height - b - p.flow_rect.height).min(flow_y);
+                    let desired = (port.y + port.height - b - p.flow_rect.height).min(flow_y);
                     let min_y = cb_y.min(flow_y);
                     dy = desired.max(min_y) - flow_y;
                 }
                 let mut dx = 0.0_f32;
                 if let Some(l) = p.left {
-                    let desired = (view.scroll_x + l).max(flow_x);
+                    let desired = (port.x + l).max(flow_x);
                     let max_x = (cb_x + p.cb_rect.width - p.flow_rect.width).max(flow_x);
                     dx = desired.min(max_x) - flow_x;
                 } else if let Some(r) = p.right {
-                    let desired = (view.scroll_x + view.width - r - p.flow_rect.width).min(flow_x);
+                    let desired = (port.x + port.width - r - p.flow_rect.width).min(flow_x);
                     let min_x = cb_x.min(flow_x);
                     dx = desired.max(min_x) - flow_x;
                 }
                 (dx, dy)
             };
             by_idx.push((dx, dy));
+            // Paint starts at the original Taffy location, unlike this index.
+            let (dx, dy) = (dx - p.layout_offset.0, dy - p.layout_offset.1);
             if dx != 0. || dy != 0. {
                 by_node.insert(p.node_id, (dx, dy));
             }

@@ -302,7 +302,12 @@ impl Document {
         if self.layout.is_none() {
             validate_dom(&self.html)?;
             blitz_adapter::route_images(&mut self.html);
-            self.html.resolve(self.started.elapsed().as_secs_f64());
+            let tables = blitz_adapter::resolve_with_tables(
+                &mut self.html,
+                self.started.elapsed().as_secs_f64(),
+            )?;
+            blitz_adapter::reflow(&mut self.html);
+            blitz_adapter::finish_tables(&mut self.html, tables);
             self.layout = Some(LayoutIndex::new(&self.html, view)?);
             self.timings.style_layout = Some(started.elapsed().as_millis() as u64);
         }

@@ -661,7 +661,7 @@ impl Editor {
                         node,
                         scene.header,
                         session.viewport(tab),
-                        super::theme::snapshot(cx, session.reader(tab)),
+                        session.theme(tab, cx),
                     ) {
                         Ok(changed) => input = changed,
                         Err(error) => session.diagnose(tab, error, cx),
@@ -706,7 +706,7 @@ impl Editor {
                             node,
                             header: scene.header,
                             viewport: session.viewport(tab),
-                            theme: super::theme::snapshot(cx, session.reader(tab)),
+                            theme: session.theme(tab, cx),
                         };
                         match self.try_replace_with_ipc(None, "\n", false, None, &ipc) {
                             Ok(changed) => input = changed,
@@ -1017,7 +1017,7 @@ impl NativeInput {
         let tab = self.target.scene.header.stamp.tab;
         let header = self.target.scene.header;
         let viewport = session.read(cx).viewport(tab);
-        let theme = super::theme::snapshot(cx, session.read(cx).reader(tab));
+        let theme = session.read(cx).theme(tab, cx);
         let mut state = self.target.state.borrow_mut();
         if state.focused != Some(self.node) {
             return;
@@ -1127,7 +1127,7 @@ impl InputHandler for NativeInput {
         let tab = self.target.scene.header.stamp.tab;
         let header = self.target.scene.header;
         let viewport = session.read(cx).viewport(tab);
-        let theme = super::theme::snapshot(cx, session.read(cx).reader(tab));
+        let theme = session.read(cx).theme(tab, cx);
         let mut state = self.target.state.borrow_mut();
         if state.focused != Some(self.node) {
             return;

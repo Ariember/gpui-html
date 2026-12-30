@@ -3,6 +3,7 @@ mod font_match;
 mod paint_sink;
 mod resources;
 mod svg;
+mod table;
 mod text_extract;
 
 use blitz_dom::{DocumentConfig, net::Resource, node::SpecialElementData};
@@ -18,7 +19,9 @@ use std::sync::{
 
 pub(crate) use paint_sink::paint;
 pub(crate) use resources::resolve_resources;
+pub(crate) use table::{finish_tables, resolve_with_tables};
 pub(crate) use text_extract::LayoutIndex;
+pub(crate) use text_extract::reflow;
 
 pub(crate) const DOCUMENT_BASE: &str = "gpui-html://preview/document/";
 
@@ -71,6 +74,44 @@ pub(crate) fn config(view: &Viewport, theme: &HtmlTheme, policy: Arc<Policy>) ->
 }
 
 pub(crate) fn css(t: &HtmlTheme) -> String {
+    // These rules implement the adapter's layout and interaction contract
+    // independently of whether the host supplies presentation defaults.
+    const BASE: &str = r#"
+        /* Blitz maps cells to grid items. Hidden collapses their automatic minimum. */
+        td, th { overflow: clip !important }
+        select {
+            display: inline-block;
+            min-width: 72px;
+            min-height: 28px;
+            padding: 4px 24px 4px 8px;
+        }
+        select option, select optgroup { display: none }
+        details:not([open]) > :not(summary:first-of-type) { display: none !important }
+        details > summary:first-of-type { display: block; cursor: pointer }
+        input[type="checkbox"], input[type="radio"] {
+            padding: 0;
+            border: none;
+            background-color: transparent;
+        }
+        svg { display: inline-block; width: 300px; height: 150px; overflow: hidden }
+        svg > * { display: none !important }
+        * { animation: none !important; transition: none !important }
+    "#;
+    if t.author_defaults && !t.reader && !t.dark {
+        // Controls have their own line box in browsers. Use the same line
+        // height as the native editor. Blitz otherwise uses a fixed 300px
+        // text field irrespective of font or the HTML default size (20).
+        return format!(
+            r#"{BASE}
+            button, input, select, textarea {{ line-height: 1.3 }}
+            input:not([type]):not([size]), input[type="text"]:not([size]),
+            input[type="password"]:not([size]), input[type="email"]:not([size]) {{
+                width: 20ch;
+            }}
+            select {{ border: 1px solid #767676; background: white }}
+        "#
+        );
+    }
     fn font(name: &str) -> String {
         name.chars()
             .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_'))
@@ -95,10 +136,6 @@ pub(crate) fn css(t: &HtmlTheme) -> String {
             background-color: var(--gpui-background); color: var(--gpui-foreground);
             font-family: var(--gpui-font);
         }}
-        /* Blitz 0.2 maps cells to grid items. Hidden gives these items a zero
-           automatic minimum and can collapse the entire table. Clip keeps
-           cell content bounded and preserves intrinsic row heights. */
-        td, th {{ overflow: clip !important }}
         a[href] {{ color: var(--gpui-link); text-decoration: underline }}
         pre, code, kbd, samp {{ font-family: var(--gpui-mono) }}
         input, button, textarea, select {{
@@ -112,17 +149,10 @@ pub(crate) fn css(t: &HtmlTheme) -> String {
             padding: 4px 8px;
         }}
         select {{
-            display: inline-block;
-            min-width: 72px;
-            min-height: 28px;
             background-color: var(--gpui-background);
             border: 1px solid var(--gpui-border);
             border-radius: 4px;
-            padding: 4px 24px 4px 8px;
         }}
-        select option, select optgroup {{ display: none }}
-        details:not([open]) > :not(summary:first-of-type) {{ display: none !important }}
-        details > summary:first-of-type {{ display: block; cursor: pointer }}
         button, input[type="submit"], input[type="reset"], input[type="button"] {{
             background-color: var(--gpui-surface);
             color: var(--gpui-foreground);
@@ -130,16 +160,9 @@ pub(crate) fn css(t: &HtmlTheme) -> String {
             border-radius: 4px;
             padding: 4px 12px;
         }}
-        input[type="checkbox"], input[type="radio"] {{
-            padding: 0;
-            border: none;
-            background-color: transparent;
-        }}
         hr {{ border-color: var(--gpui-border) }}
-        svg {{ display: inline-block; width: 300px; height: 150px; overflow: hidden }}
-        svg > * {{ display: none !important }}
         mark {{ background-color: var(--gpui-warn-bg); color: var(--gpui-foreground) }}
-        * {{ animation: none !important; transition: none !important }}
+        {BASE}
     "#,
         t.background,
         t.foreground,

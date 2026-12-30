@@ -33,6 +33,36 @@ fn near(a: f32, b: f32) {
 }
 
 #[test]
+fn padded_inline_participates_in_breaks_and_pushes_following_blocks_down() {
+    let s = scene(
+        r#"<div style="width:170px"><span style="padding:0 54px;background:red">tag</span> <b>suffix</b></div><div>after</div>"#,
+    );
+    let tag = text(&s, "tag");
+    let suffix = text(&s, "suffix");
+    near(suffix.y - tag.y, 32.);
+    near(suffix.x, 0.);
+    near(text(&s, "after").y - tag.y, 64.);
+    assert!(s.text.contains("tag suffix"));
+}
+
+#[test]
+fn flex_caption_reserves_padded_text_before_distributing_free_space() {
+    let s = scene(
+        r#"<div style="display:flex;justify-content:space-between;width:500px"><span>Caption</span><span><code style="padding:0 15px">file.png</code> suffix</span></div><div>after</div>"#,
+    );
+    let file = text(&s, "file.png");
+    let suffix = s
+        .runs
+        .iter()
+        .find(|r| r.text.contains("suffix"))
+        .unwrap()
+        .rect;
+    assert!((suffix.y - file.y).abs() < 2.);
+    assert!((suffix.x + suffix.width - 500.).abs() < 1.);
+    near(text(&s, "after").y - text(&s, "Caption").y, 32.);
+}
+
+#[test]
 fn link_padding_moves_neighbors_and_maps_clicks_without_inserting_copy_text() {
     let s = scene(
         r#"abc<a id="pad" href='#x' style="padding:0 23px 0 17px; border:2px solid blue;background:red">tag</a>xyz"#,
